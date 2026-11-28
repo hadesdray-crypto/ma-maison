@@ -1,13 +1,13 @@
 {
-  "code": 16,
-  "nom": "1.12.0",
+  "code": 17,
+  "nom": "1.13.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Jeux : nouvelle tuile « Jeux rétro ». Ma Maison trouve toute seule les jeux rétro de tes PC (dossier Retro du PC fixe, ou dossiers « roms ») et les classe par console, avec recherche, favoris et « Récemment joués ».",
-    "Jeux rétro : touche un jeu, puis « Jouer ici » (copie dans l'appareil et lance RetroArch, qu'on peut installer depuis la page) ou « Jouer sur le PC » (avec Moonlight). Les consoles trop lourdes pour un petit appareil sont marquées « Mieux sur le PC ».",
-    "Jeux : nouveau bouton « Tester la connexion ». Il mesure le Wi-Fi vers chaque PC et vers internet, dit « Bon pour jouer », « Jouable en qualité réduite » ou « Trop faible », et donne les réglages conseillés et des conseils concrets.",
-    "Le test de connexion est aussi proposé avant « Jouer sur le PC », et garde l'historique des derniers tests (date, appareil, résultat), triable.",
-    "Réglage « Dossier des jeux rétro » : choisir ou ajouter à la main le dossier d'un PC où se trouvent les jeux."
+    "Lecteur vidéo : boutons -30 s, -10 s, +10 s, +30 s, double toucher à gauche ou à droite pour sauter de 10 s, glisser à gauche pour la luminosité et à droite pour le volume.",
+    "Lecteur : la vidéo reprend là où tu l'avais arrêtée (avec « Recommencer »), l'épisode suivant démarre tout seul (réglable), minuterie de mise en veille, verrouillage de l'écran tactile, vitesse et format de l'image déjà dans Réglages.",
+    "Nouvelle tuile « Toutes les vidéos » : les vidéos de tous les supports (disques du PC, serveurs, partages Windows, téléphones) au même endroit, avec le nom du support, recherche, tri et filtre par support.",
+    "Réglages > Noms des supports : renomme chaque disque, serveur ou téléphone ; le nom est repris partout.",
+    "Mises à jour : Ma Maison vérifie toute seule, même fermée, sur téléphone, tablettes et télé ; un bandeau sur l'accueil et une notification te proposent la nouvelle version, avec la liste de ce qui change."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"
