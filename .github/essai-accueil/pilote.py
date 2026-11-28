@@ -62,6 +62,10 @@ def aller(texte):
 for e in sys.argv[1:]:
     if e.startswith("tapx:"): print("toucher exact", e[5:], toucher(e[5:], exact=True))
     elif e.startswith("tap:"): print("toucher", e[4:], toucher(e[4:]))
+    elif e.startswith("tap1:"):
+        p = trouver(e[5:], False, 0)
+        if p: adb("shell", "input", "tap", str(p[0]), str(p[1])); time.sleep(2)
+        print("toucher", e[5:], bool(p))
     elif e.startswith("long:"): print("appui long", e[5:], toucher(e[5:], exact=True, long=True))
     elif e.startswith("cap:"): capture(e[4:]); print("capture", e[4:], textes())
     elif e.startswith("dormir:"): time.sleep(int(e[7:]))

@@ -3,12 +3,20 @@ py() { python3 ../.github/essai-accueil/pilote.py "$@"; }
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); CX=$(( ${SZ%x*} / 2 )); CY=$(( ${SZ#*x} / 2 ))
 menu() { adb shell input keyevent 82; sleep 2; }
 adb logcat -c
+# Vieille tablette (Android 7.1) : le PC de l'essai est joint par l'adresse du PC hôte de l'émulateur
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 28 ]; then
+  adb push ../.github/essai-accueil/ancien-maison.xml /data/local/tmp/ancien-maison.xml
+  adb shell am force-stop fr.hadesdray.mamaison
+  adb shell "run-as fr.hadesdray.mamaison sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/ancien-maison.xml shared_prefs/maison.xml'"
+  adb shell am start -n fr.hadesdray.mamaison/.MainActivity; sleep 15
+fi
 
 # --- Vidéo 1 : japonais + anglais, sous-titres français intégrés (rien de retenu : langue d'origine + sous-titres français) ---
 py tapx:Vidéos dormir:3 "tap:Vidéos essai" dormir:3 cap:01-liste "tap:Essai japonais" dormir:12 cap:02-lecture
-# le bouton Réglages se touche ; s'il est caché (commandes disparues), un appui sur l'image le remontre
-sortie=$(py "tap:Réglages"); echo "$sortie"
-case "$sortie" in *"Réglages True"*) ;; *) adb shell input tap $CX $CY; sleep 1; py "tap:Réglages";; esac
+# le bouton Réglages se touche (un appui sur l'image remonte les commandes, puis un seul relevé : pas de balayage qui les cache)
+adb shell input tap $CX $CY; sleep 1
+sortie=$(py "tap1:Réglages"); echo "$sortie"
+case "$sortie" in *"Réglages True"*) ;; *) adb shell input tap $CX $CY; sleep 1; py "tap1:Réglages";; esac
 sleep 1
 py cap:03-menu-auto
 py "tap:Langue" cap:04-langues "tap:Anglais" cap:05-menu-anglais
@@ -34,7 +42,8 @@ py retour dormir:2
 
 # --- Vidéo 4 : vieux format, lecteur VLC ---
 py "tap:Essai vlc" dormir:15 cap:27-vlc
-sortie=$(py "tap:Réglages"); echo "$sortie"
+adb shell input tap $CX $CY; sleep 1
+py "tap1:Réglages"
 sleep 1; py cap:28-vlc-menu "tap:Langue" cap:29-vlc-langues "tap:Piste 2" cap:30-vlc-menu-apres "tap:Vitesse" "tap:0,5x" "tap:Format" "tap:Remplir" "tap:Fermer" dormir:2 cap:31-vlc-video
 py retour dormir:2 cap:32-fin
 
