@@ -13,12 +13,11 @@ fi
 
 # --- Vidéo 1 : japonais + anglais, sous-titres français intégrés (rien de retenu : langue d'origine + sous-titres français) ---
 py tapx:Vidéos dormir:3 "tap:Vidéos essai" dormir:3 cap:01-liste "tap:Essai japonais" dormir:12 cap:02-lecture
-# le bouton Réglages se touche (un appui sur l'image remonte les commandes, puis un seul relevé : pas de balayage qui les cache)
-adb shell input tap $CX $CY; sleep 1
-sortie=$(py "tap1:Réglages"); echo "$sortie"
-case "$sortie" in *"Réglages True"*) ;; *) adb shell input tap $CX $CY; sleep 1; py "tap1:Réglages";; esac
-sleep 1
-py cap:03-menu-auto
+# le bouton Réglages se touche : un appui sur l'image remonte les commandes, puis un appui sur le bouton (en haut à droite)
+DENS=$(adb shell wm density | grep -o '[0-9]*' | tail -1); BX=$(( ${SZ%x*} - 70 * DENS / 160 )); BY=$(( 40 * DENS / 160 ))
+adb shell input tap $CX $CY; sleep 1; adb shell input tap $BX $BY; sleep 2
+sortie=$(py cap:03-menu-auto); echo "$sortie"
+case "$sortie" in *"Taille des sous-titres"*) ;; *) echo "bouton non touche : touche Menu"; menu; py cap:03b-menu-par-touche;; esac
 py "tap:Langue" cap:04-langues "tap:Anglais" cap:05-menu-anglais
 py "tap:Sous-titres" cap:06-sous-titres "tap:Aucun" cap:07-menu-sans-sous-titres
 py "tap:Sous-titres" "tap:Français" "tap:Taille" cap:08-taille "tap:Très grande" "tap:Couleur" cap:09-couleur "tap:Jaune"
@@ -42,9 +41,7 @@ py retour dormir:2
 
 # --- Vidéo 4 : vieux format, lecteur VLC ---
 py "tap:Essai vlc" dormir:15 cap:27-vlc
-adb shell input tap $CX $CY; sleep 1
-py "tap1:Réglages"
-sleep 1; py cap:28-vlc-menu "tap:Langue" cap:29-vlc-langues "tap:Piste 2" cap:30-vlc-menu-apres "tap:Vitesse" "tap:0,5x" "tap:Format" "tap:Remplir" "tap:Fermer" dormir:2 cap:31-vlc-video
+adb shell input tap $BX $BY; sleep 2; py cap:28-vlc-menu "tap:Langue" cap:29-vlc-langues "tap:Piste 2" cap:30-vlc-menu-apres "tap:Vitesse" "tap:0,5x" "tap:Format" "tap:Remplir" "tap:Fermer" dormir:2 cap:31-vlc-video
 py retour dormir:2 cap:32-fin
 
 adb logcat -d -s MaisonLecteur:I > lecteur.txt 2>&1
