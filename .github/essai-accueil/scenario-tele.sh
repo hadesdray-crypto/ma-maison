@@ -6,7 +6,8 @@ neuf
 adb logcat -c
 py "aller:Vidéos" touche:23 dormir:4 cap:01-videos
 py "aller:Vidéos essai" touche:23 dormir:4 cap:02-liste
-py "aller:Essai externe" touche:23 dormir:14 cap:03-lecture
+for i in 1 2 3 4 5 6 7 8; do f=$(py focus); echo "$f"; case "$f" in *"Essai externe"*) break;; esac; adb shell input keyevent 20; sleep 1; done
+py touche:23 dormir:14 cap:03-lecture
 adb shell input keyevent 82; sleep 2; py cap:04-menu focus
 adb shell input keyevent 20; sleep 1; py cap:05-bas focus
 adb shell input keyevent 23; sleep 2; py cap:06-sous-titres focus
