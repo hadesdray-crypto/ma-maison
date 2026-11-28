@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
@@ -82,6 +83,8 @@ class MainActivity : Activity() {
     private lateinit var miseAJour: MiseAJour
     private lateinit var reseau: ReseauMaison
     private lateinit var partages: Partages
+    private lateinit var retro: Retro
+    private lateinit var connexion: Connexion
     @Volatile private var dernierScan: List<AppareilReseau>? = null
     private val prefs by lazy { getSharedPreferences("maison", Context.MODE_PRIVATE) }
     private var minuteur: Runnable? = null
@@ -116,6 +119,8 @@ class MainActivity : Activity() {
         miseAJour = MiseAJour(this)
         reseau = ReseauMaison(this)
         partages = Partages(this)
+        retro = Retro(this, partages)
+        connexion = Connexion(this, partages)
         // Petit serveur de l'appli (relais des partages Windows, partage de ce téléphone)
         Relais.demarrer(this)
         if (Relais.partageActif(this)) demarrerPartage()
@@ -1571,8 +1576,10 @@ class MainActivity : Activity() {
         pcs.add(tuile("Jeux des PC", if (moonlight) "Tes jeux du ROG et du PC fixe, ici — par l'appli Moonlight" else "Installer l'appli gratuite Moonlight (une fois)", format = GRANDE, voyant = if (moonlight) 1 else 0) {
             if (moonlight) ouvrirJeu("Moonlight", "com.limelight", "") else ouvrirAppli("com.limelight", "Moonlight")
         })
+        pcs.add(tuile("Jeux rétro", "Les jeux rétro de tes PC (NES, Super Nintendo, Mega Drive, Game Boy…) : à jouer ici ou sur le PC", format = GRANDE) { ouvrir("Jeux rétro", { jeuxRetro() }) })
         rangees(c, pcs, 1)
         texte(c, if (moonlight) "Le PC doit être allumé. La première fois, Moonlight affiche un code à 4 chiffres à valider sur le PC." else "Il faudra aussi le programme gratuit Sunshine sur chaque PC : à installer quand ton PC sera relié à Claude.", 12f)
+        bouton(c, "Tester la connexion") { ouvrir("Test de connexion", { ecranConnexion() }) }
         val tuiles = ArrayList<View>()
         for ((nom, paquet, web) in servicesJeux) {
             val installee = packageManager.getLaunchIntentForPackage(paquet) != null
@@ -1616,6 +1623,565 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Annuler", null)
             .show()
+    }
+
+    // ---------- jeux rétro ----------
+
+    private var rechercheRetro = ""
+    private var triRetro = 0
+    private var retroDernierEssai = 0L
+    private var retroForcer = false
+    private var pileRetro = 0
+    private var testEnCours = false
+    private var triHisto = 0
+    private val poolImages = java.util.concurrent.Executors.newFixedThreadPool(2)
+
+    private fun courant(ecran: String, prof: Int) = !isFinishing && ecran == ecranActuel && prof == pile.size
+
+    private fun norm(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+    /** PC allumés : ceux déjà vus, sinon une recherche sur le Wi-Fi. À appeler hors du fil de l'écran. */
+    private fun pcsDisponibles(progres: (String) -> Unit, avecPasserelle: Boolean): List<AppareilReseau> {
+        fun bon(a: AppareilReseau) = a.genre == "pc" && (445 in a.ports || 139 in a.ports || (avecPasserelle && 8790 in a.ports))
+        dernierScan?.filter { it.present && bon(it) }?.let { if (it.isNotEmpty()) return it }
+        val vivants = reseau.connus().filter { bon(it) && reseau.repond(it) }
+        if (vivants.isNotEmpty()) { vivants.forEach { it.present = true }; return vivants }
+        progres("Recherche des PC sur le Wi-Fi… (environ 15 secondes)")
+        val l = reseau.chercher()
+        dernierScan = l
+        return l.filter { it.present && bon(it) }
+    }
+
+    private fun jeuxRetro() {
+        pileRetro = pile.size
+        val c = page("Jeux rétro", "Les jeux rétro de tes PC, classés par console")
+        val etat = retro.etat()
+        val ancien = etat == null || System.currentTimeMillis() - etat.date > 24L * 3600 * 1000
+        val lancer = (ancien || retroForcer) && System.currentTimeMillis() - retroDernierEssai > 90000
+        var progres: TextView? = null
+        if (lancer) {
+            retroDernierEssai = System.currentTimeMillis()
+            retroForcer = false
+            val att = attente(c, if (etat == null) "Recherche des jeux sur tes PC…" else "Mise à jour de la liste…") as LinearLayout
+            progres = att.getChildAt(1) as TextView
+        }
+        montrerRetro(c, etat, lancer)
+        if (lancer) {
+            val ecran = ecranActuel
+            val prof = pile.size
+            val p = progres
+            thread {
+                val pcs = pcsDisponibles({ t -> ui.post { if (courant(ecran, prof)) p?.text = t } }, false)
+                retro.actualiser(pcs) { t -> ui.post { if (courant(ecran, prof)) p?.text = t } }
+                ui.post { if (courant(ecran, prof)) rafraichir() }
+            }
+        }
+    }
+
+    private fun montrerRetro(c: LinearLayout, etat: Retro.Etat?, enCours: Boolean) {
+        if (etat == null || etat.jeux.isEmpty()) {
+            if (!enCours) {
+                texte(c, "Aucun jeu rétro trouvé pour l'instant.", 17f, cTexte)
+                texte(c, "Ma Maison cherche dans D_fixe/Retro sur le PC fixe, puis dans les dossiers « roms » des PC allumés. Allume le PC (même Wi-Fi que cet appareil), ou choisis le dossier toi-même.", 14f)
+            }
+        } else {
+            val sources = etat.racines.joinToString(" ; ") { it.pc + " : " + it.chemin.removePrefix("smb://" + it.ip + "/").trimEnd('/') }
+            texte(c, "${etat.jeux.size} jeux — $sources", 13f)
+            val recherche = champ(c, "Chercher un jeu", rechercheRetro, InputType.TYPE_CLASS_TEXT)
+            val zone = LinearLayout(this)
+            zone.orientation = LinearLayout.VERTICAL
+            recherche.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    val t = s?.toString() ?: ""
+                    if (t != rechercheRetro) { rechercheRetro = t; remplirRetro(zone, etat) }
+                }
+            })
+            c.addView(zone, LinearLayout.LayoutParams(-1, -2))
+            remplirRetro(zone, etat)
+        }
+        bouton(c, "Actualiser la liste") { retroForcer = true; retroDernierEssai = 0; rafraichir() }
+        bouton(c, "Dossier des jeux rétro") { ouvrir("Dossier des jeux rétro", { dossiersRetro() }) }
+        val manettes = manettesBranchees()
+        texte(c, if (manettes.isEmpty()) "Manette : aucune pour l'instant. Tu peux en associer une en Bluetooth, elle sert dans les jeux." else "Manette reconnue : " + manettes.joinToString(", ") + ".", 13f)
+        bouton(c, "Manette Bluetooth") { ouvrir("Bluetooth", { ecranBluetooth() }) }
+    }
+
+    private fun trierJeux(l: List<JeuRetro>): List<JeuRetro> = when (triRetro) {
+        1 -> l.sortedByDescending { it.nom.lowercase() }
+        2 -> l.sortedWith(compareBy<JeuRetro>({ Consoles.avecId(it.console)?.nom ?: "" }, { it.nom.lowercase() }))
+        else -> l.sortedBy { it.nom.lowercase() }
+    }
+
+    private fun texteTri() = "Tri : " + listOf("A à Z", "Z à A", "Par console")[triRetro] + " (toucher pour changer)"
+
+    private fun boutonTri(p: LinearLayout, suite: () -> Unit): Button {
+        lateinit var b: Button
+        b = bouton(p, texteTri()) { triRetro = (triRetro + 1) % 3; b.text = texteTri(); suite() }
+        return b
+    }
+
+    private fun remplirRetro(zone: LinearLayout, etat: Retro.Etat) {
+        zone.removeAllViews()
+        val q = norm(rechercheRetro.trim())
+        if (q.isNotEmpty()) {
+            val r = trierJeux(etat.jeux.filter { norm(it.nom).contains(q) })
+            texte(zone, if (r.isEmpty()) "Aucun jeu ne correspond." else "${r.size} jeu(x) trouvé(s)", 14f, cTexte)
+            if (r.size > 1) boutonTri(zone) { remplirRetro(zone, etat) }
+            for (j in r.take(60)) zone.addView(ligneJeu(j, true), LinearLayout.LayoutParams(-1, -2))
+            if (r.size > 60) texte(zone, "Précise la recherche pour voir les ${r.size - 60} autres.", 13f)
+            return
+        }
+        val parChemin = etat.jeux.associateBy { it.chemin }
+        val rec = retro.recents().mapNotNull { parChemin[it] }.take(5)
+        if (rec.isNotEmpty()) {
+            entete(zone, "Récemment joués", null)
+            for (j in rec) zone.addView(ligneJeu(j, true), LinearLayout.LayoutParams(-1, -2))
+        }
+        val fav = retro.favoris().mapNotNull { parChemin[it] }.take(10)
+        if (fav.isNotEmpty()) {
+            entete(zone, "Mes favoris", null)
+            for (j in fav) zone.addView(ligneJeu(j, true), LinearLayout.LayoutParams(-1, -2))
+        }
+        entete(zone, "Consoles", null)
+        val parConsole = etat.jeux.groupBy { it.console }
+        grille(zone, Consoles.liste.filter { parConsole.containsKey(it.id) }.map { k ->
+            val n = parConsole[k.id]!!.size
+            tuile(k.nom, "$n jeu" + (if (n > 1) "x" else "") + " — " + Consoles.etiquette(k, this)) { ouvrir(k.nom, { consoleRetro(k.id) }) }
+        })
+    }
+
+    private fun chargerJaquette(v: ImageView, j: JeuRetro) {
+        Retro.cacheImages.get(j.image)?.let { v.setImageBitmap(it); return }
+        v.tag = j.image
+        poolImages.execute {
+            val b = retro.jaquette(j.image, 120)
+            if (b != null) ui.post { if (v.tag == j.image) v.setImageBitmap(b) }
+        }
+    }
+
+    private fun ligneJeu(j: JeuRetro, clic: Boolean): View {
+        val k = Consoles.avecId(j.console)
+        val ext = LinearLayout(this)
+        ext.orientation = LinearLayout.VERTICAL
+        ext.setPadding(dp(4), dp(4), dp(4), dp(4))
+        val carte = LinearLayout(this)
+        carte.orientation = LinearLayout.HORIZONTAL
+        carte.gravity = Gravity.CENTER_VERTICAL
+        carte.background = rond(cCarte, dp(12))
+        carte.setPadding(dp(14), dp(12), dp(14), dp(12))
+        if (j.image.isNotEmpty()) {
+            val im = ImageView(this)
+            im.scaleType = ImageView.ScaleType.FIT_CENTER
+            chargerJaquette(im, j)
+            val lp = LinearLayout.LayoutParams(dp(52), dp(52))
+            lp.setMargins(0, 0, dp(12), 0)
+            carte.addView(im, lp)
+        }
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        val a = TextView(this)
+        a.text = j.nom
+        a.setTextColor(cTexte)
+        a.textSize = taille(16f)
+        a.maxLines = 2
+        a.ellipsize = android.text.TextUtils.TruncateAt.END
+        col.addView(a)
+        val b = TextView(this)
+        b.text = (k?.nom ?: "Console inconnue") + " · " + (j.taille / (1024 * 1024)).coerceAtLeast(0L) + " Mo" + (if (retro.estFavori(j)) " · favori" else "")
+        b.setTextColor(cGris)
+        b.textSize = taille(12f)
+        col.addView(b)
+        carte.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        ext.addView(carte, LinearLayout.LayoutParams(-1, -2))
+        if (clic) { carte.setOnClickListener { choixJeu(j) }; effetAppui(carte) }
+        return ext
+    }
+
+    private fun consoleRetro(id: String) {
+        val k = Consoles.avecId(id) ?: return
+        val c = page(k.nom, defilant = false)
+        val tous = retro.etat()?.jeux?.filter { it.console == id } ?: emptyList()
+        val ici = Consoles.jouableIci(k, this)
+        texte(c, Consoles.etiquette(k, this) + (if (ici == 0) " : cette console demande trop de mémoire pour cet appareil, mieux vaut jouer sur le PC." else "."), 13f, if (ici == 0) cRouge else cVert)
+        var affiches: List<JeuRetro> = trierJeux(tous)
+        val liste = ListView(this)
+        liste.divider = null
+        liste.dividerHeight = 0
+        liste.cacheColorHint = Color.TRANSPARENT
+        liste.clipToPadding = false
+        liste.setPadding(0, 0, 0, dp(24))
+        liste.isFastScrollEnabled = tous.size > 80
+        val choisi = GradientDrawable()
+        choisi.cornerRadius = dp(12).toFloat()
+        choisi.setColor(if (th.clair) Color.argb(30, 0, 0, 0) else Color.argb(40, 255, 255, 255))
+        if (Tv.isTv(this)) choisi.setStroke(dp(3), if (th.clair) cTexte else Color.WHITE)
+        liste.selector = choisi
+        if (Tv.isTv(this)) {
+            choisi.alpha = 0
+            liste.setOnFocusChangeListener { _, dedans -> choisi.alpha = if (dedans) 255 else 0; liste.invalidate() }
+        }
+        liste.setDrawSelectorOnTop(true)
+        val adaptateur = object : BaseAdapter() {
+            override fun getCount() = affiches.size
+            override fun getItem(i: Int): Any = i
+            override fun getItemId(i: Int) = i.toLong()
+            override fun getView(i: Int, ancienne: View?, parent: ViewGroup?): View {
+                val v = ligneJeu(affiches[i], false)
+                v.layoutParams = AbsListView.LayoutParams(-1, -2)
+                return v
+            }
+        }
+        liste.adapter = adaptateur
+        liste.setOnItemClickListener { _, _, i, _ -> if (i in affiches.indices) choixJeu(affiches[i]) }
+        fun filtrer() {
+            val q = norm(rechercheRetro.trim())
+            affiches = trierJeux(if (q.isEmpty()) tous else tous.filter { norm(it.nom).contains(q) })
+            adaptateur.notifyDataSetChanged()
+        }
+        val recherche = champ(c, "Chercher dans ${k.nom} (${tous.size} jeux)", "", InputType.TYPE_CLASS_TEXT)
+        recherche.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { rechercheRetro = s?.toString() ?: ""; filtrer() }
+        })
+        rechercheRetro = ""
+        boutonTri(c) { filtrer() }
+        c.addView(liste, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    /** Fenêtre de choix d'un jeu : jaquette, description, Jouer ici, Jouer sur le PC, favori. */
+    private fun choixJeu(j: JeuRetro) {
+        val k = Consoles.avecId(j.console) ?: return
+        val ici = Consoles.jouableIci(k, this)
+        val fond = LinearLayout(this)
+        fond.orientation = LinearLayout.VERTICAL
+        fond.setPadding(dp(14), dp(14), dp(14), dp(10))
+        val defil = ScrollView(this)
+        defil.addView(fond)
+        val d = AlertDialog.Builder(this).setView(defil).create()
+        d.window?.setBackgroundDrawable(rond(cFond, dp(18)))
+        if (j.image.isNotEmpty()) {
+            val im = ImageView(this)
+            im.scaleType = ImageView.ScaleType.FIT_CENTER
+            chargerJaquette(im, j)
+            fond.addView(im, LinearLayout.LayoutParams(-1, dp(150)))
+        }
+        texte(fond, j.nom, 20f, cTexte)
+        texte(fond, k.nom + " · " + (j.taille / (1024 * 1024)) + " Mo · sur " + j.pc, 13f)
+        if (j.description.isNotBlank()) texte(fond, j.description.take(400), 13f, cTexte)
+        texte(fond, Consoles.etiquette(k, this) + (if (ici == 0) " : cette console demande trop de mémoire pour cet appareil." else "."), 14f, if (ici == 0) cRouge else cVert)
+        bouton(fond, if (ici == 0) "Jouer ici (déconseillé)" else "Jouer ici") { d.dismiss(); jouerIci(j) }
+        bouton(fond, "Jouer sur le PC") { d.dismiss(); jouerSurPc(j) }
+        val b = bouton(fond, if (retro.estFavori(j)) "Retirer des favoris" else "Ajouter aux favoris") {}
+        b.setOnClickListener {
+            val f = retro.basculerFavori(j)
+            b.text = if (f) "Retirer des favoris" else "Ajouter aux favoris"
+            message(if (f) "${j.nom} ajouté aux favoris." else "${j.nom} retiré des favoris.")
+        }
+        bouton(fond, "Fermer") { d.dismiss() }
+        d.show()
+    }
+
+    // ---- jouer ici : copie dans le cache puis RetroArch ----
+
+    private fun jouerIci(j: JeuRetro) {
+        val k = Consoles.avecId(j.console) ?: return
+        val essai = prefs.getBoolean("retro_essai", false)
+        val paquet = retro.paquetInstalle()
+        if (paquet == null && !essai) { proposerRetroArch(); return }
+        val p = paquet ?: "com.retroarch"
+        val noyau = retro.noyauChoisi(k)
+        if (retro.noyauAbsent(p, noyau) == true) { aideNoyau(noyau, p) { copierEtLancer(j, p, noyau) }; return }
+        copierEtLancer(j, p, noyau)
+    }
+
+    private fun copierEtLancer(j: JeuRetro, paquet: String, noyau: String) {
+        val barre = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        barre.max = 100
+        val info = TextView(this)
+        info.text = "Copie de ${j.nom} sur cet appareil…"
+        info.textSize = 16f
+        val boite = LinearLayout(this)
+        boite.orientation = LinearLayout.VERTICAL
+        boite.setPadding(dp(24), dp(16), dp(24), dp(8))
+        boite.addView(info)
+        boite.addView(barre, LinearLayout.LayoutParams(-1, -2))
+        var annule = false
+        val fenetre = AlertDialog.Builder(this).setTitle("Préparation du jeu").setView(boite).setCancelable(false)
+            .setNegativeButton("Annuler") { _, _ -> annule = true }.show()
+        thread {
+            var chemin: String? = null
+            var erreur = ""
+            try {
+                chemin = retro.copier(j, { fait, total ->
+                    if (total > 0) ui.post { barre.progress = (fait * 100 / total).toInt(); info.text = "Copie de ${j.nom} : ${fait / (1024 * 1024)} sur ${total / (1024 * 1024)} Mo" }
+                }, { annule })
+            } catch (e: InterruptedException) {
+                erreur = ""
+            } catch (e: Throwable) {
+                erreur = if (e is IllegalStateException) (e.message ?: "") else partages.raison(e)
+            }
+            val fini: String? = chemin
+            val err = erreur
+            ui.post {
+                try { fenetre.dismiss() } catch (e: Exception) { }
+                if (isFinishing) return@post
+                if (fini == null) {
+                    if (err.isNotEmpty()) message("Impossible de copier le jeu : $err.")
+                    return@post
+                }
+                retro.noterRecent(j)
+                val i = retro.intention(paquet, noyau, fini)
+                try {
+                    startActivity(i)
+                } catch (e: Throwable) {
+                    Log.i(Retro.ETIQUETTE, "RetroArch ne s'ouvre pas : $e")
+                    if (retro.paquetInstalle() == null) proposerRetroArch() else message("RetroArch ne s'ouvre pas. Ouvre-le une fois à la main, puis réessaie.")
+                }
+            }
+        }
+    }
+
+    private fun aideNoyau(noyau: String, paquet: String, malgreTout: (() -> Unit)? = null) {
+        val b = AlertDialog.Builder(this).setTitle("Il manque le cœur « $noyau »")
+            .setMessage("Ce jeu a besoin d'un petit module de RetroArch.\n1. Ouvre RetroArch.\n2. Menu principal > Mise à jour en ligne > Téléchargeur de cœurs.\n3. Choisis « $noyau », puis reviens ici.")
+            .setPositiveButton("Ouvrir RetroArch") { _, _ -> packageManager.getLaunchIntentForPackage(paquet)?.let { startActivity(it) } }
+            .setNegativeButton("Fermer", null)
+        if (malgreTout != null) b.setNeutralButton("Lancer quand même") { _, _ -> malgreTout() }
+        b.show()
+    }
+
+    private fun proposerRetroArch() {
+        AlertDialog.Builder(this).setTitle("RetroArch n'est pas installé")
+            .setMessage("RetroArch est l'appli gratuite qui fait tourner les jeux rétro. Ma Maison la télécharge depuis F-Droid (catalogue d'applis libres) ou depuis le serveur officiel de RetroArch, puis Android te demande de valider l'installation.")
+            .setPositiveButton("Installer RetroArch") { _, _ ->
+                message("Recherche de la dernière version de RetroArch…")
+                thread {
+                    val u = retro.adresseApk()
+                    ui.post {
+                        if (isFinishing) return@post
+                        if (u == null) message("Impossible de trouver RetroArch : vérifie la connexion internet, puis réessaie.")
+                        else miseAJour.installerRetroArch(u)
+                    }
+                }
+            }
+            .setNegativeButton("Plus tard", null).show()
+    }
+
+    // ---- jouer sur le PC (Moonlight) ----
+
+    private fun jouerSurPc(j: JeuRetro) {
+        val lancer: () -> Unit = {
+            retro.noterRecent(j)
+            if (packageManager.getLaunchIntentForPackage("com.limelight") == null) {
+                AlertDialog.Builder(this).setTitle("Moonlight n'est pas installé")
+                    .setMessage("Moonlight est l'appli gratuite qui affiche le PC sur cet appareil. Installe-la une fois, puis reviens.")
+                    .setPositiveButton("Installer Moonlight") { _, _ -> ouvrirAppli("com.limelight", "Moonlight") }
+                    .setNegativeButton("Plus tard", null).show()
+            } else {
+                AlertDialog.Builder(this).setTitle("Jouer sur le PC")
+                    .setMessage("Moonlight ne se laisse pas piloter par une autre appli : il va s'ouvrir.\n1. Touche le PC « ${j.pc} » (adresse ${j.ip}).\n2. Touche RetroBat (ou EmulationStation).\n3. Choisis ${j.nom} (${Consoles.avecId(j.console)?.nom ?: ""}).")
+                    .setPositiveButton("Ouvrir Moonlight") { _, _ -> ouvrirJeu("Moonlight", "com.limelight", "") }
+                    .setNegativeButton("Fermer", null).show()
+            }
+        }
+        if (connexion.testRecentBon()) { lancer(); return }
+        AlertDialog.Builder(this).setTitle("Tester la connexion ?")
+            .setMessage("Un test de 20 secondes dit si le Wi-Fi est assez bon pour jouer sur le PC, et quels réglages choisir.")
+            .setPositiveButton("Tester") { _, _ -> ouvrir("Test de connexion", { ecranConnexion(lancer, true) }) }
+            .setNegativeButton("Jouer sans tester") { _, _ -> lancer() }.show()
+    }
+
+    // ---- dossier des jeux rétro ----
+
+    private fun dossiersRetro() {
+        val c = page("Dossier des jeux rétro", "Où Ma Maison trouve tes jeux")
+        texte(c, "Ma Maison cherche toute seule : d'abord D_fixe/Retro sur le PC fixe, puis les dossiers « roms » ou « Retro » de chaque PC allumé. Tu peux aussi ajouter un dossier à la main.", 14f)
+        val etat = retro.etat()
+        val manuels = retro.manuels()
+        entete(c, "Dossiers utilisés", null)
+        if (etat == null || etat.racines.isEmpty()) texte(c, "Aucun dossier pour l'instant.", 14f)
+        else for (r in etat.racines) {
+            texte(c, r.pc + " : " + r.chemin.removePrefix("smb://" + r.ip + "/").trimEnd('/') + (if (r.manuel) " (choisi par toi)" else " (trouvé tout seul)"), 14f, cTexte)
+            if (manuels.any { it.chemin == r.chemin }) bouton(c, "Retirer ce dossier") { retro.retirerManuel(r.chemin); retroForcer = true; retroDernierEssai = 0; rafraichir() }
+        }
+        for (m in manuels) if (etat == null || etat.racines.none { it.chemin == m.chemin }) {
+            texte(c, m.pc + " : " + m.chemin.removePrefix("smb://" + m.ip + "/").trimEnd('/') + " (choisi par toi)", 14f, cTexte)
+            bouton(c, "Retirer ce dossier") { retro.retirerManuel(m.chemin); retroForcer = true; retroDernierEssai = 0; rafraichir() }
+        }
+        bouton(c, "Ajouter un dossier") { ouvrir("Choisir un PC", { choisirPcRetro() }) }
+        bouton(c, "Chercher de nouveau") { retroForcer = true; retroDernierEssai = 0; onBackPressed() }
+    }
+
+    private fun choisirPcRetro() {
+        val c = page("Choisir un PC", "Le PC où se trouvent les jeux")
+        val att = attente(c, "Recherche des PC…")
+        val ecran = ecranActuel
+        val prof = pile.size
+        thread {
+            val l = pcsDisponibles({ }, false)
+            ui.post {
+                if (!courant(ecran, prof)) return@post
+                c.removeView(att)
+                if (l.isEmpty()) {
+                    texte(c, "Aucun PC avec des dossiers partagés n'est allumé. Allume-le (même Wi-Fi), puis réessaie.", 15f, cTexte)
+                    bouton(c, "Réessayer") { rafraichir() }
+                } else grille(c, l.map { a -> tuile(a.nom, "Choisir un de ses dossiers") { ouvrir(a.nom, { choisirDossierRetro(a, "smb://${a.ip}/") }) } })
+            }
+        }
+    }
+
+    private fun choisirDossierRetro(a: AppareilReseau, chemin: String) {
+        val nom = chemin.trimEnd('/').substringAfterLast('/').ifEmpty { a.nom }
+        val c = page(nom, "Ouvre les dossiers jusqu'à celui des jeux, puis choisis-le")
+        val racine = chemin == "smb://${a.ip}/"
+        if (!racine) bouton(c, "Choisir ce dossier") {
+            retro.ajouterManuel(RacineRetro(a.ip, a.nom, chemin.trimEnd('/') + "/", true))
+            retroForcer = true; retroDernierEssai = 0
+            message("Dossier ajouté : $nom.")
+            while (pile.size > pileRetro && pile.size > 1) pile.removeAt(pile.size - 1)
+            ecranActuel = "Jeux rétro"
+            sens = -1
+            rafraichir()
+            sens = 0
+        }
+        val att = attente(c, "Lecture…")
+        val ecran = ecranActuel
+        val prof = pile.size
+        thread {
+            val l: List<Partages.Entree>? = try {
+                if (racine) partages.partages(a.ip) else partages.lister(chemin, emptySet()).filter { it.dossier }
+            } catch (e: Throwable) { null }
+            ui.post {
+                if (!courant(ecran, prof)) return@post
+                c.removeView(att)
+                if (l == null) texte(c, "Ce dossier ne répond pas (accès refusé ou PC éteint).", 15f, cTexte)
+                else if (l.isEmpty()) texte(c, "Pas de sous-dossier ici.", 15f)
+                else grille(c, l.map { d -> tuile(d.nom, "Dossier") { ouvrir(d.nom, { choisirDossierRetro(a, d.chemin) }) } })
+            }
+        }
+    }
+
+    // ---------- test de la connexion ----------
+
+    private var dernierResultat: ResultatTest? = null
+
+    private fun ecranConnexion(suite: (() -> Unit)? = null, auto: Boolean = false) {
+        val c = page("Test de connexion", "Pour jouer sur les PC de la maison")
+        texte(c, "Le test mesure, pendant 20 secondes environ, le temps de réponse, les pertes et le débit entre cet appareil et chaque PC allumé, puis vers internet. Il dit si c'est assez bon pour jouer et quels réglages choisir.", 14f)
+        val zone = LinearLayout(this)
+        zone.orientation = LinearLayout.VERTICAL
+        c.addView(zone, LinearLayout.LayoutParams(-1, -2))
+        val r = dernierResultat
+        val frais = r != null && System.currentTimeMillis() - r.date < 60000
+        when {
+            testEnCours -> texte(zone, "Un test est déjà en cours…", 14f)
+            auto && !frais -> lancerTestConnexion(zone, suite)
+            r != null -> afficherResultat(zone, r, suite)
+            else -> bouton(zone, "Lancer le test") { lancerTestConnexion(zone, suite) }
+        }
+        bouton(c, "Historique des tests") { ouvrir("Historique des tests", { historiqueConnexion() }) }
+    }
+
+    private fun lancerTestConnexion(zone: LinearLayout, suite: (() -> Unit)?) {
+        if (testEnCours) return
+        testEnCours = true
+        zone.removeAllViews()
+        val att = attente(zone, "Préparation du test…") as LinearLayout
+        val msg = att.getChildAt(1) as TextView
+        val ecran = ecranActuel
+        val prof = pile.size
+        thread {
+            var res: ResultatTest? = null
+            try {
+                val pcs = pcsDisponibles({ t -> ui.post { if (courant(ecran, prof)) msg.text = t } }, true)
+                // un fichier connu de chaque PC (de la bibliothèque rétro) pour mesurer le débit
+                val fichiers = HashMap<String, String>()
+                retro.etat()?.jeux?.groupBy { it.ip }?.forEach { (ip, l) -> l.maxByOrNull { it.taille }?.let { if (it.taille >= 1_000_000) fichiers[ip] = it.chemin } }
+                res = connexion.tester(pcs, fichiers) { t -> ui.post { if (courant(ecran, prof)) msg.text = t } }
+            } catch (e: Throwable) {
+                Log.i(Connexion.ETIQUETTE, "test en erreur : $e")
+            }
+            val fin: ResultatTest? = res
+            ui.post {
+                testEnCours = false
+                if (fin != null) dernierResultat = fin
+                if (!courant(ecran, prof)) return@post
+                zone.removeAllViews()
+                if (fin == null) {
+                    texte(zone, "Le test n'a pas pu se faire. Vérifie que cet appareil est sur le Wi-Fi, puis réessaie.", 15f, cTexte)
+                    bouton(zone, "Lancer le test") { lancerTestConnexion(zone, suite) }
+                } else afficherResultat(zone, fin, suite)
+            }
+        }
+    }
+
+    private fun ligneMesure(m: MesureCible): String =
+        if (!m.joignable) "${m.nom} : ne répond pas"
+        else m.nom + " : réponse ${"%.0f".format(m.rttMs)} ms · gigue ${"%.0f".format(m.gigueMs)} ms · pertes ${"%.0f".format(m.pertePct)} % · débit " +
+            (if (m.debitMbps < 0) "non mesuré" else "${"%.0f".format(m.debitMbps)} Mb/s")
+
+    private fun afficherResultat(zone: LinearLayout, r: ResultatTest, suite: (() -> Unit)?) {
+        zone.removeAllViews()
+        val couleur = when (r.verdict) { 2 -> cVert; 1 -> cAccent; else -> cRouge }
+        texte(zone, ResultatTest.libelle(r.verdict), 26f, couleur)
+        texte(zone, r.raison, 15f, cTexte)
+        val w = r.wifi
+        texte(zone, "Cet appareil : " + w.texteBande() + (if (w.texteSignal().isNotEmpty()) ", " + w.texteSignal() else "") + (if (w.lienMbps > 0 && !w.cable) ", liaison " + w.lienMbps + " Mb/s" else ""), 14f, cTexte)
+        entete(zone, "Mesures", null)
+        for (m in r.pcs) texte(zone, ligneMesure(m), 13f, cTexte)
+        if (r.pcs.isEmpty()) texte(zone, "Aucun PC allumé trouvé sur le Wi-Fi.", 13f)
+        r.internet?.let { texte(zone, ligneMesure(it), 13f, cTexte) }
+        entete(zone, "Réglages conseillés dans Moonlight", null)
+        texte(zone, r.reglage.texte(), 16f, cAccent)
+        texte(zone, "Moonlight ne peut pas être réglé par une autre appli : ouvre Moonlight > Réglages > Réglages vidéo de base, puis recopie ces trois valeurs (résolution, images par seconde, débit).", 13f)
+        if (packageManager.getLaunchIntentForPackage("com.limelight") != null) bouton(zone, "Ouvrir Moonlight") { ouvrirJeu("Moonlight", "com.limelight", "") }
+        entete(zone, "Conseils", null)
+        for (t in r.conseils) texte(zone, "• $t", 14f, cTexte)
+        if (suite != null) bouton(zone, "Continuer vers Moonlight") { suite() }
+        bouton(zone, "Refaire le test") { lancerTestConnexion(zone, suite) }
+    }
+
+    private fun historiqueConnexion() {
+        val c = page("Historique des tests", "Les derniers tests de connexion")
+        val l = connexion.historique()
+        if (l.isEmpty()) { texte(c, "Aucun test pour l'instant. Lance un test depuis la page Jeux.", 15f, cTexte); return }
+        val zone = LinearLayout(this)
+        zone.orientation = LinearLayout.VERTICAL
+        val noms = listOf("Plus récents d'abord", "Meilleurs résultats d'abord", "Par appareil")
+        lateinit var b: Button
+        fun remplir() {
+            zone.removeAllViews()
+            val tri = when (triHisto) {
+                1 -> l.sortedWith(compareBy<Connexion.Historique>({ -it.verdict }, { -it.date }))
+                2 -> l.sortedWith(compareBy<Connexion.Historique>({ it.appareil.lowercase() }, { -it.date }))
+                else -> l.sortedByDescending { it.date }
+            }
+            val fmt = SimpleDateFormat("d MMM yyyy 'à' HH:mm", Locale.FRANCE)
+            for (h in tri) {
+                val carte = LinearLayout(this)
+                carte.orientation = LinearLayout.VERTICAL
+                carte.background = rond(cCarte, dp(12))
+                carte.setPadding(dp(14), dp(12), dp(14), dp(12))
+                val a = TextView(this)
+                a.text = ResultatTest.libelle(h.verdict)
+                a.setTextColor(when (h.verdict) { 2 -> cVert; 1 -> cAccent; else -> cRouge })
+                a.textSize = taille(17f)
+                a.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                carte.addView(a)
+                texte(carte, fmt.format(Date(h.date)) + " · " + h.appareil, 13f, cTexte)
+                texte(carte, h.bande + (if (h.rtt >= 0) " · réponse ${"%.0f".format(h.rtt)} ms" else "") + (if (h.debit >= 0) " · ${"%.0f".format(h.debit)} Mb/s" else ""), 12f)
+                val lp = LinearLayout.LayoutParams(-1, -2)
+                lp.setMargins(dp(4), dp(5), dp(4), dp(5))
+                zone.addView(carte, lp)
+            }
+        }
+        b = bouton(c, "Tri : " + noms[triHisto] + " (toucher pour changer)") { triHisto = (triHisto + 1) % 3; b.text = "Tri : " + noms[triHisto] + " (toucher pour changer)"; remplir() }
+        c.addView(zone, LinearLayout.LayoutParams(-1, -2))
+        remplir()
     }
 
     private fun teleEnceintes() {

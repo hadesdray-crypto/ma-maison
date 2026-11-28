@@ -84,6 +84,8 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i testsrc=duration=20:size=640x360:rate=25 -f lavfi -i sine=duration=20 -c:v libx264 -preset veryfast -c:a aac -shortest sortie/essai.mp4 || true
           sh .github/essai-accueil/fabriquer_videos.sh "$PWD/sortie"
           sh .github/essai-accueil/faux_pc.sh "$PWD/sortie" "$PWD/passerelle"
+          sh .github/essai-accueil/faux_smb.sh > sortie/faux-smb.log 2>&1 || true
+          cat sortie/faux-smb.log
           nohup node passerelle/passerelle.js > sortie/faux-pc.log 2>&1 &
           for i in 1 2 3 4 5 6 7 8 9 10; do curl -s http://127.0.0.1:8790/ping && break; sleep 2; done
           curl -s "http://127.0.0.1:8790/racines?type=videos" || true

@@ -110,6 +110,9 @@ class MiseAJour(private val activite: Activity) {
     fun installerYouPubTv() = telecharger(
         "https://raw.githubusercontent.com/hadesdray-crypto/youpub-tv-maj/main/YouPub.apk", "youpub-tv.apk", "Installation de YouPub TV")
 
+    /** RetroArch (jeux rétro) : adresse de l'APK officiel trouvée par Ma Maison, puis installation. */
+    fun installerRetroArch(adresse: String) = telecharger(adresse, "retroarch.apk", "Installation de RetroArch")
+
     private fun telecharger(adresse: String, nom: String = "ma-maison.apk", titre: String = "Mise à jour en cours") {
         if (adresse.isEmpty()) return
         val barre = ProgressBar(activite, null, android.R.attr.progressBarStyleHorizontal)

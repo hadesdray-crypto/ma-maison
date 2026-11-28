@@ -14,7 +14,7 @@ def trouver(texte, exact, defile=6):
     for _ in range(defile + 1):
         x = ecran()
         for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
-            if (m.group(1) == texte) if exact else m.group(1).startswith(texte):
+            if (m.group(1).lower() == texte.lower()) if exact else m.group(1).lower().startswith(texte.lower()):
                 x1, y1, x2, y2 = map(int, m.groups()[1:])
                 return (x1 + x2) // 2, (y1 + y2) // 2
         glisser()
@@ -59,8 +59,17 @@ def aller(texte):
             precedent_bas = f
         for _ in range(25): touche(19)
     print("INATTEIGNABLE à la télécommande :", texte); return False
+def saisir(texte):
+    # Touche le premier champ de saisie, puis tape le texte (les espaces s'écrivent %s)
+    for m in re.finditer(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ecran()):
+        x1, y1, x2, y2 = map(int, m.groups())
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
+        adb("shell", "input", "text", texte.replace(" ", "%s")); time.sleep(2)
+        return True
+    print("CHAMP INTROUVABLE"); return False
 for e in sys.argv[1:]:
-    if e.startswith("tapx:"): print("toucher exact", e[5:], toucher(e[5:], exact=True))
+    if e.startswith("saisir:"): print("saisir", e[7:], saisir(e[7:]))
+    elif e.startswith("tapx:"): print("toucher exact", e[5:], toucher(e[5:], exact=True))
     elif e.startswith("tap:"): print("toucher", e[4:], toucher(e[4:]))
     elif e.startswith("tap1:"):
         p = trouver(e[5:], False, 0)

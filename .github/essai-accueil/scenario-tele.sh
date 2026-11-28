@@ -15,3 +15,11 @@ adb shell input keyevent 20; sleep 1; py cap:07-fichier focus
 adb shell input keyevent 23; sleep 2; py cap:08-choisi focus
 adb shell input keyevent 4; sleep 2; py cap:09-menu-ferme focus
 adb logcat -d -s MaisonLecteur:I > lecteur.txt 2>&1
+# Essai 1.12.0 sur télé : la page Jeux rétro et le test de connexion s'atteignent à la télécommande
+py retour dormir:2
+neuf
+py "aller:Jeux" touche:23 dormir:3 cap:r01-jeux
+py "aller:Jeux rétro" touche:23 dormir:70 cap:r02-jeux-retro
+py retour dormir:2
+py "aller:Tester la connexion" touche:23 dormir:5 cap:r03-test
+adb logcat -d -s MaisonRetro:I MaisonConnexion:I > retro.txt 2>&1
