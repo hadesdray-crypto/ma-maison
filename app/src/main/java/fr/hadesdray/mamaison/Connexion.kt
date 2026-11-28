@@ -83,15 +83,17 @@ class Connexion(private val ctx: Context, private val partages: Partages) {
 
     fun wifi(): InfoWifi {
         var cable = false
+        var surWifi = false
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             @Suppress("DEPRECATION") val t = cm.activeNetworkInfo?.type
             cable = t == ConnectivityManager.TYPE_ETHERNET
+            surWifi = t == ConnectivityManager.TYPE_WIFI
         } catch (e: Throwable) { }
         try {
             val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             @Suppress("DEPRECATION") val i = wm.connectionInfo
-            if (i != null && i.networkId != -1 && i.ipAddress != 0) {
+            if (i != null && (surWifi || (i.rssi > -127 && i.linkSpeed > 0))) {
                 val f = if (Build.VERSION.SDK_INT >= 21) i.frequency else 0
                 val bande = when { f in 2400..2500 -> 2; f in 4900..5900 -> 5; f >= 5925 -> 6; else -> 0 }
                 val rssi = i.rssi

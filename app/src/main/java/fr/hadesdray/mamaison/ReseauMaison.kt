@@ -109,6 +109,9 @@ class ReseauMaison(private val ctx: Context) {
         Socket().use { it.connect(InetSocketAddress(ip, port), delai); true }
     } catch (e: Exception) { false }
 
+    /** Portes ouvertes d'un PC dont on connaît l'adresse (adresse donnée à la main). */
+    fun sonder(ip: String): MutableSet<Int> = PORTS.filter { ouvert(ip, it, 800) }.toMutableSet()
+
     /** L'appareil répond-il encore ? (vérification rapide, sans tout rebalayer) */
     fun repond(a: AppareilReseau): Boolean {
         val essais = if (a.ports.isEmpty()) PORTS.toList() else a.ports.toList()

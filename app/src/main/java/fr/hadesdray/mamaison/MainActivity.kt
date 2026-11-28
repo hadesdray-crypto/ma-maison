@@ -1650,7 +1650,18 @@ class MainActivity : Activity() {
         progres("Recherche des PC sur le Wi-Fi… (environ 15 secondes)")
         val l = reseau.chercher()
         dernierScan = l
-        return l.filter { it.present && bon(it) }
+        val trouves = l.filter { it.present && bon(it) }
+        if (trouves.isNotEmpty()) return trouves
+        // Adresse du PC donnée à la main (réglage existant) : on l'essaie directement
+        val man = (prefs.getString("passerelle_manuelle", null) ?: "").substringAfter("//").substringBefore(":").trim()
+        if (man.isNotEmpty()) {
+            val ports = reseau.sonder(man)
+            if (ports.isNotEmpty()) {
+                val a = AppareilReseau(man, man, "PC ($man)", "pc", ports, present = true)
+                if (bon(a)) return listOf(a)
+            }
+        }
+        return trouves
     }
 
     private fun jeuxRetro() {
@@ -1762,6 +1773,8 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun mo(o: Long): String = if (o >= 1024 * 1024) "${o / (1024 * 1024)} Mo" else "${o / 1024} Ko"
+
     private fun ligneJeu(j: JeuRetro, clic: Boolean): View {
         val k = Consoles.avecId(j.console)
         val ext = LinearLayout(this)
@@ -1790,7 +1803,7 @@ class MainActivity : Activity() {
         a.ellipsize = android.text.TextUtils.TruncateAt.END
         col.addView(a)
         val b = TextView(this)
-        b.text = (k?.nom ?: "Console inconnue") + " · " + (j.taille / (1024 * 1024)).coerceAtLeast(0L) + " Mo" + (if (retro.estFavori(j)) " · favori" else "")
+        b.text = (k?.nom ?: "Console inconnue") + " · " + mo(j.taille) + (if (retro.estFavori(j)) " · favori" else "")
         b.setTextColor(cGris)
         b.textSize = taille(12f)
         col.addView(b)
@@ -1870,7 +1883,7 @@ class MainActivity : Activity() {
             fond.addView(im, LinearLayout.LayoutParams(-1, dp(150)))
         }
         texte(fond, j.nom, 20f, cTexte)
-        texte(fond, k.nom + " · " + (j.taille / (1024 * 1024)) + " Mo · sur " + j.pc, 13f)
+        texte(fond, k.nom + " · " + mo(j.taille) + " · sur " + j.pc, 13f)
         if (j.description.isNotBlank()) texte(fond, j.description.take(400), 13f, cTexte)
         texte(fond, Consoles.etiquette(k, this) + (if (ici == 0) " : cette console demande trop de mémoire pour cet appareil." else "."), 14f, if (ici == 0) cRouge else cVert)
         bouton(fond, if (ici == 0) "Jouer ici (déconseillé)" else "Jouer ici") { d.dismiss(); jouerIci(j) }
