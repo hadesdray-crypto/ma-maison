@@ -69,5 +69,5 @@ prefs '    <boolean name="salon" value="true" />'
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity; sleep 10; py "tap:Plus tard"
 py "tapx:Réglages" dormir:3 "tapx:Régler la tablette de salon" dormir:3 "tap:Tablette de salon : activée" dormir:3 cap:s19-desactive
 adb shell settings put system accelerometer_rotation 1
-adb logcat -d -s MaisonLecteur:I > lecteur.txt 2>&1
-adb logcat -d | grep -c "FATAL" > fatal.txt || true
+adb logcat -d -s MaisonLecteur:I > lecteur114.txt 2>&1
+adb logcat -d | grep -c "FATAL" > fatal114.txt || true
