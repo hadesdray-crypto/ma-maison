@@ -4,6 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.os.BatteryManager
+import java.util.Calendar
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -19,6 +23,7 @@ import android.util.Log
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -102,14 +107,36 @@ class MainActivity : Activity() {
     private var etatAppareils = -1
     private val voyants = HashMap<String, View>()
 
+    // Tablette de salon : Ma Maison devient l'écran d'accueil de la tablette (Réglages > Tablette de salon)
+    private val salon: Boolean get() = prefs.getBoolean("salon", false)
+
     private val modeTablette: Boolean
-        get() = prefs.getBoolean("tablette", resources.configuration.smallestScreenWidthDp >= 600)
+        get() = salon || prefs.getBoolean("tablette", resources.configuration.smallestScreenWidthDp >= 600)
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun taille(t: Float): Float = if (modeTablette) t * 1.3f else t
+    private fun taille(t: Float): Float = if (salon) t * 1.5f else if (modeTablette) t * 1.3f else t
+    private fun grosse(v: Int): Int = dp(if (salon) v * 13 / 10 else v)
+
+    // Écran de base : contenu de la page + robot + veille (le contenu change, le robot et la veille restent)
+    private lateinit var hote: FrameLayout
+    private var contenuActuel: View? = null
+    private var robot: RobotVert? = null
+    private var veille: Veille? = null
+    private var dernierToucher = System.currentTimeMillis()
+    private var largeurVue = 0
+
+    override fun setContentView(view: View) {
+        if (!::hote.isInitialized) { super.setContentView(view); return }
+        contenuActuel?.let { hote.removeView(it) }
+        hote.addView(view, 0, FrameLayout.LayoutParams(-1, -1))
+        contenuActuel = view
+        majRobot(view.tag != "sansRobot")
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        hote = FrameLayout(this)
+        super.setContentView(hote)
         appliquerBarres()
         passerelle = Passerelle(this)
         moteur = Moteur(this)
@@ -121,6 +148,11 @@ class MainActivity : Activity() {
         miseAJour.surResultat = { if (ecranActuel == "Accueil" && pile.size == 1 && MiseAJour.disponible(this) != null) rafraichir() }
         MajJob.programmer(this)
         reseau = ReseauMaison(this)
+        // Ouvrir l'icône Ma Maison (depuis l'accueil d'Android) efface le « mode Android » mémorisé
+        if (intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true) Salon.poserModeAndroid(this, false)
+        if (salon) Salon.proposerCommeAccueil(this, true)
+        creerRobotEtVeille()
+        largeurVue = resources.configuration.screenWidthDp
         partages = Partages(this)
         retro = Retro(this, partages)
         connexion = Connexion(this, partages)
@@ -187,6 +219,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        ui.removeCallbacks(tictacSalon)
         relancer = minuteur != null
         arreterMinuteur()
     }
@@ -194,6 +227,9 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         setIntent(i)
+        if (i.hasCategory(Intent.CATEGORY_LAUNCHER)) Salon.poserModeAndroid(this, false)
+        // « Accueil » pressé : on revient à la première page
+        if (i.getBooleanExtra("retourAccueil", false)) { veille?.cacher(); ouvrir("Accueil", ::accueil, racine = true) }
         if (i.getBooleanExtra("maj", false)) ui.postDelayed({ if (!isFinishing) miseAJour.proposerDisponible() }, 800)
     }
 
@@ -203,8 +239,40 @@ class MainActivity : Activity() {
         if (::miseAJour.isInitialized && System.currentTimeMillis() - prefs.getLong("maj_verifiee", 0) > 3600_000) miseAJour.verifier(false)
         if (relancer && pile.isNotEmpty()) rafraichir()
         relancer = false
-        if (prefs.getBoolean("allume", false) && modeTablette) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        dernierToucher = System.currentTimeMillis()
+        salonAppliquer()
+        ui.removeCallbacks(tictacSalon)
+        ui.post(tictacSalon)
+    }
+
+    override fun onWindowFocusChanged(a: Boolean) {
+        super.onWindowFocusChanged(a)
+        if (a) salonAppliquer()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        dernierToucher = System.currentTimeMillis()
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // Veille affichée : n'importe quelle touche la ferme
+        val v = veille
+        if (v != null && v.visible) {
+            if (e.action == KeyEvent.ACTION_DOWN) { v.cacher(); dernierToucher = System.currentTimeMillis() }
+            return true
+        }
+        return super.dispatchKeyEvent(e)
+    }
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        // Rotation : la page se redessine pour la nouvelle largeur (colonnes des tuiles)
+        if (::miseAJour.isInitialized && c.screenWidthDp != largeurVue) {
+            largeurVue = c.screenWidthDp
+            if (pile.isNotEmpty() && ecranActuel != "Photo") rafraichir()
+            salonAppliquer()
+        }
     }
 
     /** Barres du haut et du bas aux couleurs du thème (icônes foncées sur le thème clair). */
@@ -361,7 +429,7 @@ class MainActivity : Activity() {
                 fond.cornerRadius = dp(22).toFloat()
                 t.background = fond
                 t.setPadding(dp(18), dp(16), dp(18), dp(16))
-                t.minimumHeight = dp(if (modeTablette) 176 else 132)
+                t.minimumHeight = grosse(if (modeTablette) 176 else 132)
                 val trait = View(this)
                 trait.background = rond(cAccent, dp(2))
                 val lpt = LinearLayout.LayoutParams(dp(30), dp(4))
@@ -372,7 +440,7 @@ class MainActivity : Activity() {
             PETITE -> {
                 t.background = rond(if (active) cCarteActive else cCarte, dp(14))
                 t.setPadding(dp(6), dp(8), dp(6), dp(8))
-                t.minimumHeight = dp(if (modeTablette) 72 else 56)
+                t.minimumHeight = grosse(if (modeTablette) 72 else 56)
                 t.gravity = Gravity.CENTER
                 a.textSize = taille(13f)
                 a.gravity = Gravity.CENTER
@@ -381,7 +449,7 @@ class MainActivity : Activity() {
             else -> {
                 t.background = rond(if (active) cCarteActive else cCarte, dp(18))
                 t.setPadding(dp(16), dp(16), dp(16), dp(16))
-                t.minimumHeight = dp(if (modeTablette) 130 else 96)
+                t.minimumHeight = grosse(if (modeTablette) 130 else 96)
                 a.textSize = taille(18f)
             }
         }
@@ -625,6 +693,9 @@ class MainActivity : Activity() {
             Case("ajouter", "Ajouter un appareil", "Ajouter", if (smartLife.pret) "Brancher un nouvel appareil" else "Relier Smart Life à Ma Maison", PETITE, "accueil") { ouvrir("Ajouter", { ajouter() }) },
             Case("reglages", "Réglages", "Réglages", "Mode tablette, PC, mises à jour", PETITE, "accueil") { ouvrir("Réglages", { reglages() }) }
         )
+        // Tablette de salon : tuile Applis (grosses icônes) bien en vue, juste après les médias
+        if (salon) l.add(3, Case("applis", "Applis", "Applis", "Chrome, Telegram, YouPub…", GRANDE, "accueil") { ouvrir("Applis", { ecranApplis() }) })
+        l.add(Case("salon", "Tablette de salon", "Salon", if (salon) "Activée" else "Ma Maison comme accueil de la tablette", PETITE, "accueil") { ouvrir("Tablette de salon", { ecranSalon() }) })
         val ordre = (prefs.getString("acc_ordre", "") ?: "").split(",").filter { it.isNotEmpty() }
         if (ordre.isEmpty()) return l
         val rang = HashMap<String, Int>()
@@ -649,7 +720,7 @@ class MainActivity : Activity() {
                 v.setOnLongClickListener { reglerCase(k); true }
                 v as View
             }
-            val parRangee = when (f) {
+            val parRangee = if (salon && large >= 600) (when (f) { GRANDE -> 3; MOYENNE -> 4; else -> 5 }) else when (f) {
                 GRANDE -> if (large >= 900) 4 else 2
                 MOYENNE -> if (large >= 900) 5 else if (large >= 600) 3 else 2
                 else -> if (large >= 900) 8 else if (large >= 600) 6 else 4
@@ -1334,6 +1405,7 @@ class MainActivity : Activity() {
     private fun photo(liens: Array<String>, noms: Array<String>, depart: Int) {
         var index = depart
         val racine = FrameLayout(this)
+        racine.tag = "sansRobot"
         racine.setBackgroundColor(Color.BLACK)
         val image = VuePhoto(this)
         racine.addView(image, FrameLayout.LayoutParams(-1, -1))
@@ -2252,6 +2324,7 @@ class MainActivity : Activity() {
     private fun camera(a: Appareil) {
         arreterMinuteur()
         val racine = FrameLayout(this)
+        racine.tag = "sansRobot"
         racine.setBackgroundColor(Color.BLACK)
         val image = ImageView(this)
         image.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -2742,6 +2815,241 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------- tablette de salon ----------
+
+    private fun heureActuelle(): Int {
+        val essai = prefs.getInt("salon_heure_essai", -1)
+        return if (essai >= 0) essai else Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    }
+
+    private fun heureDans(debut: Int, fin: Int): Boolean {
+        val h = heureActuelle()
+        return if (debut == fin) false else if (debut < fin) h in debut until fin else (h >= debut || h < fin)
+    }
+
+    private fun enCharge(): Boolean {
+        val i = try { registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } catch (e: Throwable) { null } ?: return true
+        if (!i.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) return true
+        return i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
+
+    private fun creerRobotEtVeille() {
+        val r = RobotVert(this)
+        val t = if (modeTablette) 92 else 76
+        val lp = FrameLayout.LayoutParams(dp(t), dp(t + t / 5))
+        lp.gravity = Gravity.BOTTOM or Gravity.END
+        lp.setMargins(0, 0, dp(14), dp(14))
+        r.setOnClickListener { versModeAndroid() }
+        r.visibility = View.GONE
+        hote.addView(r, lp)
+        robot = r
+        veille = Veille(this, hote, passerelle, { infoMeteo() }, { dernierToucher = System.currentTimeMillis() })
+    }
+
+    private fun majRobot(permis: Boolean) {
+        robot?.let {
+            it.visibility = if (salon && permis) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Un toucher sur le robot : le mode Android est mémorisé et l'autre écran d'accueil s'ouvre. */
+    private fun versModeAndroid() {
+        Salon.poserModeAndroid(this, true)
+        if (!Salon.lancerAccueilAndroid(this)) {
+            Salon.poserModeAndroid(this, false)
+            message("Aucun autre écran d'accueil n'est installé sur cet appareil.")
+        }
+    }
+
+    private fun infoMeteo(): String {
+        val l = appareilsCache ?: return ""
+        val meteo = l.firstOrNull { it.domaine == "weather" }
+        if (meteo != null) return meteo.nom + " : " + meteo.etat + (if (meteo.unite.isNotEmpty()) " " + meteo.unite else "")
+        val temp = l.firstOrNull { it.genre == "temperature" && it.etat.toDoubleOrNull() != null }
+        return if (temp != null) "Température : " + temp.etat + " " + temp.unite else ""
+    }
+
+    private val tictacSalon = object : Runnable {
+        override fun run() {
+            salonTic()
+            ui.postDelayed(this, 8000)
+        }
+    }
+
+    /** Fenêtre : plein écran, écran allumé en charge, sens bloqué, robot. */
+    @Suppress("DEPRECATION")
+    private fun salonAppliquer() {
+        if (!::hote.isInitialized) return
+        if (salon) {
+            requestedOrientation = if (prefs.getString("salon_orientation", "paysage") == "portrait")
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (prefs.getBoolean("salon_immersif", true)) window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            else { window.decorView.systemUiVisibility = 0; appliquerBarres() }
+        } else {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            window.decorView.systemUiVisibility = 0
+            appliquerBarres()
+        }
+        majRobot(contenuActuel?.tag != "sansRobot")
+        majEcranAllume()
+    }
+
+    private fun majEcranAllume() {
+        val garder = if (salon) (!prefs.getBoolean("salon_charge", true) || enCharge())
+                     else prefs.getBoolean("allume", false) && modeTablette
+        if (garder) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun delaiVeilleMs(): Long {
+        val s = prefs.getInt("salon_veille_s", 0)
+        return if (s > 0) s * 1000L else prefs.getInt("salon_veille_min", 2) * 60_000L
+    }
+
+    /** Toutes les 8 secondes : luminosité de nuit, écran noir la nuit, veille après un moment sans toucher. */
+    private fun salonTic() {
+        val v = veille ?: return
+        if (!salon) { if (v.visible) v.cacher(); return }
+        majEcranAllume()
+        val eteint = prefs.getBoolean("salon_eteint", true) && heureDans(prefs.getInt("salon_eteint_debut", 0), prefs.getInt("salon_eteint_fin", 7))
+        val nuit = heureDans(prefs.getInt("salon_nuit_debut", 21), prefs.getInt("salon_eteint_fin", 7))
+        val lp = window.attributes
+        val cible = if (eteint && v.visible) 0f else if (nuit) 0.12f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        if (lp.screenBrightness != cible) { lp.screenBrightness = cible; window.attributes = lp }
+        val inactif = System.currentTimeMillis() - dernierToucher > delaiVeilleMs()
+        if (v.visible) v.changerNoir(eteint)
+        else if (inactif) v.montrer(eteint)
+    }
+
+    private fun changerSalon(oui: Boolean) {
+        prefs.edit().putBoolean("salon", oui).apply()
+        Salon.proposerCommeAccueil(this, oui)
+        if (!oui) {
+            Salon.poserModeAndroid(this, false)
+            veille?.cacher()
+            val lp = window.attributes
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = lp
+        }
+        dernierToucher = System.currentTimeMillis()
+        salonAppliquer()
+    }
+
+    private fun choisirHeure(titre: String, cle: String, defaut: Int) {
+        val l = (0..23).map { "$it h" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(titre)
+            .setItems(l) { _, i -> prefs.edit().putInt(cle, i).apply(); rafraichir() }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    private fun choisirAccueil() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
+        } catch (e: Throwable) {
+            try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
+            catch (e2: Throwable) { message("Ouvre les réglages d'Android > Applications > roue dentée > Application d'accueil, puis choisis Ma Maison.") }
+        }
+    }
+
+    private fun ecranSalon() {
+        val c = page("Tablette de salon", "Ma Maison devient l'écran d'accueil de la tablette : grosses tuiles, plein écran, horloge et photos quand on n'y touche pas.")
+        val actif = salon
+        bouton(c, if (actif) "Tablette de salon : activée (toucher pour désactiver)" else "Tablette de salon : désactivée (toucher pour activer)") {
+            changerSalon(!actif)
+            rafraichir()
+        }
+        if (!actif) {
+            texte(c, "Une fois activée, Ma Maison peut remplacer l'accueil d'Android. Le petit robot vert, toujours visible dans un coin, ramène à l'accueil d'Android en un toucher.", 14f)
+            return
+        }
+        val defaut = Salon.estAccueilParDefaut(this)
+        texte(c, if (defaut) "Ma Maison est l'écran d'accueil de cette tablette." else "Ma Maison n'est pas encore l'écran d'accueil : touche le bouton ci-dessous, choisis « Ma Maison » puis « Toujours ».", 15f, if (defaut) cVert else cTexte)
+        bouton(c, "Choisir Ma Maison comme écran d'accueil") { choisirAccueil() }
+        if (Salon.modeAndroid(this)) texte(c, "Mode Android mémorisé : l'accueil d'Android s'ouvre quand on appuie sur Accueil. Ouvre l'icône Ma Maison pour revenir.", 13f)
+
+        texte(c, "Affichage", 18f, cAccent)
+        val paysage = prefs.getString("salon_orientation", "paysage") != "portrait"
+        bouton(c, if (paysage) "Sens de l'écran : paysage bloqué (toucher pour portrait)" else "Sens de l'écran : portrait bloqué (toucher pour paysage)") {
+            prefs.edit().putString("salon_orientation", if (paysage) "portrait" else "paysage").apply(); salonAppliquer(); rafraichir()
+        }
+        val imm = prefs.getBoolean("salon_immersif", true)
+        bouton(c, if (imm) "Plein écran sans barres : oui" else "Plein écran sans barres : non") {
+            prefs.edit().putBoolean("salon_immersif", !imm).apply(); salonAppliquer(); rafraichir()
+        }
+        val charge = prefs.getBoolean("salon_charge", true)
+        bouton(c, if (charge) "Écran toujours allumé quand la tablette charge : oui" else "Écran toujours allumé quand la tablette charge : non") {
+            prefs.edit().putBoolean("salon_charge", !charge).apply(); majEcranAllume(); rafraichir()
+        }
+
+        texte(c, "Veille et nuit", 18f, cAccent)
+        bouton(c, "Veille après " + prefs.getInt("salon_veille_min", 2) + " min sans toucher") {
+            val v = intArrayOf(1, 2, 5, 10, 15, 30)
+            AlertDialog.Builder(this).setTitle("Veille après combien de temps ?")
+                .setItems(v.map { "$it min" }.toTypedArray()) { _, i -> prefs.edit().putInt("salon_veille_min", v[i]).remove("salon_veille_s").apply(); rafraichir() }
+                .setNegativeButton("Annuler", null).show()
+        }
+        bouton(c, "Voir la veille maintenant") { dernierToucher = System.currentTimeMillis(); veille?.montrer(false) }
+        val eteint = prefs.getBoolean("salon_eteint", true)
+        bouton(c, if (eteint) "Écran éteint la nuit : oui" else "Écran éteint la nuit : non") {
+            prefs.edit().putBoolean("salon_eteint", !eteint).apply(); rafraichir()
+        }
+        bouton(c, "Écran éteint de " + prefs.getInt("salon_eteint_debut", 0) + " h à " + prefs.getInt("salon_eteint_fin", 7) + " h") {
+            choisirHeure("L'écran s'éteint à partir de…", "salon_eteint_debut", 0)
+        }
+        bouton(c, "Écran rallumé à " + prefs.getInt("salon_eteint_fin", 7) + " h") { choisirHeure("L'écran se rallume à…", "salon_eteint_fin", 7) }
+        bouton(c, "Luminosité baissée à partir de " + prefs.getInt("salon_nuit_debut", 21) + " h") { choisirHeure("La luminosité baisse à partir de…", "salon_nuit_debut", 21) }
+        texte(c, "La nuit, l'écran devient noir à la luminosité minimale (Android ne permet pas à une appli de l'éteindre vraiment). Un toucher le rallume.", 12f)
+    }
+
+    // ---------- applis installées, en grosses icônes ----------
+
+    private fun ecranApplis() {
+        val c = page("Applis", "Les applis installées sur cet appareil")
+        attente(c, "Lecture des applis…")
+        enFond({
+            val pm = packageManager
+            val l = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .filter { it.activityInfo.packageName != packageName }
+            val priorite = listOf("com.android.chrome", "org.telegram.messenger", "fr.hadesdray.youpub", "fr.hadesdray.youpub.tv")
+            l.map { Triple(it.activityInfo.packageName, it.loadLabel(pm).toString(), try { it.loadIcon(pm) } catch (e: Throwable) { null }) }
+                .distinctBy { it.first }
+                .sortedWith(compareBy({ priorite.indexOf(it.first).let { i -> if (i < 0) 99 else i } }, { it.second.lowercase() }))
+        }) { apps ->
+            c.removeAllViews()
+            if (apps.isEmpty()) texte(c, "Aucune appli trouvée.", 16f, cTexte)
+            val vues = apps.map { (paquet, nom, icone) ->
+                val t = LinearLayout(this)
+                t.orientation = LinearLayout.VERTICAL
+                t.gravity = Gravity.CENTER_HORIZONTAL
+                t.background = rond(cCarte, dp(18))
+                t.setPadding(dp(8), dp(14), dp(8), dp(12))
+                val im = ImageView(this)
+                im.setImageDrawable(icone)
+                t.addView(im, LinearLayout.LayoutParams(grosse(64), grosse(64)))
+                val a = TextView(this)
+                a.text = nom
+                a.setTextColor(cTexte)
+                a.textSize = taille(13f)
+                a.gravity = Gravity.CENTER
+                a.maxLines = 2
+                a.ellipsize = android.text.TextUtils.TruncateAt.END
+                a.setPadding(0, dp(8), 0, 0)
+                t.addView(a, LinearLayout.LayoutParams(-1, -2))
+                t.isClickable = true
+                t.contentDescription = nom
+                t.setOnClickListener {
+                    val i = packageManager.getLaunchIntentForPackage(paquet)
+                    if (i != null) try { startActivity(i) } catch (e: Throwable) { message("$nom ne peut pas s'ouvrir.") } else message("$nom ne peut pas s'ouvrir.")
+                }
+                effetAppui(t)
+                t as View
+            }
+            val large = resources.configuration.screenWidthDp
+            rangees(c, vues, if (large >= 900) 6 else if (large >= 600) 5 else 3)
+        }
+    }
+
     // ---------- toutes les vidéos de tous les supports ----------
 
     private var cacheVideos: ToutesVideos.Resultat? = null
@@ -2991,6 +3299,9 @@ class MainActivity : Activity() {
 
     private fun reglages() {
         val c = page("Réglages")
+        texte(c, "Tablette de salon", 18f, cAccent)
+        texte(c, if (salon) "Activée : Ma Maison peut être l'écran d'accueil de la tablette." else "Pour une tablette posée dans le salon : accueil, plein écran, veille avec horloge et photos.", 15f, cTexte)
+        bouton(c, "Régler la tablette de salon") { ouvrir("Tablette de salon", { ecranSalon() }) }
         texte(c, "Supports", 18f, cAccent)
         texte(c, "Disques, serveurs et téléphones de la maison : un nom clair pour chacun.", 15f, cTexte)
         bouton(c, "Noms des supports") { ouvrir("Noms des supports", { nomsSupports() }) }
