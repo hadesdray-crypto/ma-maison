@@ -54,7 +54,7 @@ py "tap:Minuterie de mise en veille" dormir:2 "tapx:Aucune" dormir:2
 adb shell input tap $((W/2)) $((H/2)); sleep 1
 dpt 151 154; py cap:p08-verrouille
 adb shell input tap $((W/2)) $((H/2)); sleep 1; py cap:p09-toucher-verrouille
-adb shell input swipe $((W/2)) $((H - 98*DENS/160)) $((W/2)) $((H - 98*DENS/160)) 1500; sleep 2; py cap:p10-deverrouille
+adb shell input swipe $((W/2)) $((H - 146*DENS/160)) $((W/2)) $((H - 146*DENS/160)) 1500; sleep 2; py cap:p10-deverrouille
 adb shell input tap $((W/2)) $((H/2)); sleep 1
 dpt 240 104; dpt 240 104
 # --- 5. reprise : on quitte, on rouvre la même vidéo ---

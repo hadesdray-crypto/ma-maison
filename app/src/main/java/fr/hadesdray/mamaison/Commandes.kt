@@ -76,6 +76,7 @@ class Commandes(private val act: Activity, private val cadre: FrameLayout) {
     private var mode = 0 // 0 rien, 1 luminosité, 2 volume
     private var fin = 0L // minuterie : heure d'arrêt (horloge du système), 0 = aucune
     private var finVideo = false
+    private var derniereIndic = ""
 
     val verrou: Boolean get() = bloque
     var suiteAuto: Boolean
@@ -273,7 +274,8 @@ class Commandes(private val act: Activity, private val cadre: FrameLayout) {
     private fun texteTemporaire(t: String) = montrerIndic(t)
 
     private fun montrerIndic(t: String) {
-        android.util.Log.i("MaisonLecteur", "indication : $t")
+        if (t != derniereIndic) android.util.Log.i("MaisonLecteur", "indication : $t")
+        derniereIndic = t
         indic.text = t
         indic.visibility = View.VISIBLE
         ui.removeCallbacks(masquerIndic)
