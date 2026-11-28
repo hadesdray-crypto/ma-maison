@@ -117,6 +117,8 @@ class MainActivity : Activity() {
         dyson = Dyson(this)
         diffusion = Diffusion(this)
         miseAJour = MiseAJour(this)
+        Supports.init(this)
+        MajJob.programmer(this)
         reseau = ReseauMaison(this)
         partages = Partages(this)
         retro = Retro(this, partages)
@@ -128,6 +130,7 @@ class MainActivity : Activity() {
         ouvrir("Accueil", ::accueil, racine = true)
         Tv.attach(this)   // télé : flèches de la télécommande, cadre blanc sur la tuile choisie
         miseAJour.verifier(false)
+        if (intent?.getBooleanExtra("maj", false) == true) ui.postDelayed({ if (!isFinishing) miseAJour.proposerDisponible() }, 1500)
         // Sur la télé : YouPub TV arrive avec Ma Maison (proposée une seule fois, sinon par la tuile YouPub).
         val pr = getSharedPreferences("maison", MODE_PRIVATE)
         if (Tv.isTv(this) && packageManager.getLaunchIntentForPackage("fr.hadesdray.youpub.tv") == null && !pr.getBoolean("youpub_tv_propose", false)) {
@@ -187,8 +190,16 @@ class MainActivity : Activity() {
         arreterMinuteur()
     }
 
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        if (i.getBooleanExtra("maj", false)) ui.postDelayed({ if (!isFinishing) miseAJour.proposerDisponible() }, 800)
+    }
+
     override fun onResume() {
         super.onResume()
+        // Vérification discrète à chaque retour dans l'appli (au plus une fois par heure)
+        if (::miseAJour.isInitialized && System.currentTimeMillis() - prefs.getLong("maj_verifiee", 0) > 3600_000) miseAJour.verifier(false)
         if (relancer && pile.isNotEmpty()) rafraichir()
         relancer = false
         if (prefs.getBoolean("allume", false) && modeTablette) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -496,6 +507,13 @@ class MainActivity : Activity() {
             minuteur = r
             r.run()
         }
+        // Nouvelle version repérée (en arrière-plan ou au lancement) : proposition bien visible
+        MiseAJour.disponible(this)?.let { maj ->
+            val b = tuile("Mise à jour " + maj.optString("nom") + " disponible", "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", true) { miseAJour.proposerDisponible() }
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(dp(5), dp(5), dp(5), dp(5))
+            c.addView(b, lp)
+        }
         val resume = texte(c, "Recherche de la maison…", 14f)
 
         val parler = bouton(c, "Parler à la maison") { ecouter() }
@@ -584,6 +602,7 @@ class MainActivity : Activity() {
     private fun cases(): List<Case> {
         val l = arrayListOf(
             Case("videos", "Vidéos", "Vidéos", "Films et vidéos du PC", GRANDE, "accueil") { ouvrir("Vidéos", { medias("videos", "Vidéos") }) }.avec { etatPc },
+            Case("toutesvideos", "Toutes les vidéos", "Toutes", "Tous les supports réunis, avec recherche", MOYENNE, "accueil") { ouvrir("Toutes les vidéos", { toutesVideos() }) }.avec { etatPc },
             Case("jeux", "Jeux", "Jeux", "GeForce Now, Amazon, Xbox…", GRANDE, "accueil") { ouvrir("Jeux", { jeux() }) },
             Case("musique", "Musique", "Musique", "Musiques du PC", GRANDE, "accueil") { ouvrir("Musique", { medias("musique", "Musique") }) }.avec { etatPc },
             Case("photos", "Photos", "Photos", "Images du PC", GRANDE, "accueil") { ouvrir("Photos", { medias("photos", "Photos") }) }.avec { etatPc },
@@ -707,6 +726,7 @@ class MainActivity : Activity() {
             affiche = t
             c.removeAllViews()
             val tab = (try { JSONObject(t).optJSONArray("racines") } catch (e: Exception) { null }) ?: JSONArray()
+            if (type == "videos") bouton(c, "Toutes les vidéos de tous les supports") { ouvrir("Toutes les vidéos", { toutesVideos() }) }
             if (tab.length() == 0) texte(c, "Aucun dossier ni disque trouvé sur le PC pour cette rubrique.")
             // Regroupement par disque, dans l'ordre d'arrivée
             val groupes = LinkedHashMap<String, ArrayList<JSONObject>>()
@@ -727,7 +747,8 @@ class MainActivity : Activity() {
                 colorerVoyant(v, if (branche) 1 else 0)
                 tete.addView(v, LinearLayout.LayoutParams(dp(12), dp(12)))
                 val n = TextView(this)
-                n.text = (if (lettre.isEmpty()) "Ce PC" else "Disque $lettre") + (if (nomDisque.isNotEmpty()) " — $nomDisque" else "")
+                Supports.retenir(Supports.cleDisque(lettre), Supports.defautDisque(lettre, nomDisque))
+                n.text = Supports.nomDisque(lettre, nomDisque)
                 n.setTextColor(cTexte)
                 n.textSize = taille(17f)
                 n.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -824,7 +845,7 @@ class MainActivity : Activity() {
                     // Pendant la recherche, les appareils déjà connus restent ouvrables (vérification en cours)
                     val etat = if (enCours) "Vérification…" else if (a.present) "Connecté" else "Non connecté"
                     val info = etat + " · " + a.ip + (if (a.marque.isNotEmpty()) " · " + a.marque else "") + "\n" + capacite(a)
-                    val t = tuile(a.nom, info, voyant = if (enCours) -1 else if (a.present) 1 else 0) {
+                    val t = tuile(a.affiche, info, voyant = if (enCours) -1 else if (a.present) 1 else 0) {
                         if (enCours) a.present = true
                         ouvrirAppareil(a)
                     }
@@ -861,26 +882,26 @@ class MainActivity : Activity() {
     }
 
     private fun ouvrirAppareil(a: AppareilReseau, type: String = "tout") {
-        if (!a.present) { message("${a.nom} n'est pas connecté en ce moment (éteint, ou hors du Wi-Fi). Touche « Rechercher de nouveau » quand il est allumé."); return }
+        if (!a.present) { message("${a.affiche} n'est pas connecté en ce moment (éteint, ou hors du Wi-Fi). Touche « Rechercher de nouveau » quand il est allumé."); return }
         // Un même appareil peut avoir plusieurs choses à ouvrir (ex. un PC avec partages et serveur de médias) : on propose
         val choix = ArrayList<Pair<String, () -> Unit>>()
-        if (a.dlna.isNotEmpty()) choix.add("Serveur de vidéos et musique" to { ouvrir(a.nom, { dossierDlna(a, type, a.nom, "0") }) })
-        if (445 in a.ports || 139 in a.ports) choix.add("Dossiers partagés" to { ouvrir(a.nom, { partagesPc(a, type) }) })
+        if (a.dlna.isNotEmpty()) choix.add("Serveur de vidéos et musique" to { ouvrir(a.affiche, { dossierDlna(a, type, a.affiche, "0") }) })
+        if (445 in a.ports || 139 in a.ports) choix.add("Dossiers partagés" to { ouvrir(a.affiche, { partagesPc(a, type) }) })
         if (8790 in a.ports) choix.add("Disques du PC (Ma Maison)" to { ouvrir("Vidéos", { medias(if (type == "tout") "videos" else type, "Vidéos") }) })
         if (a.genre != "telephone" && choix.size > 1) {
-            AlertDialog.Builder(this).setTitle(a.nom)
+            AlertDialog.Builder(this).setTitle(a.affiche)
                 .setItems(choix.map { it.first }.toTypedArray()) { _, w -> choix[w].second() }
                 .setNegativeButton("Annuler", null).show()
             return
         }
         when {
-            a.genre == "telephone" -> ouvrir(a.nom, { telephoneDistant(a, type, "") })
-            a.dlna.isNotEmpty() -> ouvrir(a.nom, { dossierDlna(a, type, a.nom, "0") })
-            a.genre == "pc" && (445 in a.ports || 139 in a.ports) -> ouvrir(a.nom, { partagesPc(a, type) })
+            a.genre == "telephone" -> ouvrir(a.affiche, { telephoneDistant(a, type, "") })
+            a.dlna.isNotEmpty() -> ouvrir(a.affiche, { dossierDlna(a, type, a.affiche, "0") })
+            a.genre == "pc" && (445 in a.ports || 139 in a.ports) -> ouvrir(a.affiche, { partagesPc(a, type) })
             a.genre == "pc" && 8790 in a.ports -> ouvrir("Vidéos", { medias("videos", "Vidéos") })
-            a.genre == "camera" -> ouvrir(a.nom, { cameraReseau(a) })
-            8009 in a.ports || a.genre == "enceinte" -> message("${a.nom} reçoit ce que tu envoies : ouvre Vidéos, Musique ou Photos, puis « Envoyer ».")
-            else -> message("${a.nom} est bien sur le Wi-Fi, mais il ne partage aucun fichier.")
+            a.genre == "camera" -> ouvrir(a.affiche, { cameraReseau(a) })
+            8009 in a.ports || a.genre == "enceinte" -> message("${a.affiche} reçoit ce que tu envoies : ouvre Vidéos, Musique ou Photos, puis « Envoyer ».")
+            else -> message("${a.affiche} est bien sur le Wi-Fi, mais il ne partage aucun fichier.")
         }
     }
 
@@ -894,7 +915,7 @@ class MainActivity : Activity() {
         }
         entete(c, "Sur le réseau", if (l.any { it.present || dernierScan == null }) 1 else 0)
         val vues = l.map { a ->
-            val t = tuile(a.nom, capacite(a), voyant = if (dernierScan == null) -1 else if (a.present) 1 else 0) {
+            val t = tuile(a.affiche, capacite(a), voyant = if (dernierScan == null) -1 else if (a.present) 1 else 0) {
                 if (dernierScan == null) a.present = true
                 ouvrirAppareil(a, type)
             }
@@ -950,13 +971,13 @@ class MainActivity : Activity() {
                 else if (garderType(type, x.titre, x.type)) f.put(JSONObject().put("nom", x.titre).put("chemin", x.lien).put("taille", x.taille))
             }
             JSONObject().put("dossiers", d).put("fichiers", f).toString()
-        }, "${a.nom} ne répond pas (éteint, ou serveur de médias arrêté).", { it }) { n, id -> dossierDlna(a, type, n, id) }
+        }, "${a.affiche} ne répond pas (éteint, ou serveur de médias arrêté).", { it }) { n, id -> dossierDlna(a, type, n, id) }
     }
 
     // ---- partages Windows ----
 
     private fun partagesPc(a: AppareilReseau, type: String) {
-        val c = page(a.nom, "Dossiers partagés de ce PC")
+        val c = page(a.affiche, "Dossiers partagés de ce PC")
         attente(c, "Connexion au PC…")
         enFond({ try { Pair(partages.partages(a.ip), null) } catch (e: Throwable) { Pair(null, partages.raison(e)) } }) { (l, err) ->
             c.removeAllViews()
@@ -970,7 +991,7 @@ class MainActivity : Activity() {
                 return@enFond
             }
             if (l.isEmpty()) texte(c, "Ce PC ne partage aucun dossier. Sur le PC : clic droit sur un dossier > Propriétés > Partage.", 15f, cTexte)
-            grille(c, l.map { p -> tuile(p.nom, "Dossier partagé") { ouvrir("${a.nom}/${p.nom}", { dossierSmb(type, p.nom, p.chemin) }) } })
+            grille(c, l.map { p -> tuile(p.nom, "Dossier partagé") { ouvrir("${a.affiche}/${p.nom}", { dossierSmb(type, p.nom, p.chemin) }) } })
             bouton(c, "Changer d'identifiant Windows") { partages.oublier(a.ip); partages.retenir(a.ip, "?", "?"); rafraichir() }
         }
     }
@@ -991,7 +1012,7 @@ class MainActivity : Activity() {
     private fun telephoneDistant(a: AppareilReseau, type: String, dossierChoisi: String) {
         val code = prefs.getString("code_tel_${a.cle}", "") ?: ""
         if (code.isEmpty()) {
-            val c = page(a.nom)
+            val c = page(a.affiche)
             texte(c, "Ce téléphone partage ses photos et vidéos avec un code. Le code s'affiche sur ce téléphone, dans Ma Maison > Réglages > Partager ce téléphone.", 15f, cTexte)
             val e = champ(c, "Code du téléphone (6 chiffres)", "", InputType.TYPE_CLASS_NUMBER)
             bouton(c, "Valider") { prefs.edit().putString("code_tel_${a.cle}", e.text.toString().trim()).apply(); rafraichir() }
@@ -999,15 +1020,15 @@ class MainActivity : Activity() {
         }
         val types = if (type == "tout") listOf("photos", "videos", "musique") else listOf(type)
         if (type == "tout") {
-            val c = page(a.nom)
-            grille(c, listOf(tuile("Photos", "Photos du téléphone") { ouvrir("${a.nom}/Photos", { telephoneDistant(a, "photos", "") }) },
-                tuile("Vidéos", "Vidéos du téléphone") { ouvrir("${a.nom}/Vidéos", { telephoneDistant(a, "videos", "") }) },
-                tuile("Musique", "Musiques du téléphone") { ouvrir("${a.nom}/Musique", { telephoneDistant(a, "musique", "") }) }))
+            val c = page(a.affiche)
+            grille(c, listOf(tuile("Photos", "Photos du téléphone") { ouvrir("${a.affiche}/Photos", { telephoneDistant(a, "photos", "") }) },
+                tuile("Vidéos", "Vidéos du téléphone") { ouvrir("${a.affiche}/Vidéos", { telephoneDistant(a, "videos", "") }) },
+                tuile("Musique", "Musiques du téléphone") { ouvrir("${a.affiche}/Musique", { telephoneDistant(a, "musique", "") }) }))
             bouton(c, "Changer le code") { prefs.edit().remove("code_tel_${a.cle}").apply(); rafraichir() }
             return
         }
         val base = "http://${a.ip}:${Relais.PORT}/partage"
-        dossierSource(type, if (dossierChoisi.isEmpty()) a.nom else dossierChoisi, "tel|${a.ip}|$type|$dossierChoisi", {
+        dossierSource(type, if (dossierChoisi.isEmpty()) a.affiche else dossierChoisi, "tel|${a.ip}|$type|$dossierChoisi", {
             val t = Reseau.lire("$base/liste?type=${types[0]}&code=" + Reseau.encode(code), 20000)
             if (t == null) {
                 // Code refusé ? on le redemandera
@@ -1032,7 +1053,7 @@ class MainActivity : Activity() {
     // ---- caméras du réseau ----
 
     private fun cameraReseau(a: AppareilReseau) {
-        val c = page(a.nom, "Caméra du réseau")
+        val c = page(a.affiche, "Caméra du réseau")
         val u0 = prefs.getString("cam_u_${a.ip}", null)
         if (u0 == null) {
             texte(c, "Entre une fois l'identifiant de la caméra (souvent sur l'étiquette, ou celui de son appli). Il reste seulement sur ce téléphone.", 15f, cTexte)
@@ -1047,8 +1068,8 @@ class MainActivity : Activity() {
             c.removeAllViews()
             if (r.lien != null) {
                 texte(c, "Flux trouvé.", 15f, cVert)
-                bouton(c, "Voir en direct") { lire(arrayOf(r.lien), arrayOf(a.nom), 0, false) }
-                lire(arrayOf(r.lien), arrayOf(a.nom), 0, false)
+                bouton(c, "Voir en direct") { lire(arrayOf(r.lien), arrayOf(a.affiche), 0, false) }
+                lire(arrayOf(r.lien), arrayOf(a.affiche), 0, false)
             } else {
                 texte(c, "Impossible d'afficher la caméra : ${r.raison}.", 16f, cTexte)
                 bouton(c, "Changer l'identifiant") { prefs.edit().remove("cam_u_${a.ip}").remove("cam_p_${a.ip}").apply(); rafraichir() }
@@ -2720,10 +2741,258 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------- toutes les vidéos de tous les supports ----------
+
+    private var cacheVideos: ToutesVideos.Resultat? = null
+    private var collecteEnCours = false
+    private var progresCollecte = ""
+    private var surCollecte: ((ToutesVideos.Resultat?) -> Unit)? = null
+    private var triVideos = 0
+    private var rechercheVideos = ""
+    private var supportChoisi = ""
+    private val collecteur by lazy { ToutesVideos(this, passerelle, partages) }
+
+    private fun texteTriVideos() = "Tri : " + listOf("Nom A à Z", "Nom Z à A", "Par support", "Plus lourdes d'abord")[triVideos] + " (toucher pour changer)"
+
+    private fun triees(l: List<VideoTrouvee>): List<VideoTrouvee> = when (triVideos) {
+        1 -> l.sortedByDescending { norm(it.nom) }
+        2 -> l.sortedWith(compareBy<VideoTrouvee>({ norm(it.support) }, { norm(it.nom) }))
+        3 -> l.sortedByDescending { it.taille }
+        else -> l.sortedBy { norm(it.nom) }
+    }
+
+    private fun lancerCollecte() {
+        if (collecteEnCours) return
+        collecteEnCours = true
+        progresCollecte = "Recherche des vidéos…"
+        val appareils = (dernierScan ?: reseau.connus()).filter { it.genre != "camera" }
+        thread {
+            val r = try {
+                collecteur.collecter(appareils, reseau.monIp(), { a -> a.present || reseau.repond(a) },
+                    { t -> progresCollecte = t; ui.post { surCollecte?.invoke(null) } }, { isFinishing })
+            } catch (e: Throwable) { null }
+            ui.post {
+                collecteEnCours = false
+                if (r != null) cacheVideos = r
+                if (!isFinishing) surCollecte?.invoke(r)
+            }
+        }
+    }
+
+    private fun toutesVideos() {
+        val c = page("Toutes les vidéos", defilant = false)
+        val etat = texte(c, "", 13f)
+        var tous: List<VideoTrouvee> = cacheVideos?.videos ?: emptyList()
+        var affiches: List<VideoTrouvee> = emptyList()
+        var supports: List<SupportVu> = cacheVideos?.supports ?: emptyList()
+        val liste = ListView(this)
+        val adaptateur = object : BaseAdapter() {
+            override fun getCount() = affiches.size
+            override fun getItem(i: Int): Any = i
+            override fun getItemId(i: Int) = i.toLong()
+            override fun getView(i: Int, ancienne: View?, parent: ViewGroup?): View {
+                val v = affiches[i]
+                val ext = LinearLayout(this@MainActivity)
+                ext.orientation = LinearLayout.VERTICAL
+                ext.setPadding(dp(4), dp(4), dp(4), dp(4))
+                ext.layoutParams = AbsListView.LayoutParams(-1, -2)
+                val carte = LinearLayout(this@MainActivity)
+                carte.orientation = LinearLayout.VERTICAL
+                carte.background = rond(cCarte, dp(12))
+                carte.setPadding(dp(14), dp(12), dp(14), dp(12))
+                val a = TextView(this@MainActivity)
+                a.text = v.nom
+                a.setTextColor(cTexte)
+                a.textSize = taille(16f)
+                a.maxLines = 2
+                a.ellipsize = android.text.TextUtils.TruncateAt.END
+                carte.addView(a)
+                val infos = ArrayList<String>()
+                infos.add(v.support)
+                if (v.dossier.isNotEmpty()) infos.add(v.dossier)
+                if (v.taille >= 1024 * 1024) infos.add("${v.taille / (1024 * 1024)} Mo")
+                val age = ageDe(v.nom)
+                if (age != null) infos.add("●  " + age.second)
+                val b = TextView(this@MainActivity)
+                b.text = infos.joinToString("   ·   ")
+                b.setTextColor(if (age != null) Color.parseColor(age.third) else cGris)
+                b.textSize = taille(12f)
+                carte.addView(b)
+                ext.addView(carte, LinearLayout.LayoutParams(-1, -2))
+                return ext
+            }
+        }
+        fun filtrer() {
+            val q = norm(rechercheVideos.trim())
+            var l = tous
+            if (supportChoisi.isNotEmpty()) l = l.filter { it.cle == supportChoisi }
+            if (q.isNotEmpty()) l = l.filter { norm(it.nom).contains(q) || norm(it.support).contains(q) || norm(it.dossier).contains(q) }
+            affiches = triees(l)
+            adaptateur.notifyDataSetChanged()
+        }
+        fun resume() {
+            val branches = supports.count { it.connecte }
+            val t = StringBuilder()
+            if (collecteEnCours) t.append(progresCollecte).append("\n")
+            t.append("${affiches.size} vidéo(s) affichée(s) sur ${tous.size} — ${supports.size} support(s), $branches connecté(s)")
+            if (cacheVideos == null && !collecteEnCours) t.append("\nAucune vidéo trouvée pour l'instant.")
+            etat.text = t.toString()
+        }
+        fun montrer(r: ToutesVideos.Resultat?) {
+            if (r != null) { tous = r.videos; supports = r.supports }
+            if (supportChoisi.isNotEmpty() && supports.none { it.cle == supportChoisi }) supportChoisi = ""
+            filtrer()
+            resume()
+        }
+        liste.divider = null
+        liste.dividerHeight = 0
+        liste.cacheColorHint = Color.TRANSPARENT
+        liste.clipToPadding = false
+        liste.setPadding(0, 0, 0, dp(24))
+        liste.isFastScrollEnabled = true
+        val choisi = GradientDrawable()
+        choisi.cornerRadius = dp(12).toFloat()
+        choisi.setColor(if (th.clair) Color.argb(30, 0, 0, 0) else Color.argb(40, 255, 255, 255))
+        if (Tv.isTv(this)) choisi.setStroke(dp(3), if (th.clair) cTexte else Color.WHITE)
+        liste.selector = choisi
+        if (Tv.isTv(this)) {
+            choisi.alpha = 0
+            liste.setOnFocusChangeListener { _, dedans -> choisi.alpha = if (dedans) 255 else 0; liste.invalidate() }
+        }
+        liste.setDrawSelectorOnTop(true)
+        liste.adapter = adaptateur
+        liste.setOnItemClickListener { _, _, i, _ ->
+            if (i in affiches.indices) lire(Array(affiches.size) { affiches[it].lien }, Array(affiches.size) { affiches[it].nom }, i, false)
+        }
+        liste.setOnItemLongClickListener { _, _, i, _ ->
+            if (i in affiches.indices) choisirAge(affiches[i].nom) { adaptateur.notifyDataSetChanged() }
+            true
+        }
+
+        val recherche = champ(c, "Chercher une vidéo (titre, support, dossier)", rechercheVideos, InputType.TYPE_CLASS_TEXT)
+        recherche.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val t = s?.toString() ?: ""
+                if (t != rechercheVideos) { rechercheVideos = t; filtrer(); resume() }
+            }
+        })
+        val ligne = LinearLayout(this)
+        ligne.orientation = LinearLayout.HORIZONTAL
+        fun moitie(b: Button) {
+            b.textSize = taille(13f)
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+            b.layoutParams = lp
+        }
+        lateinit var bTri: Button
+        lateinit var bSupport: Button
+        fun texteSupport() = "Support : " + (supports.firstOrNull { it.cle == supportChoisi }?.nom ?: "Tous") + " (toucher pour changer)"
+        bTri = bouton(ligne, texteTriVideos()) { triVideos = (triVideos + 1) % 4; bTri.text = texteTriVideos(); filtrer() }
+        bSupport = bouton(ligne, texteSupport()) {
+            val cles = listOf("") + supports.filter { it.nb > 0 }.map { it.cle }
+            supportChoisi = cles[(cles.indexOf(supportChoisi).coerceAtLeast(0) + 1) % cles.size]
+            bSupport.text = texteSupport()
+            filtrer(); resume()
+        }
+        moitie(bTri); moitie(bSupport)
+        c.addView(ligne, LinearLayout.LayoutParams(-1, -2))
+        val ligne2 = LinearLayout(this)
+        ligne2.orientation = LinearLayout.HORIZONTAL
+        val bVoir = bouton(ligne2, "Voir les supports") { dialogueSupports(supports) { rafraichir() } }
+        val bAct = bouton(ligne2, "Actualiser") { cacheVideos = null; rafraichir() }
+        moitie(bVoir); moitie(bAct)
+        c.addView(ligne2, LinearLayout.LayoutParams(-1, -2))
+        c.addView(liste, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        montrer(cacheVideos)
+        val ecran = ecranActuel
+        val prof = pile.size
+        surCollecte = { r -> if (courant(ecran, prof)) montrer(r) }
+        val vieux = cacheVideos == null || System.currentTimeMillis() - (cacheVideos?.date ?: 0) > 600_000
+        if (vieux) { if (!collecteEnCours) lancerCollecte() else resume() }
+    }
+
+    /** Liste des supports avec leur état ; toucher un support pour le renommer. */
+    private fun dialogueSupports(l: List<SupportVu>, ensuite: () -> Unit) {
+        if (l.isEmpty()) { message("Aucun support trouvé pour l'instant. Allume le PC (même Wi-Fi) puis touche « Actualiser »."); return }
+        val textes = l.map { s ->
+            s.nom + " : " + (if (s.connecte) "connecté, ${s.nb} vidéo(s)" else "non connecté") + (if (s.note.isNotEmpty()) " (${s.note})" else "")
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Supports (toucher pour renommer)")
+            .setItems(textes) { _, i ->
+                val s = l[i]
+                saisir("Nom de « ${s.defaut} » (vide = nom d'origine)", if (Supports.personnalise(s.cle)) s.nom else "") { Supports.renommer(s.cle, it); ensuite() }
+            }
+            .setNegativeButton("Fermer", null)
+            .show()
+    }
+
+    // ---------- noms des supports ----------
+
+    private fun nomsSupports() {
+        val c = page("Noms des supports", "Donne un nom clair à chaque disque, serveur ou téléphone : il est repris partout (Vidéos, Photos, Musique, Réseau, Toutes les vidéos).")
+        fun montrer(l: List<Pair<String, String>>) {
+            c.removeAllViews()
+            if (l.isEmpty()) texte(c, "Aucun support connu pour l'instant. Allume le PC (même Wi-Fi) : les disques apparaissent ici tout seuls.", 15f, cTexte)
+            for ((cle, defaut) in l) {
+                val actuel = Supports.nom(cle, defaut)
+                val perso = Supports.personnalise(cle)
+                val genre = if (cle.startsWith("pc:")) "Disque du PC" else "Appareil du réseau"
+                ligne(c, actuel, genre + (if (perso) " — nom d'origine : $defaut" else "") + "  ·  toucher pour renommer") {
+                    saisir("Nom de « $defaut » (vide = nom d'origine)", if (perso) actuel else "") { Supports.renommer(cle, it); rafraichir() }
+                }
+            }
+            if (l.any { Supports.personnalise(it.first) }) bouton(c, "Remettre tous les noms d'origine") { Supports.toutOublier(); rafraichir() }
+            bouton(c, "Chercher les supports maintenant") { cacheVideos = null; ouvrir("Toutes les vidéos", { toutesVideos() }) }
+        }
+        // Appareils du réseau déjà vus (serveurs, PC partagés, téléphones) + disques déjà connus
+        for (a in (dernierScan ?: reseau.connus())) {
+            if (a.dlna.isNotEmpty() || a.genre == "telephone" || (a.genre == "pc" && (445 in a.ports || 139 in a.ports))) Supports.retenir(Supports.cleAppareil(a), a.nom)
+        }
+        montrer(Supports.vus())
+        enFond({
+            val p = passerelle.trouver()
+            p?.let { Reseau.lire("$it/racines?type=videos", 25000) }
+        }) { t ->
+            if (t == null) return@enFond
+            val tab = try { JSONObject(t).optJSONArray("racines") } catch (e: Exception) { null } ?: return@enFond
+            for (i in 0 until tab.length()) {
+                val o = tab.optJSONObject(i) ?: continue
+                val lettre = o.optString("disque", "")
+                Supports.retenir(Supports.cleDisque(lettre), Supports.defautDisque(lettre, o.optString("nomDisque")))
+            }
+            montrer(Supports.vus())
+        }
+    }
+
+    // ---------- mises à jour ----------
+
+    private fun pageMiseAJour() {
+        val c = page("Mises à jour", "Ma Maison se met à jour toute seule, sans rien retélécharger.")
+        val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+        texte(c, "Version installée : $version", 17f, cTexte)
+        val derniere = prefs.getLong("maj_verifiee", 0)
+        texte(c, if (derniere == 0L) "Pas encore vérifié." else "Dernière vérification : " + SimpleDateFormat("d MMM yyyy 'à' HH:mm", Locale.FRANCE).format(Date(derniere)), 14f)
+        val dispo = MiseAJour.disponible(this)
+        if (dispo != null) {
+            texte(c, "Une nouvelle version est disponible : " + dispo.optString("nom"), 17f, cVert)
+            bouton(c, "Voir ce qui change et mettre à jour") { miseAJour.proposerDisponible() }
+        } else texte(c, "Tu as la dernière version.", 15f, cVert)
+        bouton(c, "Vérifier maintenant") { miseAJour.verifier(true); ui.postDelayed({ if (!isFinishing && ecranActuel == "Mises à jour") rafraichir() }, 3000) }
+        texte(c, "Vérification automatique", 18f, cAccent)
+        texte(c, "Ma Maison regarde toute seule, même fermée, s'il existe une nouvelle version (toutes les 6 heures environ, avec du réseau). Elle te la propose ici, sur l'accueil et par une notification.", 14f)
+    }
+
     // ---------- réglages ----------
 
     private fun reglages() {
         val c = page("Réglages")
+        texte(c, "Supports", 18f, cAccent)
+        texte(c, "Disques, serveurs et téléphones de la maison : un nom clair pour chacun.", 15f, cTexte)
+        bouton(c, "Noms des supports") { ouvrir("Noms des supports", { nomsSupports() }) }
         texte(c, "Apparence", 18f, cAccent)
         texte(c, "Thème actuel : " + th.nom, 15f, cTexte)
         bouton(c, "Changer le visuel de Ma Maison") { ouvrir("Apparence", { apparence() }) }
@@ -2769,7 +3038,7 @@ class MainActivity : Activity() {
         texte(c, "Application", 18f, cAccent)
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
         texte(c, "Version $version", 15f, cTexte)
-        bouton(c, "Vérifier les mises à jour") { miseAJour.verifier(true) }
+        bouton(c, "Mises à jour") { ouvrir("Mises à jour", { pageMiseAJour() }) }
     }
 
     /** Choix du thème : appliqué tout de suite à toute l'appli, et retenu. */

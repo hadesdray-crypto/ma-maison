@@ -33,6 +33,9 @@ class AppareilReseau(
     var vu: Long = 0,
     var present: Boolean = false
 ) {
+    /** Nom affiché : celui choisi dans Réglages > Noms des supports, sinon le nom trouvé sur le réseau. */
+    val affiche: String get() = Supports.nom("res:$cle", nom)
+
     fun json(): JSONObject = JSONObject()
         .put("cle", cle).put("ip", ip).put("nom", nom).put("genre", genre)
         .put("ports", JSONArray(ports.toList())).put("dlna", dlna).put("marque", marque).put("vu", vu)

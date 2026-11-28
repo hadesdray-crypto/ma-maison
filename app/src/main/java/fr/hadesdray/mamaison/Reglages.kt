@@ -36,6 +36,10 @@ interface Pilote {
     fun pistesSousTitres(): List<Piste>
     fun choisirSousTitre(id: String?)
     fun position(): Long
+    /** Durée de la vidéo en millisecondes (0 si inconnue). */
+    fun duree(): Long
+    /** Va à cet endroit de la vidéo. */
+    fun aller(ms: Long)
     fun vitesse(): Float
     fun changerVitesse(v: Float)
     /** La taille ou la couleur des sous-titres vient de changer. */
@@ -206,6 +210,7 @@ object Sous {
  */
 class Reglages(private val act: Activity, private val cadre: FrameLayout) {
     var pilote: Pilote? = null
+    var commandes: Commandes? = null
     var lireCadrage: () -> Int = { 0 }
     var poserCadrage: (Int) -> Unit = { }
     /** Vitesse voulue (VLC la remet à chaque début de vidéo). */
@@ -628,6 +633,19 @@ class Reglages(private val act: Activity, private val cadre: FrameLayout) {
         lignes.add(Ligne("Couleur des sous-titres", nomsCouleur[couleur]) { pageCouleur() })
         lignes.add(Ligne("Vitesse", nomVitesse(p?.vitesse() ?: vitesseVoulue)) { pageVitesse() })
         lignes.add(Ligne("Format de l'image", nomsCadrage[lireCadrage().coerceIn(0, 2)]) { pageFormat() })
+        val cm = commandes
+        if (cm != null) {
+            lignes.add(Ligne("Épisode suivant automatique", if (cm.suiteAuto) "Oui : la vidéo suivante démarre toute seule" else "Non : la lecture s'arrête à la fin") {
+                cm.suiteAuto = !cm.suiteAuto; pagePrincipale()
+            })
+            lignes.add(Ligne("Reprise là où je m'étais arrêté", if (cm.repriseAuto) "Oui : la vidéo reprend à l'endroit où tu l'as quittée" else "Non : toujours depuis le début") {
+                cm.repriseAuto = !cm.repriseAuto; pagePrincipale()
+            })
+            lignes.add(Ligne("Minuterie de mise en veille", cm.minuterieRestante()) { pageMinuterie() })
+            lignes.add(Ligne("Verrouiller l'écran tactile", "Plus rien ne réagit au toucher, pour ne pas arrêter la vidéo par erreur") {
+                fermer(); cm.verrouille(true)
+            })
+        }
         afficher("Réglages", lignes, false)
     }
 
@@ -687,6 +705,33 @@ class Reglages(private val act: Activity, private val cadre: FrameLayout) {
             }
         }
         afficher("Vitesse de lecture", lignes, true)
+    }
+
+    /** Ouvre directement la page de la minuterie (bouton « Minuterie » du lecteur). */
+    fun ouvrirMinuterie() {
+        if (menu == null) {
+            val dlg = Dialog(act, android.R.style.Theme_Material_Dialog_NoActionBar)
+            dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+            dlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            dlg.setCanceledOnTouchOutside(true)
+            dlg.setOnDismissListener { menu = null }
+            dlg.setOnKeyListener { _, code, ev ->
+                if (code == KeyEvent.KEYCODE_BACK && pageSous) { if (ev.action == KeyEvent.ACTION_UP) pagePrincipale(); true } else false
+            }
+            menu = dlg
+            pageMinuterie()
+            dlg.show()
+        } else pageMinuterie()
+    }
+
+    private fun pageMinuterie() {
+        val cm = commandes ?: return
+        val reste = cm.minuterieRestante()
+        val l = ArrayList<Ligne>()
+        l.add(Ligne("Aucune", "", reste == "Aucune") { cm.programmer(0); fermer() })
+        for (m in intArrayOf(15, 30, 45, 60, 90)) l.add(Ligne("Dans $m minutes", "", false) { cm.programmer(m); fermer() })
+        l.add(Ligne("À la fin de cette vidéo", "", reste.startsWith("à la fin")) { cm.programmer(-1); fermer() })
+        afficher("Mise en veille (la vidéo s'arrête et l'appli se ferme)", l, true)
     }
 
     private fun pageFormat() {

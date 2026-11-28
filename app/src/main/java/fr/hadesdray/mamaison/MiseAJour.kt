@@ -30,6 +30,49 @@ class MiseAJour(private val activite: Activity) {
 
     companion object {
         const val ADRESSE = "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/version.json"
+
+        /** Adresse de la liste des versions (un réglage d'essai permet de la remplacer pour les tests automatiques). */
+        fun adresseVersion(c: android.content.Context): String {
+            val a = c.getSharedPreferences("maison", android.content.Context.MODE_PRIVATE).getString("maj_adresse_essai", null)
+            val base = if (a.isNullOrBlank()) ADRESSE else a
+            return base + (if (base.contains('?')) "&t=" else "?t=") + System.currentTimeMillis()
+        }
+
+        fun installee(c: android.content.Context): Int = try {
+            val info = c.packageManager.getPackageInfo(c.packageName, 0)
+            if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt()
+            else @Suppress("DEPRECATION") info.versionCode
+        } catch (e: Exception) { 0 }
+
+        /**
+         * Lit la dernière version publiée (sans rien afficher) et la retient. Renvoie la nouvelle version si elle est
+         * plus récente que celle installée, sinon null. À appeler hors du fil de l'écran. Sert aussi à la vérification
+         * en arrière-plan (MajJob) : elle marche sur tous les appareils (téléphone, tablettes, télé).
+         */
+        fun controlerEnFond(c: android.content.Context): JSONObject? {
+            val prefs = c.getSharedPreferences("maison", android.content.Context.MODE_PRIVATE)
+            val t = try {
+                val cx = URL(adresseVersion(c)).openConnection() as HttpURLConnection
+                cx.connectTimeout = 8000
+                cx.readTimeout = 8000
+                val r = if (cx.responseCode == 200) cx.inputStream.bufferedReader().readText() else null
+                cx.disconnect()
+                r
+            } catch (e: Exception) { null } ?: return null
+            val o = try { JSONObject(t) } catch (e: Exception) { return null }
+            val e = prefs.edit().putLong("maj_verifiee", System.currentTimeMillis())
+            val neuve = o.optInt("code", 0) > installee(c)
+            if (neuve) e.putString("maj_dispo", t) else e.remove("maj_dispo")
+            e.apply()
+            return if (neuve) o else null
+        }
+
+        /** Nouvelle version déjà repérée (par la vérification en arrière-plan ou au lancement), encore à installer. */
+        fun disponible(c: android.content.Context): JSONObject? {
+            val t = c.getSharedPreferences("maison", android.content.Context.MODE_PRIVATE).getString("maj_dispo", null) ?: return null
+            val o = try { JSONObject(t) } catch (e: Exception) { return null }
+            return if (o.optInt("code", 0) > installee(c)) o else null
+        }
     }
 
     private val ui = Handler(Looper.getMainLooper())
@@ -37,13 +80,7 @@ class MiseAJour(private val activite: Activity) {
 
     private fun dp(v: Int): Int = (v * activite.resources.displayMetrics.density).toInt()
 
-    private fun versionInstallee(): Int = try {
-        val info = activite.packageManager.getPackageInfo(activite.packageName, 0)
-        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt()
-        else @Suppress("DEPRECATION") info.versionCode
-    } catch (e: Exception) {
-        0
-    }
+    private fun versionInstallee(): Int = installee(activite)
 
     /** manuel = true : on répond aussi quand il n'y a rien de nouveau ou pas de connexion. */
     fun verifier(manuel: Boolean) {
@@ -53,7 +90,7 @@ class MiseAJour(private val activite: Activity) {
             var resultat: JSONObject? = null
             var erreur = false
             try {
-                val c = URL(ADRESSE + "?t=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
+                val c = URL(adresseVersion(activite)).openConnection() as HttpURLConnection
                 c.connectTimeout = 8000
                 c.readTimeout = 8000
                 if (c.responseCode == 200) {
@@ -64,6 +101,13 @@ class MiseAJour(private val activite: Activity) {
                 c.disconnect()
             } catch (e: Exception) {
                 erreur = true
+            }
+            val pr = activite.getSharedPreferences("maison", android.content.Context.MODE_PRIVATE)
+            resultat?.let {
+                val neuve = it.optInt("code", 0) > versionInstallee()
+                val ed = pr.edit().putLong("maj_verifiee", System.currentTimeMillis())
+                if (neuve) ed.putString("maj_dispo", it.toString()) else ed.remove("maj_dispo")
+                ed.apply()
             }
             ui.post {
                 enCours = false
@@ -78,6 +122,13 @@ class MiseAJour(private val activite: Activity) {
                 }
             }
         }.start()
+    }
+
+    /** Montre la fenêtre de mise à jour d'une nouvelle version déjà repérée (bandeau de l'accueil, notification). */
+    fun proposerDisponible(): Boolean {
+        val r = disponible(activite) ?: return false
+        proposer(r)
+        return true
     }
 
     private fun proposer(r: JSONObject) {

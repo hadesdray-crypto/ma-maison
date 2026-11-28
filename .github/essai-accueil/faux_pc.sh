@@ -26,3 +26,7 @@ cat > "$2/reglages.json" <<J
  "photos":[{"nom":"Images essai","chemin":"$P/photos"}],
  "musique":[{"nom":"Musique essai","chemin":"$P/musique"}]}
 J
+# Essai 1.13.0 : fausse liste des versions (une version 9.9.9 « disponible ») servie par la passerelle de l'essai
+cat > "$P/videos/version-essai.json" <<J
+{"code":99,"nom":"9.9.9","changements":["Essai : une nouvelle version est proposée toute seule."],"apk":"","apk_arm64-v8a":"","apk_armeabi-v7a":""}
+J

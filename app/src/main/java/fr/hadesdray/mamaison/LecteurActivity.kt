@@ -46,6 +46,7 @@ class LecteurActivity : Activity() {
     private var boutonReglages: Button? = null
     private var reglages: Reglages? = null
     private var indexReglages = -1
+    private var commandes: Commandes? = null
 
     // Cadrage de l'image, retenu : 0 = image normale, 1 = zoom (remplir en coupant), 2 = étirer (se choisit dans Réglages)
     private var cadrage: Int
@@ -109,13 +110,32 @@ class LecteurActivity : Activity() {
             cadre.addView(bc, lpc)
             boutonReglages = bc
             titre.setPadding(40, 40, (150 * d).toInt(), 40)
+            // Commandes en plus : sauts, luminosité et volume au glissement, verrouillage, minuterie, reprise
+            val cm = Commandes(this, cadre)
+            commandes = cm
+            rg.commandes = cm
+            cm.pilote = { if (vlc != null) vlc else exoPilote }
+            cm.lienCourant = { liens.getOrNull(indexCourant()) }
+            cm.toucherSimple = { val v2 = vlc; if (v2 != null) v2.toucherSimple() else vue?.performClick() }
+            cm.verrouille = { actif ->
+                cm.poserVerrou(actif)
+                vue?.useController = !actif
+                if (actif) { vue?.hideController(); boutonReglages?.visibility = View.GONE }
+                else { boutonReglages?.visibility = View.VISIBLE; cm.bande.visibility = View.VISIBLE }
+            }
+            cm.terminer = { Toast.makeText(this, "Mise en veille : la vidéo s'arrête.", Toast.LENGTH_LONG).show(); finish() }
+            cm.suiteChangee = { appliquerSuite() }
+            cm.surAction = { vue?.showController() }
+            v.controllerShowTimeoutMs = 7000
+            cm.surMinuterie { rg.ouvrirMinuterie() }
             // Le menu de l'ancien lecteur (roue crantée, bouton sous-titres) est remplacé par « Réglages »
             v.setShowSubtitleButton(false)
             v.subtitleView?.visibility = View.GONE
             v.findViewById<View>(com.google.android.exoplayer2.ui.R.id.exo_settings)?.visibility = View.GONE
             // Avec ExoPlayer, le bouton apparaît et disparaît avec les commandes du lecteur
             v.setControllerVisibilityListener(StyledPlayerView.ControllerVisibilityListener { vis ->
-                if (vlc == null) bc.visibility = vis
+                val cm2 = commandes
+                if (vlc == null && cm2?.verrou != true) { bc.visibility = vis; cm2?.bande?.visibility = vis }
             })
         }
         setContentView(cadre)
@@ -125,10 +145,13 @@ class LecteurActivity : Activity() {
         if (liens.isEmpty()) return
         titre.text = noms.getOrElse(depart) { "" }
         debutVideo(depart)
+        // Là où on s'était arrêté la dernière fois dans cette vidéo
+        val repriseMs = if (musique) 0L else Reprises.lire(this, liens[depart])
+        if (repriseMs > 0) { Log.i("MaisonLecteur", "reprise : " + repriseMs + " ms"); commandes?.annoncerReprise(repriseMs) }
 
         // Vieux format connu : directement VLC (plus rapide que d'attendre l'échec d'ExoPlayer)
         if (LecteurVlc.pourVlc(liens[depart], noms.getOrElse(depart) { "" })) {
-            basculerVlc(depart, 0)
+            basculerVlc(depart, repriseMs)
             return
         }
 
@@ -208,10 +231,19 @@ class LecteurActivity : Activity() {
                 basculerVlc(p.currentMediaItemIndex, p.currentPosition)
             }
         })
-        p.seekTo(depart, 0)
+        p.seekTo(depart, repriseMs)
+        appliquerSuite()
         p.prepare()
         p.play()
         surveillerImage()
+    }
+
+    /** Numéro de la vidéo en cours dans la liste (ExoPlayer ou VLC). */
+    private fun indexCourant(): Int = vlc?.indexVideo() ?: lecteur?.currentMediaItemIndex ?: 0
+
+    /** « Épisode suivant automatique » : désactivé, ExoPlayer s'arrête à la fin de chaque vidéo. */
+    private fun appliquerSuite() {
+        lecteur?.pauseAtEndOfMediaItems = !(commandes?.suiteAuto ?: true)
     }
 
     /** Relance l'attente de 6 s pour vérifier qu'ExoPlayer affiche bien une image. */
@@ -253,7 +285,9 @@ class LecteurActivity : Activity() {
             vlc = LecteurVlc(this, cadre, liens, noms, i, pos, titre, reglages)
             appliquerCadrage()
             // Le bouton reste par-dessus l'image de VLC, toujours visible
-            boutonReglages?.let { it.visibility = View.VISIBLE; cadre.bringChildToFront(it) }
+            commandes?.monter()
+            if (commandes?.verrou != true) boutonReglages?.let { it.visibility = View.VISIBLE; cadre.bringChildToFront(it) }
+            commandes?.bande?.let { if (commandes?.verrou != true) it.visibility = View.VISIBLE }
         }
     }
 
@@ -324,6 +358,8 @@ class LecteurActivity : Activity() {
         }
 
         override fun position(): Long = lecteur?.currentPosition ?: 0L
+        override fun duree(): Long = lecteur?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+        override fun aller(ms: Long) { lecteur?.seekTo(ms) }
         override fun vitesse(): Float = lecteur?.playbackParameters?.speed ?: 1f
         override fun changerVitesse(v: Float) { lecteur?.setPlaybackSpeed(v) }
         override fun styleSousTitresChange() { }
@@ -373,12 +409,14 @@ class LecteurActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        commandes?.arreter()
         lecteur?.pause()
         vlc?.arreter()
     }
 
     override fun onDestroy() {
         minuteur.removeCallbacksAndMessages(null)
+        commandes?.liberer()
         reglages?.liberer()
         lecteur?.release()
         lecteur = null

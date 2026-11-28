@@ -189,6 +189,20 @@ class LecteurVlc(
 
     override fun position(): Long = if (libere) 0L else lecteur.time
 
+    override fun duree(): Long = if (libere) 0L else try { lecteur.length.coerceAtLeast(0) } catch (e: Throwable) { 0L }
+
+    override fun aller(ms: Long) {
+        if (libere) return
+        try { lecteur.setTime(ms.coerceAtLeast(0)) } catch (e: Throwable) { }
+        montrerBarre()
+    }
+
+    /** Numéro de la vidéo en cours dans la liste. */
+    fun indexVideo(): Int = index
+
+    /** Un toucher simple sur l'image : pause ou lecture. */
+    fun toucherSimple() { if (!libere) pauseOuLecture() }
+
     override fun vitesse(): Float = if (libere) 1f else try { lecteur.rate } catch (e: Throwable) { 1f }
 
     override fun changerVitesse(v: Float) {
@@ -212,7 +226,8 @@ class LecteurVlc(
         // On sort du traitement de l'événement avant de changer de vidéo
         minuteur.post {
             if (libere) return@post
-            if (index + 1 < liens.size) jouer(index + 1, 0) else montrerBarre()
+            val suite = activite.getSharedPreferences("maison", android.content.Context.MODE_PRIVATE).getBoolean("suite_auto", true)
+            if (suite && index + 1 < liens.size) jouer(index + 1, 0) else montrerBarre()
         }
     }
 
