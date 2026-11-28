@@ -77,6 +77,8 @@ class MiseAJour(private val activite: Activity) {
 
     private val ui = Handler(Looper.getMainLooper())
     private var enCours = false
+    /** Appelée dès qu'une vérification est finie (l'accueil se redessine pour montrer le bandeau). */
+    var surResultat: (() -> Unit)? = null
 
     private fun dp(v: Int): Int = (v * activite.resources.displayMetrics.density).toInt()
 
@@ -112,6 +114,7 @@ class MiseAJour(private val activite: Activity) {
             ui.post {
                 enCours = false
                 if (activite.isFinishing) return@post
+                surResultat?.invoke()
                 val r = resultat
                 if (r == null || erreur) {
                     if (manuel) Toast.makeText(activite, "Impossible de vérifier : pas de connexion.", Toast.LENGTH_LONG).show()

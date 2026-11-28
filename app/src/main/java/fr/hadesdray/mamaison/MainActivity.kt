@@ -118,6 +118,7 @@ class MainActivity : Activity() {
         diffusion = Diffusion(this)
         miseAJour = MiseAJour(this)
         Supports.init(this)
+        miseAJour.surResultat = { if (ecranActuel == "Accueil" && pile.size == 1 && MiseAJour.disponible(this) != null) rafraichir() }
         MajJob.programmer(this)
         reseau = ReseauMaison(this)
         partages = Partages(this)

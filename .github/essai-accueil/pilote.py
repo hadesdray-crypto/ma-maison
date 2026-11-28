@@ -69,6 +69,13 @@ def saisir(texte):
     print("CHAMP INTROUVABLE"); return False
 for e in sys.argv[1:]:
     if e.startswith("saisir:"): print("saisir", e[7:], saisir(e[7:]))
+    elif e == "effacer":
+        for m in re.finditer(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ecran()):
+            x1, y1, x2, y2 = map(int, m.groups())
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
+            adb("shell", "input", "keyevent", "123")
+            for _ in range(40): adb("shell", "input", "keyevent", "67")
+            break
     elif e.startswith("tapx:"): print("toucher exact", e[5:], toucher(e[5:], exact=True))
     elif e.startswith("tap:"): print("toucher", e[4:], toucher(e[4:]))
     elif e.startswith("tap1:"):

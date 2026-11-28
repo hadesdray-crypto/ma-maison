@@ -1,5 +1,6 @@
 # Essai 1.13.0 : lecteur complet, Toutes les vidéos, noms des supports, mises à jour proposées
 py() { python3 ../.github/essai-accueil/pilote.py "$@"; }
+dpt() { adb shell input tap $(( $1 * DENS / 160 )) $(( $2 * DENS / 160 )); sleep 1; }
 cacher_clavier() { if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent 4; sleep 1; fi; }
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
 DENS=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
@@ -37,33 +38,34 @@ py "tap:Support" dormir:2 cap:m10-support
 py "tap:Voir les supports" dormir:2 cap:m11-supports "tap:Fermer" dormir:1
 
 # --- 4. Lecteur (ExoPlayer) : commandes, glissements, réglages, minuterie, verrouillage ---
+# boutons du haut touchés par leur place (en dp) : -30 s (42,104) -10 s (108,104) +10 s (174,104) +30 s (240,104) Minuterie (55,154) Verrouiller (151,154)
 py "tap:Essai japonais" dormir:14
 adb shell input tap $((W/2)) $((H/2)); sleep 1
 py cap:p01-commandes
-py "tap:+30 s" dormir:1 "tap:+30 s" dormir:1 "tap:-10 s" dormir:1 cap:p02-sauts
+dpt 240 104; dpt 240 104; dpt 108 104
+py cap:p02-sauts
 adb shell input swipe $((W/4)) $((H/2+120)) $((W/4)) $((H/2-120)) 500; sleep 1
 adb shell input swipe $((W*3/4)) $((H/2+120)) $((W*3/4)) $((H/2-120)) 500; sleep 1
-adb shell input tap $((W/2)) $((H/2)); sleep 1
 adb shell input keyevent 82; sleep 2; py cap:p03-reglages
 py "tap:Épisode suivant" dormir:1 cap:p04-suite-non "tap:Épisode suivant" dormir:1 cap:p05-suite-oui
 py "tap:Minuterie de mise en veille" dormir:2 cap:p06-minuterie "tap:Dans 15 minutes" dormir:2
 adb shell input keyevent 82; sleep 2; py cap:p07-minuterie-reglee
 py "tap:Minuterie de mise en veille" dormir:2 "tapx:Aucune" dormir:2
 adb shell input tap $((W/2)) $((H/2)); sleep 1
-py "tap:Verrouiller" dormir:2 cap:p08-verrouille
+dpt 151 154; py cap:p08-verrouille
 adb shell input tap $((W/2)) $((H/2)); sleep 1; py cap:p09-toucher-verrouille
 adb shell input swipe $((W/2)) $((H - 98*DENS/160)) $((W/2)) $((H - 98*DENS/160)) 1500; sleep 2; py cap:p10-deverrouille
 adb shell input tap $((W/2)) $((H/2)); sleep 1
-py "tap:+30 s" dormir:1
+dpt 240 104; dpt 240 104
 # --- 5. reprise : on quitte, on rouvre la même vidéo ---
 py retour dormir:3 cap:p11-liste
-py "tap:Essai japonais" dormir:4 cap:p12-reprise
+py "tap:Essai japonais" dormir:5 cap:p12-reprise
 py retour dormir:2
 
 # --- 6. Lecteur de secours (VLC, vieux format) : mêmes commandes ---
-py "saisir:vlc"; cacher_clavier
-py "tap:Essai vlc" dormir:16 cap:v01-vlc
-py "tap:+10 s" dormir:2 cap:v02-vlc-saut "tap:Minuterie" dormir:2 cap:v03-vlc-minuterie
+py effacer "saisir:vlc"; cacher_clavier
+py "tap:Essai vlc" dormir:18 cap:v01-vlc
+dpt 174 104; dpt 55 154; py cap:v02-vlc-minuterie "tap:Aucune" dormir:1
 py retour dormir:1 retour dormir:2
 
 adb logcat -d -s MaisonLecteur:I > lecteur.txt 2>&1
