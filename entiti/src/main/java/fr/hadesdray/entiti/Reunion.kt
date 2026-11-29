@@ -2,6 +2,7 @@ package fr.hadesdray.entiti
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
@@ -52,7 +53,12 @@ object Puissance {
             (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
             ram = mi.totalMem / (1024 * 1024)
         } catch (e: Throwable) { }
-        return score(coeurs, ghz, ram, Build.VERSION.SDK_INT)
+        // branché au secteur : un bonus (un appareil toujours alimenté est un meilleur cerveau)
+        val secteur = try {
+            val i = c.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            (i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        } catch (e: Throwable) { false }
+        return score(coeurs, ghz, ram, Build.VERSION.SDK_INT) + (if (secteur) 150 else 0)
     }
 }
 

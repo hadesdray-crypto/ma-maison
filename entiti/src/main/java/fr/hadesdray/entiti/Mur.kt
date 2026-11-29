@@ -244,6 +244,12 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     /** La taille de l'écran du chef peut changer (rotation) : le plan est mis à jour. */
     fun majTailleChef(diffuser: Boolean = true) {
+        // chef « pilote » : sans place sur le mur (écran cassé ou éteint), il commande seulement
+        if (prefs.getBoolean("mur_chef_sans_place", false)) {
+            plan.removeAll { it.id == monId }
+            if (diffuser) diffuserPlan()
+            return
+        }
         val t = Mur.tailleReelle(ctx, false)
         val e = plan.firstOrNull { it.id == monId }
         if (e == null) {

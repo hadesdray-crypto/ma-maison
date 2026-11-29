@@ -160,6 +160,12 @@ class ReglagesActivity : Activity() {
         bouton(c, "Devenir le chef maintenant (un geste)") { Mur.definirRole(this, "auto"); Reunion.imposerChef(Reunion.idMoi()); msg("Cette tablette prend la main du grand écran.") }
         bouton(c, "Chef automatique : la tablette la plus puissante") { Mur.definirRole(this, "auto"); Reunion.imposerChef(""); msg("Le chef est de nouveau choisi tout seul.") }
 
+        val sansPlace = prefs.getBoolean("mur_chef_sans_place", false)
+        bouton(c, "Toujours chef : cette tablette commande le mur à coup sûr (mémorisé)") { Mur.definirRole(this, "chef"); msg("Cette tablette est toujours le chef.") }
+        bouton(c, if (sansPlace) "Chef sans place sur le mur (écran cassé ou éteint) : oui (toucher pour changer)" else "Chef sans place sur le mur : non (toucher pour changer)") {
+            prefs.edit().putBoolean("mur_chef_sans_place", !sansPlace).apply(); Mur.chef?.majTailleChef(); construire()
+        }
+
         // ----- plan -----
         texte(c, "Plan des tablettes", 18f, cAccent)
         if (ch == null) {

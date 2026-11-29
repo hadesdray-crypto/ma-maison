@@ -35,7 +35,7 @@ BARRE, POIGNEE, RANGEE, ENTETE = 11.0, 14.0, 12.0, 12.0
 def corps(f): return (f["x"], f["y"] + BARRE, f["x"] + f["w"], f["y"] + f["h"])
 def rect_tuile(f, n):
     c = corps(f); m = 6.0
-    tw = (c[2] - c[0] - m * 4) / 3; th = (c[3] - c[1] - m * 4) / 3
+    tw = (c[2] - c[0] - m * 4) / 3; th = (c[3] - c[1] - m * 5) / 4
     x = c[0] + m + (n % 3) * (tw + m); y = c[1] + m + (n // 3) * (th + m)
     return (x, y, x + tw, y + th)
 def centre_tuile(f, n): r = rect_tuile(f, n); return ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
@@ -119,6 +119,12 @@ def essai_chef():
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "accueil" for f in b["fen"])), "le bureau partagé arrive avec sa fenêtre d'accueil Ma Maison")
     l.envoyer({"t": "p", "t0": 1234}); time.sleep(3); capture("c01-chef-bureau")
     ac = l.fen("accueil")
+    # --- zoom partagé : un écran pince, le chef garde l'échelle et la renvoie à tous ; rezoom à 1 ---
+    l.recus.clear(); l.envoyer({"t": "zoom", "s": 0.25, "ax": 0.0, "ay": 0.0})
+    z = l.attendre("vue", 6, cond=lambda o: o["s"] < 0.9)
+    verifie(z is not None and 0.03 <= z["s"] < 0.9, "le zoom arrière est tenu par le chef et diffusé : " + str(z and z["s"]))
+    l.recus.clear(); l.envoyer({"t": "zoom", "s": 1.0, "ax": 0.0, "ay": 0.0})
+    verifie(l.attendre("vue", 6, cond=lambda o: o["s"] > 0.99) is not None, "le rezoom revient à la taille réelle")
     # --- toucher sur n'importe quel écran : tuile « Écosystème » (fond vivant) ---
     fond0 = l.bureau["fond"]
     l.tap(*centre_tuile(ac, 3)); verifie(attendre_bureau(l, lambda b: b["fond"] != fond0, 8), "toucher distant : la tuile Écosystème éteint/allume le fond")
