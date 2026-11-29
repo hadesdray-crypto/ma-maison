@@ -152,8 +152,8 @@ def essai_chef():
     v = l.fen("video"); verifie(v is not None and v["w"] > 100, "la vidéo s'étale d'abord sur tout le mur : %s" % (v and round(v["w"])))
     # --- glisser la fenêtre vidéo d'un écran à l'autre (titre) ---
     x0 = v["x"]; tx, ty = v["x"] + v["w"] / 2, v["y"] + 4
-    l.glisser(tx, ty, tx - 60, ty + 25, pas=8); time.sleep(1)
-    v2 = l.fen("video"); verifie(abs((v2["x"] - x0) + 60) < 6, "glisser la fenêtre : elle suit le doigt (%.0f mm)" % (v2["x"] - x0))
+    l.glisser(tx, ty, tx - 60, ty + 25, pas=8); time.sleep(3)
+    v2 = l.fen("video"); verifie((v2["x"] - x0) <= -54, "glisser la fenêtre : elle suit le doigt, et continue sur sa lancée si le geste est rapide (%.0f mm)" % (v2["x"] - x0))
     # --- redimensionner par le coin ---
     w0 = v2["w"]; cx, cy = v2["x"] + v2["w"] - 4, v2["y"] + v2["h"] - 4
     l.glisser(cx, cy, cx - 50, cy - 20, pas=6); time.sleep(1)
