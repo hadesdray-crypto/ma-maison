@@ -1,23 +1,19 @@
 {
-  "code": 10,
-  "nom": "1.6.1",
+  "code": 11,
+  "nom": "1.6.2",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
-    "Liaison chef et tablettes toujours active : battement toutes les 2 s, reconnexion immédiate (retour du Wi-Fi, réveil, chef redémarré), verrou Wi-Fi haute performance, découverte gardée.",
-    "Ordres importants (zoom, ouverture, fermeture, scène, applis) numérotés, acquittés, renvoyés si perdus, gardés pendant une coupure puis remis, sans doublon. Pastille discrète de qualité de liaison.",
-    "Latence mesurée et journalisée ; débit de l'appli partagée réduit dès que la file se remplit ; file d'envoi bornée (les vieilles mises à jour sont lâchées).",
-    "Vidéos : décodeur de secours logiciel, reprise automatique après une coupure ; photos : png, gif, webp transparents, image illisible signalée et réessayée.",
-    "Application plus légère : bibliothèques x86 retirées (inutiles sur tablette), bibliothèques natives compressées.",
-    "Pincement à cheval sur deux tablettes ; recalage par glissement des rectangles (vue réduite) ou par un trait d'une tablette à l'autre.",
-    "Tout ce qui s'ouvre arrive entier et centré ; double toucher sur une appli de la liste : elle se fixe sur la tablette touchée.",
-    "Posture de chaque tablette (accéléromètre) : à plat = sol, vertical = fenêtre.",
-    "Mode Hublot : décor sous-marin ou spatial (Voie lactée ESO/S. Brunier, CC BY 4.0) en profondeur, suivi de la tête par la caméra avant, herbe et pêche quand la tablette est à plat.",
-    "Mode Circuit : le chef est le cerveau, travail, mémoire et son partagés. Mode Robot : un personnage dont les tablettes sont des morceaux.",
-    "Pilotage à distance : démarrage automatique, service permanent, serveur de diagnostic (code dans Réglages), autotest toutes les 10 min avec réparations, page État.",
-    "Mise à jour fiable : contrôle toutes les 30 min, téléchargement repris après coupure, taille et somme vérifiées, grand bouton Installer, le chef sert la mise à jour aux autres tablettes."
+    "Correctif : plus aucun message traité deux fois entre le chef et les tablettes.",
+    "Vidéo : image toujours affichée (vérifiée par lecture de pixels), décodage logiciel en repli.",
+    "Mode Hublot espace : ciel, Voie lactée, nébuleuses et étoiles bien visibles, avec un ciel dessiné tant que le panorama n'est pas téléchargé.",
+    "Appli beaucoup plus légère : un fichier par processeur, détection de visage par les services Google Play (repli sur le détecteur d'Android)."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
-  "taille": 17325877,
-  "sha256": "f2329d630755044072f0cc9a6c29ed144b82145528a887937832c1e6081d97ab"
+  "taille_armeabi-v7a": 5789568,
+  "sha256_armeabi-v7a": "121e55249c0c08730998ab7ab038e8d500689b9a356438a8c0dfadc4435902dc",
+  "taille_arm64-v8a": 5789568,
+  "sha256_arm64-v8a": "121e55249c0c08730998ab7ab038e8d500689b9a356438a8c0dfadc4435902dc",
+  "taille": 5789568,
+  "sha256": "121e55249c0c08730998ab7ab038e8d500689b9a356438a8c0dfadc4435902dc"
 }
