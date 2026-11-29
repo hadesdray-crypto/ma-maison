@@ -1,15 +1,12 @@
 {
-  "code": 2,
-  "nom": "1.1.0",
+  "code": 3,
+  "nom": "1.2.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
-    "Première version d'Entiti : une appli qui relie plusieurs tablettes pour n'en faire qu'un seul grand écran.",
-    "Une tablette est le chef, les autres sont des écrans en plus ; elles se trouvent toutes seules sur le Wi-Fi de la maison, et tu les poses sur un plan à la bonne place.",
-    "Gros bouton « Rassembler / Séparer » : rassemblé, une seule interface s'étale sur tous les écrans ; séparé, chaque tablette redevient une interface indépendante.",
-    "On peut toucher sur n'importe quel écran, faire glisser une fenêtre d'un écran à l'autre, l'agrandir sur plusieurs écrans : vidéos, photos, musique, écosystème vivant.",
-    "Marche maintenant dès Android 6, sur tablettes et téléphones, en 32 et 64 bits.",
-    "Nouveau : l'écran de tes PC dans une fenêtre du mur, avec le petit programme gratuit « Entiti PC » (dossier entiti-pc/) ; on peut aussi ajouter l'adresse d'une caméra du réseau.",
-    "Ma Maison est accrochée dedans : sa fenêtre sur le bureau, et un bouton pour ouvrir Ma Maison complète."
+    "Plus rien à saisir : chaque tablette annonce sa présence sur le Wi-Fi de la maison (diffusion, mDNS, et balayage du réseau en secours) et trouve les autres toute seule.",
+    "Le chef est choisi automatiquement : c'est la tablette la plus puissante (cœurs × fréquence, mémoire, version d'Android). Un bouton « Devenir le chef maintenant » le change d'un geste, « Chef automatique » revient au choix tout seul.",
+    "Si le chef disparaît (éteint, Wi-Fi coupé), une autre tablette reprend la main toute seule en quelques secondes, avec le même plan ; si une tablette plus puissante arrive, elle prend la place.",
+    "Chaque tablette garde une copie du plan pour pouvoir reprendre au pied levé."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk"
