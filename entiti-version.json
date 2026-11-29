@@ -1,8 +1,13 @@
 {
-  "code": 9,
-  "nom": "1.6.0",
+  "code": 10,
+  "nom": "1.6.1",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
+    "Liaison chef et tablettes toujours active : battement toutes les 2 s, reconnexion immédiate (retour du Wi-Fi, réveil, chef redémarré), verrou Wi-Fi haute performance, découverte gardée.",
+    "Ordres importants (zoom, ouverture, fermeture, scène, applis) numérotés, acquittés, renvoyés si perdus, gardés pendant une coupure puis remis, sans doublon. Pastille discrète de qualité de liaison.",
+    "Latence mesurée et journalisée ; débit de l'appli partagée réduit dès que la file se remplit ; file d'envoi bornée (les vieilles mises à jour sont lâchées).",
+    "Vidéos : décodeur de secours logiciel, reprise automatique après une coupure ; photos : png, gif, webp transparents, image illisible signalée et réessayée.",
+    "Application plus légère : bibliothèques x86 retirées (inutiles sur tablette), bibliothèques natives compressées.",
     "Pincement à cheval sur deux tablettes ; recalage par glissement des rectangles (vue réduite) ou par un trait d'une tablette à l'autre.",
     "Tout ce qui s'ouvre arrive entier et centré ; double toucher sur une appli de la liste : elle se fixe sur la tablette touchée.",
     "Posture de chaque tablette (accéléromètre) : à plat = sol, vertical = fenêtre.",
@@ -13,6 +18,6 @@
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
-  "taille": 44039529,
-  "sha256": "69a2247258ac5063ac94ac16cc61716fb0478c849936768736b6b194c56b9f16"
+  "taille": 17325877,
+  "sha256": "f2329d630755044072f0cc9a6c29ed144b82145528a887937832c1e6081d97ab"
 }
