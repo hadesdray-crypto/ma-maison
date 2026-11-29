@@ -373,6 +373,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         bureau = b
         numeroBureau++
         journal.clear(); piles.clear(); avantPlein.clear()
+        fixerZoom(1.0, 0.0, 0.0)
         creer("accueil")
         diffuserBureau()
     }
@@ -429,8 +430,21 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         diffuserBureau()
     }
 
+    /** Le chef montre aussi sa part du mur : si Entiti n'est pas devant sur cette tablette, il passe devant (au plus une fois toutes les 15 s). */
+    private var dernierMontrer = 0L
+    fun montrerSurChef() {
+        if (!prefs.getBoolean("mur_chef_affiche", true) || prefs.getBoolean("mur_chef_sans_place", false) || mode != "rassembler") return
+        if (PremierPlan.compte > 0 || AppliHote.fenCourante >= 0) return
+        val t = System.currentTimeMillis()
+        if (t - dernierMontrer < 15000) return
+        dernierMontrer = t
+        Log.i("MaisonMur", "le chef passe devant pour montrer sa part du mur")
+        Mur.ouvrirDepuisFond(ctx, Intent(ctx, MainActivity::class.java).putExtra("montrer", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
     fun lancerVideo(url: String, nom: String, sonTous: Boolean, remplir: Boolean) {
         if (bureau == null) return
+        montrerSurChef()
         bureau!!.fenetres.removeAll { it.type == "video" }
         val f = creer("video")
         f.titre = "Vidéo : $nom"; f.url = url; f.pos0 = 0L; f.t0 = moteur.maintenant() + 2500; f.lecture = true; f.sonTous = sonTous; f.remplir = remplir
@@ -439,6 +453,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     fun lancerMusique(url: String, nom: String, sonTous: Boolean) {
         if (bureau == null) return
+        montrerSurChef()
         bureau!!.fenetres.removeAll { it.type == "musique" }
         val f = creer("musique")
         f.titre = "Musique : $nom"; f.url = url; f.pos0 = 0L; f.t0 = moteur.maintenant() + 2500; f.lecture = true; f.sonTous = sonTous
@@ -448,6 +463,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     /** Écran d'un PC (ou caméra, flux d'images sur le réseau) : une fenêtre de plus ; chaque tablette lit le flux elle-même. */
     fun ouvrirFlux(url: String, nom: String) {
         val b = bureau ?: return
+        montrerSurChef()
         b.parType2("flux", url)?.let { b.surLeDessus(it); diffuserBureau(); return }
         val g = MurBureau.gabarit("flux", box())
         val f = Fenetre(b.suivant++, "flux", g[0], g[1], g[2], g[3], b.zMax() + 1)
@@ -458,6 +474,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     fun lancerPhotos(urls: List<String>, remplir: Boolean) {
         if (bureau == null) return
+        montrerSurChef()
         bureau!!.fenetres.removeAll { it.type == "photos" }
         val f = creer("photos")
         f.titre = "Photos"; f.urls = urls.take(60); f.t0 = moteur.maintenant() + 1500; f.iv = 10000L; f.remplir = remplir

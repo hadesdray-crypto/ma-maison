@@ -68,6 +68,12 @@ try:
     lancer(A, murEssai="integrer", url=idb)
     verifie(attendre(lambda: "EcranPlus" in focus(B), 40), "la bulle est intégrée : B devient un écran en plus plein écran : " + focus(B))
     time.sleep(6); capture(A, "d02-A-integre"); capture(B, "d02-B-ecran")
+    # 2b) zoom partagé : le chef rétrécit le mur, l'autre tablette reçoit la même échelle ; retour à 1 partout
+    lancer(A, murEssai="zoom", url="0.3")
+    verifie(attendre(lambda: "échelle 0.3" in adb(B, "logcat", "-d", "-s", "EntitiZoom:I"), 30), "zoom : B reçoit l'échelle 0,3 décidée par le chef")
+    lancer(A, murEssai="zoom", url="1.0")
+    verifie(attendre(lambda: "échelle 1.0" in adb(B, "logcat", "-d", "-s", "EntitiZoom:I"), 30), "zoom : retour à l'échelle 1 sur B")
+    verifie("EcranPlus" in focus(B), "B reste sur son écran en plus après le zoom : " + focus(B))
     # 3) Séparer / Rassembler passent d'une vraie tablette à l'autre
     lancer(A, murEssai="separer")
     verifie(attendre(lambda: "EcranPlus" not in focus(B), 30), "Séparer : B redevient indépendante : " + focus(B))

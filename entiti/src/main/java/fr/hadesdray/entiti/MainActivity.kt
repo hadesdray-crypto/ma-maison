@@ -82,6 +82,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         setIntent(i)
+        if (i.getBooleanExtra("montrer", false)) { murMasque = -1; majMurCouche() }
         essaiMur(i)
     }
 
@@ -208,6 +209,7 @@ class MainActivity : Activity() {
             "integrer" -> ch.integrerEcran(u)
             "flux" -> ch.ouvrirFlux(u, "PC d'essai")
             "nav" -> ch.ouvrirNav(u.ifEmpty { "photos" })
+            "zoom" -> ch.fixerZoom(u.toDoubleOrNull() ?: 1.0, 0.0, 0.0)
             // essais : ouvrir une appli (url = paquet, hote = tablette, par défaut le chef), liste des applis, fenêtre posée à un endroit du mur
             "appli" -> ch.lancerAppli(i.getStringExtra("hote") ?: ch.monId, u, i.getStringExtra("nom") ?: "Appli d'essai")
             "applis" -> ch.ouvrirApplis(i.getStringExtra("hote") ?: ch.monId)

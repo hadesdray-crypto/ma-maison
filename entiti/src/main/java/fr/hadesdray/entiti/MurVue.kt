@@ -52,12 +52,27 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         keepScreenOn = true
         addView(cadre, LayoutParams(-1, -1))
         addView(dessin, LayoutParams(-1, -1))
+        remettre.text = "Remettre la vue normale"
+        remettre.setTextColor(Color.WHITE); remettre.textSize = 15f
+        remettre.setPadding(34, 18, 34, 18)
+        remettre.background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.argb(190, 20, 24, 34)); cornerRadius = 40f; setStroke(2, Color.argb(200, 242, 181, 68)) }
+        remettre.visibility = View.GONE
+        remettre.setOnClickListener {
+            Log.i("EntitiZoom", "bouton Remettre : échelle 1 partout")
+            moteur.zoom = 1.0; moteur.surGeom?.invoke()
+            val ch = Mur.chef
+            if (ch != null) ch.fixerZoom(1.0, 0.0, 0.0) else Mur.client?.envoyer(JSONObject().put("t", "zoom").put("s", 1.0).put("ax", 0.0).put("ay", 0.0))
+        }
+        val lpr = LayoutParams(-2, -2); lpr.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; lpr.bottomMargin = 40
+        addView(remettre, lpr)
     }
+    private val remettre = android.widget.TextView(ctx)
 
     private val tic = object : Runnable {
         override fun run() {
             if (!actif) return
             try { suivre() } catch (e: Throwable) { }
+            remettre.visibility = if (moteur.zoom < 0.999) View.VISIBLE else View.GONE
             ui.postDelayed(this, 200)
         }
     }
@@ -853,7 +868,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                     val ns = (pEchelle0 * d / pDist0).coerceIn(moteur.zoomMin(), 1.0)
                     // retour immédiat : le contenu suit les doigts tout de suite, avant la réponse du chef
                     moteur.zoom = ns; moteur.zoomAx = pAx; moteur.zoomAy = pAy
-                    geometrie(); dessin.invalidate()
+                    moteur.surGeom?.invoke()
                     Log.i("EntitiZoom", "pincement : échelle " + String.format("%.2f", ns) + " (envoyée au chef)")
                     val m = JSONObject().put("t", "zoom").put("s", ns).put("ax", pAx).put("ay", pAy)
                     val ch = Mur.chef
