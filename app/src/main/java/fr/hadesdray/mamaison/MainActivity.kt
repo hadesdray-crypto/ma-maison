@@ -2854,6 +2854,7 @@ class MainActivity : Activity() {
 
     /** Un toucher sur le robot : le mode Android est mémorisé et l'autre écran d'accueil s'ouvre. */
     private fun versModeAndroid() {
+        Log.i("MaisonSalon", "robot touché ; autre accueil : " + Salon.autreAccueil(this))
         Salon.poserModeAndroid(this, true)
         if (!Salon.lancerAccueilAndroid(this)) {
             Salon.poserModeAndroid(this, false)

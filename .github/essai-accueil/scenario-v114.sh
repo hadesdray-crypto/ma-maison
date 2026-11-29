@@ -1,6 +1,7 @@
 # Essai 1.14.0 : tablette de salon (activation, plein écran, veille, nuit, Applis, robot, bascule accueil Android)
 py() { python3 ../.github/essai-accueil/pilote.py "$@"; }
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
+if [ "$W" -lt "$H" ]; then T=$W; W=$H; H=$T; fi   # le mode salon bloque le paysage
 DENS=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
 focus() { adb shell dumpsys window | grep -E "mCurrentFocus" | head -1; }
 prefs() {  # $1 = lignes supplémentaires
@@ -53,7 +54,7 @@ adb shell input tap $((W/2)) $((H/2)); sleep 2
 # --- robot : un toucher = accueil d'Android ; Accueil renvoie vers Android ; l'icône Ma Maison efface le mode ---
 py retour dormir:2 retour dormir:2
 RX=$(( W - 60*DENS/160 )); RY=$(( H - 70*DENS/160 ))
-adb shell input tap $RX $RY; sleep 4; py cap:s15-robot; focus > focus-robot.txt
+adb shell input tap $RX $RY; sleep 4; echo "robot $RX $RY ($W x $H)" > robot.txt; py cap:s15-robot; focus > focus-robot.txt
 adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n fr.hadesdray.mamaison/.AiguillageAccueil; sleep 3; focus > focus-accueil-android.txt
 adb shell "run-as fr.hadesdray.mamaison grep -c mode_android shared_prefs/maison.xml" > mode-android-1.txt
 adb shell monkey -p fr.hadesdray.mamaison -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4; focus > focus-icone.txt; py cap:s16-retour-icone
@@ -73,4 +74,5 @@ adb shell am start -n fr.hadesdray.mamaison/.MainActivity; sleep 10; py "tap:Plu
 py "tapx:Réglages" dormir:3 "tapx:Régler la tablette de salon" dormir:3 "tap:Tablette de salon : activée" dormir:3 cap:s19-desactive
 adb shell settings put system accelerometer_rotation 1
 adb logcat -d -s MaisonLecteur:I > lecteur114.txt 2>&1
+adb logcat -d -s MaisonSalon:I > salon.txt 2>&1
 adb logcat -d | grep -c "FATAL" > fatal114.txt || true
