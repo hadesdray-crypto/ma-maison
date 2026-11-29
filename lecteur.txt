@@ -1,0 +1,39 @@
+--------- beginning of main
+11-29 22:05:53.391  9108  9108 I MaisonLecteur: etat=2 position=0 reserve=0
+11-29 22:05:54.981  9108  9108 I MaisonLecteur: sous-titres automatiques : i:g3
+11-29 22:05:55.450  9108  9108 I MaisonLecteur: etat=3 position=0 reserve=72516
+11-29 22:06:21.741  9108  9108 I MaisonLecteur: etat=2 position=54284 reserve=129938
+11-29 22:06:21.741  9108  9108 I MaisonLecteur: indication : +30 s   0:54
+11-29 22:06:22.252  9108  9108 I MaisonLecteur: etat=3 position=54284 reserve=129939
+11-29 22:06:22.792  9108  9108 I MaisonLecteur: etat=2 position=44799 reserve=44799
+11-29 22:06:22.792  9108  9108 I MaisonLecteur: indication : −10 s   0:44
+11-29 22:06:23.931  9108  9108 I MaisonLecteur: etat=3 position=44799 reserve=169877
+11-29 22:06:34.047  9108  9108 I MaisonLecteur: indication : Luminosité 41 %
+11-29 22:06:34.083  9108  9108 I MaisonLecteur: indication : Luminosité 42 %
+11-29 22:06:34.106  9108  9108 I MaisonLecteur: indication : Luminosité 43 %
+11-29 22:06:34.152  9108  9108 I MaisonLecteur: indication : Luminosité 44 %
+11-29 22:06:34.237  9108  9108 I MaisonLecteur: indication : Luminosité 45 %
+11-29 22:06:34.286  9108  9108 I MaisonLecteur: indication : Luminosité 49 %
+11-29 22:06:34.329  9108  9108 I MaisonLecteur: indication : Luminosité 51 %
+11-29 22:06:34.428  9108  9108 I MaisonLecteur: indication : Luminosité 52 %
+11-29 22:06:34.471  9108  9108 I MaisonLecteur: indication : Luminosité 57 %
+11-29 22:06:35.663  9108  9108 I MaisonLecteur: indication : Volume 33 %
+11-29 22:06:35.898  9108  9108 I MaisonLecteur: indication : Volume 40 %
+11-29 22:06:36.032  9108  9108 I MaisonLecteur: indication : Volume 47 %
+11-29 22:07:14.950  9108  9108 I MaisonLecteur: indication : Mise en veille dans 16 min
+11-29 22:07:34.323  9108  9108 I MaisonLecteur: indication : Minuterie annulée
+11-29 22:07:39.373  9108  9108 I MaisonLecteur: indication : Écran verrouillé
+11-29 22:07:47.084  9108  9108 I MaisonLecteur: indication : Écran déverrouillé
+11-29 22:07:53.825  9108  9108 I MaisonLecteur: etat=2 position=162303 reserve=169876
+11-29 22:07:53.825  9108  9108 I MaisonLecteur: indication : +30 s   2:42
+11-29 22:07:54.179  9108  9108 I MaisonLecteur: etat=3 position=162303 reserve=286604
+11-29 22:07:54.960  9108  9108 I MaisonLecteur: etat=2 position=193071 reserve=299745
+11-29 22:07:54.960  9108  9108 I MaisonLecteur: indication : +30 s   3:13
+11-29 22:07:55.297  9108  9108 I MaisonLecteur: etat=3 position=193085 reserve=299746
+11-29 22:08:05.582  9108  9108 I MaisonLecteur: reprise : 194623 ms
+11-29 22:08:05.587  9108  9108 I MaisonLecteur: etat=2 position=194623 reserve=194623
+11-29 22:08:06.673  9108  9108 I MaisonLecteur: sous-titres automatiques : i:g3
+11-29 22:08:07.316  9108  9108 I MaisonLecteur: etat=3 position=194655 reserve=300023
+11-29 22:08:38.056  9108  9108 I MaisonLecteur: sous-titres automatiques : none
+11-29 22:08:59.572  9108  9108 I MaisonLecteur: indication : +10 s   0:30
+11-29 22:09:08.075  9108  9108 I MaisonLecteur: indication : Minuterie annulée
