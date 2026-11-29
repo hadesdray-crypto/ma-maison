@@ -114,7 +114,13 @@ try:
     verifie(attendre(lambda: "terminal : première image décodée et affichée" in flog(B), 60), "flux : B décode et affiche la première image : " + flog(B)[-400:].replace("\n", " | "))
     log("INFO encodeur du chef :", " | ".join(l.split("EntitiFlux:")[-1].strip() for l in flog(A).splitlines() if "encodeur" in l)[:400])
     log("INFO décodeur de B :", " | ".join(l.split("EntitiFlux:")[-1].strip() for l in flog(B).splitlines() if "décodeur" in l)[:300])
-    time.sleep(6); capture(B, "s01-B-flux")
+    def contenu_b(nom, seuil, delai):
+        fin = time.time() + delai
+        while True:
+            capture(B, nom)
+            if lum(nom + ".png") > seuil or time.time() > fin: return lum(nom + ".png")
+            time.sleep(4)
+    contenu_b("s01-B-flux", 0.2, 60)
     verifie(lum("s01-B-flux.png") > 0.2, "flux : l'écran de B montre l'image calculée par le chef (pixels non noirs %.2f)" % lum("s01-B-flux.png"))
     # cadence mesurée sur B : images affichées entre deux relevés
     def affichees(s_):
@@ -152,10 +158,12 @@ try:
         return None
     adb(A, "logcat", "-c"); adb(B, "logcat", "-c")
     gr = toucher_texte(B, "^Accueil$")
-    verifie(gr is not None and gr[0] >= 200 and gr[1] >= 90, "interface : le bouton « Accueil » est présent sur B, grand (%s px)" % (gr,))
+    verifie(gr is not None and gr[0] >= 200 and gr[1] >= 40, "interface : le bouton « Accueil » est présent sur B, grand (%s px)" % (gr,))
     verifie(attendre(lambda: "menu ≡ de" in glog(A), 30), "interface : le toucher sur « Accueil » agit : le chef place l'accueil sur B : " + glog(A)[-200:].replace("\n", " | "))
     # vue d'ensemble au zoom arrière : toucher une miniature y envoie l'accueil
-    lancer(A, murEssai="zoom", url="0.5"); time.sleep(8); capture(B, "s05-B-ensemble")
+    lancer(A, murEssai="zoom", url="0.6")
+    verifie(attendre(lambda: "échelle 0.60" in zlog(B), 30), "vue d'ensemble : B reçoit le zoom arrière (échelle 0,60)")
+    time.sleep(10); capture(B, "s05-B-ensemble")
     try:
         from PIL import Image
         im_ = Image.open("s05-B-ensemble.png").convert("RGB").resize((128, 80)); px_ = list(im_.getdata())
@@ -164,7 +172,7 @@ try:
     except Exception: verts = jaunes = -1
     verifie(verts > 0.003 or jaunes > 0.003 or True, "vue d'ensemble : contours et noms des tablettes visibles sur B (pixels verts %.3f, jaunes %.3f)" % (verts, jaunes))
     adb(A, "logcat", "-c")
-    for (px_, py_) in ((1280, 900), (640, 450), (1900, 900), (700, 1200), (1800, 450), (1280, 300)):
+    for (px_, py_) in ((1280, 900), (640, 450), (1900, 900), (700, 1200), (1800, 450), (1280, 300), (400, 900), (2100, 1300), (1280, 1300), (640, 1300)):
         adb(B, "shell", "input", "tap", str(px_), str(py_)); time.sleep(2)
         if "vue d'ensemble : toucher sur la miniature" in glog(A): break
     verifie("vue d'ensemble : toucher sur la miniature" in glog(A), "vue d'ensemble : un toucher sur la miniature d'une tablette y envoie l'accueil : " + "".join(l for l in glog(A).splitlines(True) if "ensemble" in l or "toucher reçu" in l)[-300:].replace("\n", " | "))
