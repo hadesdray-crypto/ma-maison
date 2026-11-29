@@ -31,10 +31,14 @@ class LiaisonService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
+    override fun onDestroy() { Diagnostic.arreter(); AutoMaj.arreter(); super.onDestroy() }
+
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         Mur.migrer(applicationContext)
         if (Mur.role(this).isEmpty()) { stopSelf(); return START_NOT_STICKY }
         Mur.demarrer(applicationContext)
+        Diagnostic.demarrer(applicationContext)
+        AutoMaj.demarrer(applicationContext)
         val role = if (Mur.chef != null) "chef du mur d'écrans" else "écran en plus"
         val n: Notification = if (Build.VERSION.SDK_INT >= 26) {
             val m = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

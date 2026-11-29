@@ -171,6 +171,10 @@ class ReglagesActivity : Activity() {
             prefs.edit().putBoolean("mur_chef_sans_place", !sansPlace).apply(); Mur.chef?.majTailleChef(); construire()
         }
 
+        // ----- diagnostic à distance -----
+        texte(c, "Diagnostic à distance (réseau local)", 18f, cAccent)
+        texte(c, "Depuis le PC, dans un navigateur : http://" + Diagnostic.adresseIp() + ":" + Diagnostic.PORT + "/etat?code=" + Diagnostic.code(this) + "\nAutres pages : /journal, /relancer (ajouter &dur=1 pour relancer toute l'appli), /zoom1. Code : " + Diagnostic.code(this), 14f)
+
         // ----- zone abîmée de cette tablette -----
         texte(c, "Zone abîmée de cette tablette", 18f, cAccent)
         val zf = ZoneAbimee.fraction(this)

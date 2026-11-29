@@ -166,6 +166,24 @@ try:
     lancer(A, murEssai="scene", url="bureau")
     verifie(attendre(lambda: "scène : bureau" in elog(B), 30), "retour au bureau : B revient")
     verifie("EcranPlus" in focus(B), "B reste sur son écran en plus après les scènes : " + focus(B))
+    # 2f) pilotage à distance : serveur de diagnostic (port 47950), mise à jour automatique, code
+    subprocess.run(["adb", "-s", A, "forward", "tcp:47950", "tcp:47950"], capture_output=True)
+    import urllib.request
+    code = ""
+    verifie(attendre(lambda: "diag_code" in adb(A, "shell", "run-as " + PKG + " cat shared_prefs/entiti.xml"), 40), "diagnostic : le code est généré")
+    code = adb(A, "shell", "run-as " + PKG + " cat shared_prefs/entiti.xml").split('name="diag_code">')[-1].split("<")[0]
+    def http(chemin):
+        try: return urllib.request.urlopen("http://127.0.0.1:47950" + chemin, timeout=8).read().decode()
+        except Exception as e: return "ERREUR " + str(e)
+    et = http("/etat?code=" + code)
+    verifie('"version"' in et and '"role": "chef"' in et, "diagnostic : /etat donne version, rôle et zoom : " + et[:200].replace("\n", " "))
+    verifie("ERREUR" in http("/etat?code=000000") or "invalide" in http("/etat?code=000000"), "diagnostic : un mauvais code est refusé")
+    verifie(len(http("/journal?code=" + code).splitlines()) > 20, "diagnostic : le journal renvoie des lignes")
+    lancer(A, murEssai="zoom", url="0.6"); time.sleep(2)
+    http("/zoom1?code=" + code)
+    verifie(attendre(lambda: "diagnostic : zoom remis à 1" in zlog(A), 20), "diagnostic : /zoom1 remet le zoom à 1")
+    lancer(A, murEssai="maj")
+    verifie(attendre(lambda: "vérification automatique de la version" in adb(A, "logcat", "-d", "-s", "EntitiMaj:I"), 60), "mise à jour automatique : le service vérifie la version tout seul")
     # 3) Séparer / Rassembler passent d'une vraie tablette à l'autre
     lancer(A, murEssai="separer")
     verifie(attendre(lambda: "EcranPlus" not in focus(B), 30), "Séparer : B redevient indépendante : " + focus(B))
