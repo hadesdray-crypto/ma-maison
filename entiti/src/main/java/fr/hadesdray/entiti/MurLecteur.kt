@@ -12,6 +12,7 @@ import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackParameters
 import com.google.android.exoplayer2.Player
+import com.google.android.exoplayer2.mediacodec.MediaCodecSelector
 import com.google.android.exoplayer2.video.VideoSize
 
 /**
@@ -39,6 +40,9 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
     val pret: Boolean get() = p?.playbackState == Player.STATE_READY
 
     private var forcerTcp = false
+    private var logiciel = false
+    private var imageVue = false
+    private var controles = 0
     private var reprises = 0
     private val ui = Handler(Looper.getMainLooper())
 
@@ -49,6 +53,10 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
         val charge = DefaultLoadControl.Builder().setBufferDurationsMs(2500, 9000, 900, 1500).build()
         // décodage par le processeur vidéo de la tablette ; si un décodeur matériel refuse ou plante, ExoPlayer essaie le suivant (logiciel compris)
         val rendus = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
+        // repli : si le décodeur matériel ne montre rien (appareils virtuels sans accélération, pilotes défaillants), les décodeurs logiciels passent en premier
+        if (logiciel) rendus.setMediaCodecSelector { mime, securise, tunnel ->
+            MediaCodecSelector.DEFAULT.getDecoderInfos(mime, securise, tunnel).sortedBy { if (it.softwareOnly) 0 else 1 }
+        }
         val lecteur = ExoPlayer.Builder(ctx, rendus).setLoadControl(charge).build()
         // 720p au plus : fluide sur 1 Go de mémoire
         lecteur.trackSelectionParameters = lecteur.trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
@@ -86,6 +94,47 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
         p = lecteur
         volume(avecSon)
         termine = false
+        imageVue = false; controles = 0
+        if (texture != null) ui.postDelayed(verifier(lecteur), 2500)
+    }
+
+    /**
+     * Vérifie que de vraies images arrivent sur la vue : on lit quelques pixels de la vue vidéo (capture réduite) ; si rien d'autre que du noir
+     * après une dizaine de secondes de lecture, le décodage logiciel prend le relais.
+     */
+    private fun verifier(lecteur: ExoPlayer): Runnable = object : Runnable {
+        override fun run() {
+            if (p !== lecteur || texture == null) return
+            controles++
+            val pixels = try { pixelsNonNoirs() } catch (e: Throwable) { -1 }
+            if (pixels > 0) {
+                if (!imageVue) { imageVue = true; Log.i("MaisonMur", "video : image visible, pixels non noirs " + pixels + (if (logiciel) " (décodage logiciel)" else "")) }
+                return
+            }
+            if (lecteur.playbackState == Player.STATE_ENDED) return
+            if (controles == 5 && !logiciel && lecteur.playbackState != Player.STATE_IDLE) {
+                Log.i("MaisonMur", "video : aucune image après " + controles + " contrôles, décodage logiciel en repli")
+                logiciel = true
+                val a = url; url = ""
+                ouvrir(a, (lecteur.volume > 0f))
+                return
+            }
+            if (controles == 9) { Log.i("MaisonMur", "video : image toujours noire (pixels " + pixels + ")"); return }
+            ui.postDelayed(this, 1500)
+        }
+    }
+
+    private fun pixelsNonNoirs(): Int {
+        val t = texture ?: return -1
+        if (!t.isAvailable) return 0
+        val b = t.getBitmap(48, 27) ?: return 0
+        var n = 0
+        for (y in 0 until b.height) for (x in 0 until b.width) {
+            val c = b.getPixel(x, y)
+            if (Math.max(Math.max(android.graphics.Color.red(c), android.graphics.Color.green(c)), android.graphics.Color.blue(c)) > 24) n++
+        }
+        b.recycle()
+        return n
     }
 
     fun volume(son: Boolean) { p?.volume = if (son) 1f else 0f }

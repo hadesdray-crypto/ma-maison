@@ -79,6 +79,48 @@ object HublotSprites {
         return b
     }
 
+    /** Ciel dessiné (repli tant que le panorama ESO n'est pas là) : bande de Voie lactée en diagonale, nébuleuses colorées, poussière d'étoiles. 1024 x 512. */
+    fun cielEspace(): Bitmap {
+        val (b, c) = bmp(1024, 512)
+        c.drawRect(0f, 0f, 1024f, 512f, p().apply { shader = LinearGradient(0f, 0f, 0f, 512f, Color.rgb(24, 30, 80), Color.rgb(42, 30, 86), Shader.TileMode.CLAMP) })
+        val r = Random(5)
+        val teintes = arrayOf(intArrayOf(90, 130, 255), intArrayOf(170, 100, 245), intArrayOf(255, 120, 180), intArrayOf(255, 205, 150), intArrayOf(110, 210, 255))
+        for (i in 0 until 340) {
+            val u = r.nextFloat()
+            val x = u * 1024f; val y = 420f - u * 330f + (r.nextGaussian() * 42).toFloat()
+            val rayon = 30f + r.nextFloat() * 90f
+            val t = teintes[r.nextInt(teintes.size)]
+            val pr = p(); pr.shader = RadialGradient(x, y, rayon, Color.argb(70 + r.nextInt(60), t[0], t[1], t[2]), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            c.drawCircle(x, y, rayon, pr)
+        }
+        // cœur lumineux de la bande
+        for (i in 0 until 40) {
+            val u = 0.15f + r.nextFloat() * 0.7f
+            val x = u * 1024f; val y = 420f - u * 330f + (r.nextGaussian() * 15).toFloat()
+            val pr = p(); pr.shader = RadialGradient(x, y, 70f, Color.argb(90, 255, 240, 220), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            c.drawCircle(x, y, 70f, pr)
+        }
+        for (i in 0 until 1400) {
+            val x = r.nextFloat() * 1024f; val y = r.nextFloat() * 512f
+            val a = 120 + r.nextInt(135); val g = 0.8f + r.nextFloat() * 1.8f
+            c.drawCircle(x, y, g, p(Color.argb(a, 235 + r.nextInt(20), 235 + r.nextInt(20), 255)))
+        }
+        return b
+    }
+
+    /** Nébuleuse : plusieurs lobes colorés très doux, à poser en mélange additif. 256 x 256. */
+    fun nebuleuse(): Bitmap {
+        val (b, c) = bmp(256, 256)
+        val r = Random(9)
+        for (i in 0 until 7) {
+            val x = 70f + r.nextFloat() * 116f; val y = 70f + r.nextFloat() * 116f; val rayon = 55f + r.nextFloat() * 50f
+            val col = if (i % 2 == 0) intArrayOf(120, 110, 255) else intArrayOf(255, 110, 190)
+            val pr = p(); pr.shader = RadialGradient(x, y, rayon, Color.argb(150, col[0], col[1], col[2]), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            c.drawCircle(x, y, rayon, pr)
+        }
+        return b
+    }
+
     fun nuage(): Bitmap {
         val (b, c) = bmp(256, 96)
         val pr = p(Color.argb(235, 255, 255, 255))

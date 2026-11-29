@@ -187,7 +187,7 @@ class EcranPlusActivity : Activity() {
         setIntent(i)
         val a = i.getStringExtra("murEssai") ?: return
         i.removeExtra("murEssai")
-        if (a.startsWith("liaison-")) { LiaisonEssai.executer(a, i.getStringExtra("url") ?: ""); return }
+        if (a.startsWith("liaison-") || a == "detecteur-visage") { LiaisonEssai.executer(a, i.getStringExtra("url") ?: "", this); return }
         val m = Mur.moteur ?: return
         when (a) {
             "zoom-client" -> {
@@ -200,7 +200,7 @@ class EcranPlusActivity : Activity() {
             "ouvrir-menu" -> menuCache()
             "camera-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "camera").put("on", true))
             "scene-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "scene").put("s", i.getStringExtra("url") ?: "bureau"))
-            "role-client" -> Mur.choisirRole(i.getStringExtra("url") ?: "morceau")
+            "role-client" -> { proposition?.dismiss(); Mur.choisirRole(i.getStringExtra("url") ?: "morceau") }
         }
     }
 

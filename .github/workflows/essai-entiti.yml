@@ -27,24 +27,31 @@ jobs:
       - name: Fabrication
         run: |
           mkdir -p sortie
-          # 1) l'application publiée : tablettes ARM seulement (sans les bibliothèques x86 des appareils virtuels)
-          gradle :entiti:assembleDebug --no-daemon --console=plain > fabrication.txt 2>&1 || true
-          grep -E "^e:|error:|FAILED|BUILD" fabrication.txt || true
-          cp fabrication.txt essais-unitaires.txt sortie/
+          cp essais-unitaires.txt sortie/
+          # 1) l'application publiée : un vrai APK par architecture (arm64 seulement arm64-v8a ; arm32 seulement armeabi-v7a)
+          gradle :entiti:assembleDebug -Parch=arm64-v8a --no-daemon --console=plain > fabrication-arm64.txt 2>&1 || true
+          grep -E "^e:|error:|FAILED|BUILD" fabrication-arm64.txt || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/entiti-arm64.apk
+          gradle :entiti:assembleDebug -Parch=armeabi-v7a --no-daemon --console=plain > fabrication-arm32.txt 2>&1 || true
+          grep -E "^e:|error:|FAILED|BUILD" fabrication-arm32.txt || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/entiti-arm32.apk
+          cp fabrication-arm64.txt fabrication-arm32.txt sortie/
           ls -l sortie/*.apk > sortie/tailles.txt
-          unzip -v sortie/entiti-arm64.apk | sort -k3 -n -r | head -25 > sortie/contenu-apk.txt || true
+          for A in arm64 arm32; do echo "== contenu de entiti-$A.apk : bibliothèques natives (lib/) ==" >> sortie/contenu-apk.txt; unzip -l sortie/entiti-$A.apk | grep -E " lib/" >> sortie/contenu-apk.txt || echo "(aucune bibliothèque native)" >> sortie/contenu-apk.txt; done
+          unzip -v sortie/entiti-arm64.apk | sort -k3 -n -r | head -25 >> sortie/contenu-apk.txt || true
+          sha256sum sortie/entiti-arm64.apk sortie/entiti-arm32.apk >> sortie/tailles.txt
           # 2) la même application pour les appareils virtuels des essais (x86_64)
-          gradle :entiti:assembleDebug -PavecX86=1 --no-daemon --console=plain > fabrication-x86.txt 2>&1 || true
+          gradle :entiti:assembleDebug -Parch=x86_64 --no-daemon --console=plain > fabrication-x86.txt 2>&1 || true
           grep -E "^e:|error:|FAILED|BUILD" fabrication-x86.txt || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-x86_64.apk
-          # version précédente (code 8) pour l'essai réel de mise à jour
-          gradle :entiti:assembleDebug -PavecX86=1 -PcodeEssai=8 -PnomEssai=1.5.9 --no-daemon --console=plain > fabrication-precedente.txt 2>&1 || true
-          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-x86_64.apk
-          cp fabrication-x86.txt fabrication-precedente.txt sortie/
+          # versions précédentes (codes 9 = 1.6.0 et 10 = 1.6.1) pour l'essai réel de mise à jour
+          gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=10 -PnomEssai=1.6.1 --no-daemon --console=plain > fabrication-precedente-161.txt 2>&1 || true
+          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-161-x86_64.apk
+          gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=9 -PnomEssai=1.6.0 --no-daemon --console=plain > fabrication-precedente-160.txt 2>&1 || true
+          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-160-x86_64.apk
+          cp fabrication-x86.txt fabrication-precedente-161.txt fabrication-precedente-160.txt sortie/
           ls -l sortie/*.apk > sortie/tailles.txt
-          cat sortie/tailles.txt
+          cat sortie/tailles.txt sortie/contenu-apk.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,18 +74,21 @@ jobs:
             arch: x86_64
             profil: pixel_c
             apk: essai-x86_64.apk
+            avants: "161 160"
           - nom: tresancien
             api: 23
             cible: google_apis
             arch: x86_64
             profil: Nexus 7
             apk: essai-x86_64.apk
+            avants: "161"
           - nom: ancien
             api: 25
             cible: google_apis
             arch: x86_64
             profil: Nexus 7
             apk: essai-x86_64.apk
+            avants: "161"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -117,7 +127,7 @@ jobs:
             adb shell am start -n fr.hadesdray.entiti/.MainActivity
             sleep 25
             sh ../.github/essai-entiti/scenario.sh > pilote.txt 2>&1 || true
-            sh ../.github/essai-entiti/maj.sh > maj-pilote.txt 2>&1 || true
+            for AV in ${{ matrix.avants }}; do sh ../.github/essai-entiti/maj.sh $AV > maj-pilote-$AV.txt 2>&1 || true; done
             adb logcat -d -s AndroidRuntime:E > plantages.txt || true
             adb shell dumpsys gfxinfo fr.hadesdray.entiti | head -40 > fluidite.txt || true
       - name: Ranger les résultats
@@ -232,8 +242,11 @@ jobs:
           cp sortie/entiti-arm32.apk entiti-arm32.apk
           python3 - <<'PY'
           import hashlib, json
-          d = open('entiti-arm32.apk', 'rb').read()
           o = json.load(open('entiti-version.json', encoding='utf-8'))
+          for abi, f in (('armeabi-v7a', 'entiti-arm32.apk'), ('arm64-v8a', 'entiti-arm64.apk')):
+              d = open(f, 'rb').read()
+              o['taille_' + abi] = len(d); o['sha256_' + abi] = hashlib.sha256(d).hexdigest()
+          d = open('entiti-arm32.apk', 'rb').read()
           o['taille'] = len(d); o['sha256'] = hashlib.sha256(d).hexdigest()
           json.dump(o, open('entiti-version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
           PY

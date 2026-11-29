@@ -111,15 +111,22 @@ object AutoMaj {
         }
     }
 
-    fun cle(o: JSONObject, base: String): String {
-        val abis = Build.SUPPORTED_ABIS.toList()
-        val k = if (abis.contains("arm64-v8a")) base + "_arm64-v8a" else if (abis.contains("armeabi-v7a")) base + "_armeabi-v7a" else base
-        return if (o.has(k)) k else base
+    /** Clé de la liste des versions pour cet appareil : la première architecture (dans l'ordre de préférence d'Android) qui a sa propre entrée. */
+    fun cle(o: JSONObject, base: String): String = cleDepuis(Build.SUPPORTED_ABIS.toList(), o, base)
+
+    fun cleDepuis(abis: List<String>, o: JSONObject, base: String): String {
+        for (a in abis) if (o.has(base + "_" + a)) return base + "_" + a
+        return base
     }
 
     fun urlApk(o: JSONObject): String = o.optString(cle(o, "apk")).ifEmpty { o.optString("apk") }
 
-    fun source(o: JSONObject): Source = Source(o.optInt("code"), o.optString("nom"), urlApk(o),
+    fun source(o: JSONObject): Source {
+        Log.i("EntitiMaj", "choix du fichier : " + cle(o, "apk") + " (architectures de l'appareil : " + Build.SUPPORTED_ABIS.joinToString(",") + ")")
+        return source2(o)
+    }
+
+    private fun source2(o: JSONObject): Source = Source(o.optInt("code"), o.optString("nom"), urlApk(o),
         o.optLong(cle(o, "taille"), o.optLong("taille", 0L)), o.optString(cle(o, "sha256"), o.optString("sha256", "")).lowercase(), "Internet")
 
     fun verifier(c: Context, tout: Boolean = false) {

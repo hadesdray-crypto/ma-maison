@@ -99,6 +99,20 @@ class FiabiliteTest {
         assertFalse(Fiabilite.importantVersTablette(JSONObject().put("t", "bureau")))
     }
 
+    @Test fun unMessageDeSanteAvecUneCleQNEstPasUnMessageNumerote() {
+        // régression 1.6.1 : « q » (qualité) dans un message de santé remettait le compteur du récepteur à zéro, les renvois repassaient
+        val sante = JSONObject().put("t", "sante").put("q", 100)
+        assertFalse(Fiabilite.numerote(sante))
+        val s = SortieFiable()
+        val m = s.preparer(msg(1), 0)
+        assertTrue(Fiabilite.numerote(m))
+        val r = EntreeFiable()
+        var traites = 0
+        fun recoit(o: JSONObject) { if (Fiabilite.numerote(o)) { if (r.neuf(o)) traites++ } else traites += 0 }
+        recoit(m); recoit(sante); recoit(m); recoit(sante); recoit(m)
+        assertEquals("traité une seule fois malgré les messages de santé entre les renvois", 1, traites)
+    }
+
     @Test fun laQualiteDeLiaisonMonteAvecLesProblemes() {
         assertEquals(0, Fiabilite.niveauQualite(20, 800, 0, true))
         assertEquals(1, Fiabilite.niveauQualite(250, 800, 0, true))
@@ -117,5 +131,14 @@ class FiabiliteTest {
         assertTrue(m.moyenne > 10.0 && m.moyenne < 300.0)
         m.remettre()
         assertEquals(0L, m.maximum)
+    }
+
+    @Test fun laMiseAJourChoisitLeFichierDeLaBonneArchitecture() {
+        val o = JSONObject().put("apk", "commun").put("apk_arm64-v8a", "a64").put("apk_armeabi-v7a", "a32").put("apk_x86_64", "x64")
+        assertEquals("apk_arm64-v8a", AutoMaj.cleDepuis(listOf("arm64-v8a", "armeabi-v7a"), o, "apk"))
+        assertEquals("apk_armeabi-v7a", AutoMaj.cleDepuis(listOf("armeabi-v7a", "armeabi"), o, "apk"))
+        assertEquals("un appareil x86_64 qui sait aussi traduire l'ARM prend le x86_64", "apk_x86_64", AutoMaj.cleDepuis(listOf("x86_64", "x86", "arm64-v8a"), o, "apk"))
+        assertEquals("apk", AutoMaj.cleDepuis(listOf("mips"), o, "apk"))
+        assertEquals("sha256_armeabi-v7a", AutoMaj.cleDepuis(listOf("armeabi-v7a"), JSONObject().put("sha256_armeabi-v7a", "x"), "sha256"))
     }
 }

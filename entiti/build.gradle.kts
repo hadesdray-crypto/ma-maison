@@ -11,10 +11,11 @@ android {
         applicationId = "fr.hadesdray.entiti"
         minSdk = 23
         targetSdk = 35
-        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 10
-        versionName = (project.findProperty("nomEssai") as String?) ?: "1.6.1"
-        // Taille : les tablettes de la maison sont toutes en ARM ; les bibliothèques x86 (détection de visage : 19 Mo) ne servent qu'aux appareils virtuels des essais
-        ndk { abiFilters += if (project.hasProperty("avecX86")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
+        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 11
+        versionName = (project.findProperty("nomEssai") as String?) ?: "1.6.2"
+        // Un APK par architecture : -Parch=arm64-v8a, -Parch=armeabi-v7a ou -Parch=x86_64 (appareils virtuels des essais) ; la détection de visage
+        // n'est plus embarquée (services Google Play, repli sur le détecteur d'Android) : plus de bibliothèque native propre à l'appli
+        ndk { abiFilters += listOf((project.findProperty("arch") as String?) ?: "arm64-v8a") }
     }
 
     // bibliothèques natives compressées dans l'APK (téléchargement et mise à jour plus légers)
@@ -53,6 +54,6 @@ dependencies {
     // Lecteur vidéo et audio synchronisé du mur (même lecteur que Ma Maison)
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
     implementation("com.google.android.exoplayer:exoplayer-rtsp:2.19.1")
-    // Détection de visage du mode Hublot : modèle intégré à l'appli (fonctionne sans réseau)
-    implementation("com.google.mlkit:face-detection:16.1.7")
+    // Détection de visage du mode Hublot : ML Kit fourni par les services Google Play (rien d'embarqué) ; repli : détecteur intégré d'Android
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
 }

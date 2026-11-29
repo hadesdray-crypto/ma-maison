@@ -33,6 +33,7 @@ class HublotRendu(private val ctx: Context, private val moteur: MurMoteur) : GLS
     private var panorama: Bitmap? = null
     @Volatile private var panoChargement = false
     private var panoTex = 0
+    private var cielLog = false
     private var offX = 0f; private var offY = 0f
     private val legendes = HashMap<String, String>()   // légende affichée par clé de texture
 
@@ -305,18 +306,30 @@ class HublotRendu(private val ctx: Context, private val moteur: MurMoteur) : GLS
                 Log.i("EntitiScene", "hublot : panorama ESO envoyé à la carte graphique")
             }
         }
-        if (panoTex != 0) quad("panorama", 0.0, 0.0, z0, pw, ph, 0.0, 0.85f, 0.85f, 0.85f, 1f)
-        else degrade(-pw, pw, -ph, ph, z0, floatArrayOf(0.01f, 0.01f, 0.05f, 1f), floatArrayOf(0.02f, 0.02f, 0.09f, 1f))
+        // panorama ESO s'il est là ; sinon (pas encore téléchargé, hors ligne) un ciel dessiné : Voie lactée, nébuleuses, étoiles
+        if (panoTex != 0) quad("panorama", 0.0, 0.0, z0, pw, ph, 0.0, 1f, 1f, 1f, 1f)
+        else { if (!cielLog) { cielLog = true; Log.i("EntitiScene", "hublot : ciel dessiné (panorama pas encore là)") }; texture("ciel", { HublotSprites.cielEspace() }); quad("ciel", 0.0, 0.0, z0, pw, ph, 0.0, 1f, 1f, 1f, 1f) }
+        // nébuleuses à deux profondeurs (dérive lente), en mélange additif
+        texture("nebuleuse", { HublotSprites.nebuleuse() })
+        melange(true)
+        for (i in 0 until 6) {
+            val z = -2500.0 - i * 900.0
+            val s2 = d / (d - z)
+            val w = (W * 1.2 + 300.0) / s2
+            val x = Math.sin(t * 0.02 + i * 1.7) * w * 0.35; val y = Math.cos(t * 0.017 + i * 2.3) * w * 0.15
+            val col = if (i % 2 == 0) floatArrayOf(0.55f, 0.6f, 1f) else floatArrayOf(1f, 0.55f, 0.8f)
+            quad("nebuleuse", x, y, z, w * 0.9, w * 0.9, t * 0.01 + i, col[0], col[1], col[2], 0.55f)
+        }
         // étoiles proches, à différentes profondeurs (la parallaxe les sépare du fond)
         melange(true)
         val rs = aleatoire(71)
-        for (i in 0 until 240) {
+        for (i in 0 until 420) {
             val z = -400.0 - rs.nextDouble() * 5500.0
             val s = d / (d - z)
             val w = (W * 1.6 + 300.0) / s; val hh = (H * 1.6 + 300.0) / s
             val x = (rs.nextDouble() * 2 - 1) * w / 2; val y = (rs.nextDouble() * 2 - 1) * hh / 2
             val tw = (0.55 + 0.45 * Math.sin(t * (1.0 + rs.nextDouble() * 2.0) + i)).toFloat()
-            val taille = (2.0 + rs.nextDouble() * 4.0) / s
+            val taille = (4.0 + rs.nextDouble() * 9.0) / s
             val c = rs.nextFloat()
             quad("point", x, y, z, taille, taille, 0.0, 0.8f + 0.2f * c, 0.85f, 1f - 0.2f * c, tw)
         }

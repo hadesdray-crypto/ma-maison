@@ -166,7 +166,6 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
             else if (lecteurV == null || urlV != fv.url) {
                 libererVideo()
                 val t = TextureView(context)
-                t.visibility = View.INVISIBLE
                 cadre.addView(t, LayoutParams(2, 2))
                 tex = t
                 urlV = fv.url
@@ -251,7 +250,11 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
             t.visibility = View.VISIBLE
             dessin.trou = c
             dessin.trouZ = fv.z
-        } else { t.visibility = View.INVISIBLE; dessin.trou = null }
+        } else {
+            // la vue reste visible (2 × 2 pixels sous le dessin) : une vue invisible n'a pas de surface et le décodeur n'a nulle part où afficher
+            t.layoutParams = LayoutParams(2, 2); t.translationX = 0f; t.translationY = 0f
+            t.visibility = View.VISIBLE; dessin.trou = null
+        }
     }
 
     private fun suivre() {

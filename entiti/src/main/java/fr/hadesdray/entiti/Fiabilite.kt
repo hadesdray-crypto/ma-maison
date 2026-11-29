@@ -84,6 +84,13 @@ class EntreeFiable {
 }
 
 object Fiabilite {
+    /**
+     * Vrai si le message est un message important numéroté (il porte à la fois « ep » et « q »).
+     * Cause du doublon relevé en 1.6.1 : d'autres messages (santé, annonces) portent aussi une clé « q » (qualité) sans « ep » ;
+     * le récepteur les prenait pour des messages numérotés, ce qui remettait son compteur à zéro et laissait passer les renvois.
+     */
+    fun numerote(o: JSONObject): Boolean = o.has("q") && o.optString("ep").isNotEmpty()
+
     /** Message d'une tablette vers le chef qui ne doit jamais se perdre (le reste : mesures, touchers, positions, se remplace tout seul). */
     fun importantVersChef(o: JSONObject): Boolean = when (o.optString("t")) {
         "scene", "menu", "demande", "role", "recalage", "reveil", "appli", "cir", "essai" -> true

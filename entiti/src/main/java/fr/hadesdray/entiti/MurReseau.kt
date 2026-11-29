@@ -33,7 +33,7 @@ class LiaisonMur(val socket: Socket) {
         if (!vivant) return false
         // la file ne grossit pas : si la tablette est en retard, les mises à jour qui se remplacent d'elles-mêmes sont lâchées ;
         // les messages importants (numérotés) et les accusés passent toujours ; une file géante veut dire liaison morte : on la coupe
-        val important = o.has("q") || o.optString("t") == "ack"
+        val important = Fiabilite.numerote(o) || o.optString("t") == "ack"
         val n = enAttente.get()
         if (!important && n > 150) { perdus++; return true }
         if (n > 800) { fermer(); return false }
@@ -183,7 +183,7 @@ class MurServeur(private val ctx: Context) {
 
     /** Message numéroté : accusé de réception, et faux si c'est un doublon (déjà traité). Message ordinaire : toujours vrai. */
     private fun nouveau(l: LiaisonMur, o: JSONObject): Boolean {
-        if (!o.has("q")) return true
+        if (!Fiabilite.numerote(o)) return true
         val e = entrees.getOrPut(l.id) { EntreeFiable() }
         val neuf = e.neuf(o)
         l.envoyer(e.accuse())
@@ -239,7 +239,7 @@ object LiaisonEssai {
     fun coupee(): Boolean = MurProto.maintenant() < coupureJusqua
 
     /** Commandes des essais automatiques (adb) : coupure simulée, envoi de messages importants numérotés, rejeu pour vérifier les doublons. */
-    fun executer(a: String, u: String) {
+    fun executer(a: String, u: String, ctx: Context? = null) {
         val ch = Mur.chef
         val cl = Mur.client
         when (a) {
@@ -263,6 +263,7 @@ object LiaisonEssai {
                 if (ch != null) { for (e in ch.plan) if (e.id != ch.monId) Reunion.serveur?.rejouerVers(e.id) } else cl?.rejouerEssai()
                 Log.i("EntitiLiaison", "essai : derniers messages renvoyés une deuxième fois (doublons)")
             }
+            "detecteur-visage" -> { val c = ctx; val mo = Mur.moteur; if (c != null && mo != null) Thread { TeteCamera(c, mo).essai() }.start() else Log.i("EntitiScene", "essai détecteur de visage : pas de mur actif") }
             "liaison-etat" -> {
                 val att = if (ch != null) (Reunion.serveur?.enAttenteTotal() ?: 0) else (cl?.enAttente() ?: 0)
                 Log.i("EntitiLiaison", "essai : état : " + att + " message(s) en attente, qualité " + QualiteLiaison.texte(QualiteLiaison.niveau()) + ", verrou Wi-Fi " + Verrous.wifiTenu + ", multicast " + Verrous.multicastTenu)
@@ -430,7 +431,7 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
             "ack" -> sortie.acquitter(o.optString("ep"), o.optLong("a"))
             else -> {
                 var neuf = true
-                if (o.has("q")) { neuf = entree.neuf(o); l.envoyer(entree.accuse()) }
+                if (Fiabilite.numerote(o)) { neuf = entree.neuf(o); l.envoyer(entree.accuse()) }
                 if (neuf) {
                     if (o.optString("t") == "essai") Log.i("EntitiLiaison", "écran : essai " + o.optInt("n") + " reçu du chef")
                     else try { surMessage(o) } catch (e: Throwable) { }

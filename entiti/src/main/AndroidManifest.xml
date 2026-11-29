@@ -46,6 +46,8 @@
         android:label="Entiti"
         android:supportsRtl="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- le modèle de détection de visage est téléchargé par les services Google Play dès l'installation -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="face" />
 
         <!-- Page d'Entiti ; Entiti peut aussi être choisie comme écran d'accueil de la tablette -->
         <activity
