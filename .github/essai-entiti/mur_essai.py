@@ -109,21 +109,13 @@ def essai_chef():
     l = Lien(s, ping=True); threading.Thread(target=l.lire, daemon=True).start()
     l.envoyer({"t": "salut", "id": "faux1", "nom": "Faux écran", "w": 1024, "h": 600, "diag": 10.0, "v": 1})
     ok = l.attendre("ok", 15); verifie(ok is not None and ok.get("mode") == "rassembler", "le chef répond « ok » au salut, mode rassemblé")
-    verifie(ok is not None and ok.get("b") is True, "une tablette jamais vue arrive en bulle (pas encore dans le grand écran)")
+    verifie(ok is not None and ok.get("b") is False, "une tablette jamais vue rejoint tout de suite le grand écran (plus de bulle à glisser)")
     plan = l.attendre("plan", 10, cond=lambda o: len(o["ecrans"]) == 2)
     verifie(plan is not None, "plan à 2 écrans reçu : " + str(plan and [e["nom"] for e in plan["ecrans"]]))
     if plan:
-        e = [x for x in plan["ecrans"] if x["id"] == "faux1"][0]
-        verifie(e.get("db") is True, "la nouvelle tablette est une bulle sur le mur")
-        # un toucher sur la bulle l'intègre au bord droit, avec une vague qui traverse le mur
-        l.recus.clear()
-        l.tap(e["cx"], e["cy"])
-        p2 = l.attendre("plan", 10, cond=lambda o: any(x["id"] == "faux1" and not x.get("db") for x in o["ecrans"]))
-        verifie(p2 is not None, "toucher la bulle : la tablette est intégrée au grand écran")
-        verifie(l.attendre("fx", 5, k="vague") is not None, "une vague traverse le mur à l'intégration")
-        if p2:
-            e = [x for x in p2["ecrans"] if x["id"] == "faux1"][0]; c = [x for x in p2["ecrans"] if x["id"] != "faux1"][0]
-            verifie(e["cx"] > c["cx"], "la bulle se place au bord droit, le plus proche")
+        e = [x for x in plan["ecrans"] if x["id"] == "faux1"][0]; c = [x for x in plan["ecrans"] if x["id"] != "faux1"][0]
+        verifie(not e.get("db"), "la nouvelle tablette est intégrée, pas en bulle")
+        verifie(e["cx"] > c["cx"], "elle se place à droite du dernier écran")
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "accueil" for f in b["fen"])), "le bureau partagé arrive avec sa fenêtre d'accueil Ma Maison")
     l.envoyer({"t": "p", "t0": 1234}); time.sleep(3); capture("c01-chef-bureau")
     ac = l.fen("accueil")
