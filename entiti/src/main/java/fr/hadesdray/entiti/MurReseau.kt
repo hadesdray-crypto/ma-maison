@@ -30,6 +30,8 @@ class LiaisonMur(val socket: Socket) {
     private val fil = Executors.newSingleThreadExecutor { r -> Thread(r, "mur-ecrit").apply { isDaemon = true } }
 
     fun envoyer(o: JSONObject): Boolean {
+        // 1.7.0 : le moteur miroir de cette tablette (dessin hors écran sur le chef) reçoit les mêmes messages d'état, sauf les copies numérotées
+        if (id.isNotEmpty() && !Fiabilite.numerote(o) && o.optString("t") != "ack") RenduChef.miroir(id)?.recevoir(o)
         if (!vivant) return false
         // la file ne grossit pas : si la tablette est en retard, les mises à jour qui se remplacent d'elles-mêmes sont lâchées ;
         // les messages importants (numérotés) et les accusés passent toujours ; une file géante veut dire liaison morte : on la coupe

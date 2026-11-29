@@ -252,6 +252,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         ui.removeCallbacks(veille)
         ui.postDelayed(veille, 2000)
         Journal.ajouter("Cette tablette est le chef du grand écran")
+        RenduChef.demarrer(ctx)
     }
 
     /** Le chef cède sa place (une tablette plus puissante arrive) : les écrans en plus se reconnectent au nouveau chef. */
@@ -261,6 +262,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         srv.accepte = false
         srv.surMessage = { _, _ -> }; srv.surArrivee = { _, _ -> }; srv.surDepart = { }
         srv.fermerLiaisons()
+        RenduChef.arreter()
         surChangement = null
     }
 
@@ -348,6 +350,18 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         if (niveaux[id] == null) niveaux[id] = Math.max(prefs.getInt("mur_niv_$id", 0), if ((Reunion.voisins[id]?.score ?: 9999) < 900) 1 else 0)
         l.envoyer(JSONObject().put("t", "qualite").put("niv", niveau(id)))
         diffuserPlan()
+    }
+
+    /** Entiti 1.7.0 : l'état complet du mur (ce qu'une tablette qui arrive reçoit), pour le moteur « miroir » qui dessine à sa place sur le chef. */
+    fun etatPour(id: String, sortie: (JSONObject) -> Unit) {
+        sortie(messagePlan())
+        sortie(JSONObject().put("t", "vue").put("s", moteur.zoom).put("ax", moteur.zoomAx).put("ay", moteur.zoomAy))
+        if (moteur.scene != "bureau") sortie(messageScene())
+        bureau?.let { b ->
+            sortie(JSONObject().put("t", "bureau").put("b", b.versJson()))
+            if (b.fond && journal.isNotEmpty()) { val a = JSONArray(); for (j in journal) a.put(j); sortie(JSONObject().put("t", "evs").put("l", a)) }
+        }
+        sortie(JSONObject().put("t", "qualite").put("niv", 0))
     }
 
     /** Toute tablette qui arrive rejoint le mur toute seule : placée à droite du dernier écran, l'écosystème s'étend aussitôt. */

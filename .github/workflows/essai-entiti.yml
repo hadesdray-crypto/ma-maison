@@ -44,12 +44,12 @@ jobs:
           gradle :entiti:assembleDebug -Parch=x86_64 --no-daemon --console=plain > fabrication-x86.txt 2>&1 || true
           grep -E "^e:|error:|FAILED|BUILD" fabrication-x86.txt || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-x86_64.apk
-          # versions précédentes (codes 9 = 1.6.0 et 10 = 1.6.1) pour l'essai réel de mise à jour
+          # versions précédentes (codes 10 = 1.6.1 et 11 = 1.6.2) pour l'essai réel de mise à jour
           gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=10 -PnomEssai=1.6.1 --no-daemon --console=plain > fabrication-precedente-161.txt 2>&1 || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-161-x86_64.apk
-          gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=9 -PnomEssai=1.6.0 --no-daemon --console=plain > fabrication-precedente-160.txt 2>&1 || true
-          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-160-x86_64.apk
-          cp fabrication-x86.txt fabrication-precedente-161.txt fabrication-precedente-160.txt sortie/
+          gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=11 -PnomEssai=1.6.2 --no-daemon --console=plain > fabrication-precedente-162.txt 2>&1 || true
+          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-162-x86_64.apk
+          cp fabrication-x86.txt fabrication-precedente-161.txt fabrication-precedente-162.txt sortie/
           ls -l sortie/*.apk > sortie/tailles.txt
           cat sortie/tailles.txt sortie/contenu-apk.txt
       - uses: actions/upload-artifact@v4
@@ -74,7 +74,7 @@ jobs:
             arch: x86_64
             profil: pixel_c
             apk: essai-x86_64.apk
-            avants: "161 160"
+            avants: "162 161"
           - nom: tresancien
             api: 23
             cible: google_apis
@@ -126,7 +126,7 @@ jobs:
             adb shell pm grant fr.hadesdray.entiti android.permission.RECORD_AUDIO || true
             adb shell am start -n fr.hadesdray.entiti/.MainActivity
             sleep 25
-            sh ../.github/essai-entiti/scenario.sh > pilote.txt 2>&1 || true
+            sh ../.github/essai-entiti/scenario-chef.sh > pilote.txt 2>&1 || true
             for AV in ${{ matrix.avants }}; do sh ../.github/essai-entiti/maj.sh $AV > maj-pilote-$AV.txt 2>&1 || true; done
             adb logcat -d -s AndroidRuntime:E > plantages.txt || true
             adb shell dumpsys gfxinfo fr.hadesdray.entiti | head -40 > fluidite.txt || true

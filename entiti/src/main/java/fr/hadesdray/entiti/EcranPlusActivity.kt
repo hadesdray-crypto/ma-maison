@@ -23,7 +23,7 @@ import android.widget.FrameLayout
  */
 class EcranPlusActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
-    private var vue: MurVue? = null
+    private var vue: TerminalVue? = null
     private var hote: FrameLayout? = null
     private var dialogue: AlertDialog? = null
 
@@ -51,12 +51,10 @@ class EcranPlusActivity : Activity() {
         h.setBackgroundColor(0xFF000000.toInt())
         setContentView(h)
         hote = h
-        val m = Mur.moteur
-        if (m != null) {
-            val v = MurVue(this, m)
-            vue = v
-            h.addView(v, FrameLayout.LayoutParams(-1, -1))
-        }
+        // 1.7.0 : plus aucun dessin de scène ici, seulement l'image que le chef calcule pour cette tablette
+        val v = TerminalVue(this)
+        vue = v
+        h.addView(v, FrameLayout.LayoutParams(-1, -1))
         // zone cachée en bas à droite : appui long de 5 secondes
         val zone = View(this)
         val t = (140 * resources.displayMetrics.density).toInt()
@@ -197,6 +195,7 @@ class EcranPlusActivity : Activity() {
                 Mur.client?.envoyer(org.json.JSONObject().put("t", "zoom").put("s", v).put("ax", 0.0).put("ay", 0.0).put("f", true))
             }
             "menu-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "menu"))
+            "toucher-terminal" -> vue?.essaiToucher()
             "ouvrir-menu" -> menuCache()
             "camera-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "camera").put("on", true))
             "scene-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "scene").put("s", i.getStringExtra("url") ?: "bureau"))

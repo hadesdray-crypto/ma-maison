@@ -11,8 +11,8 @@ android {
         applicationId = "fr.hadesdray.entiti"
         minSdk = 23
         targetSdk = 35
-        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 11
-        versionName = (project.findProperty("nomEssai") as String?) ?: "1.6.2"
+        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 12
+        versionName = (project.findProperty("nomEssai") as String?) ?: "1.7.0"
         // Un APK par architecture : -Parch=arm64-v8a, -Parch=armeabi-v7a ou -Parch=x86_64 (appareils virtuels des essais) ; la détection de visage
         // n'est plus embarquée (services Google Play, repli sur le détecteur d'Android) : plus de bibliothèque native propre à l'appli
         ndk { abiFilters += listOf((project.findProperty("arch") as String?) ?: "arm64-v8a") }

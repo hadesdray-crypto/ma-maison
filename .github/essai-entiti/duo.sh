@@ -18,5 +18,5 @@ for S in $A $B; do
   for P in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION BLUETOOTH_SCAN BLUETOOTH_ADVERTISE BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb -s $S shell pm grant $PKG android.permission.$P || true; done
   adb -s $S shell settings put secure immersive_mode_confirmations confirmed
 done
-python3 ../.github/essai-entiti/duo.py > duo-sortie.txt 2>&1 || true
+python3 ../.github/essai-entiti/duo170.py > duo-sortie.txt 2>&1 || true
 for S in $A $B; do adb -s $S logcat -d -s MaisonMur:I > logcat-$S.txt 2>&1 || true; adb -s $S logcat -d -s AndroidRuntime:E > plantages-$S.txt 2>&1 || true; done
