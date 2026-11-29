@@ -1,0 +1,5 @@
+--------- beginning of main
+--------- beginning of system
+11-29 22:07:03.893  8548  8548 I MaisonLecteur: sous-titres automatiques : none
+11-29 22:07:25.311  8548  8548 I MaisonLecteur: indication : +10 s   0:32
+11-29 22:07:31.085  8548  8548 I MaisonLecteur: indication : Minuterie annulée

@@ -1,0 +1,2 @@
+    mUserRotationMode=1 mUserRotation=1 mAllowAllRotations=1
+  mCurrentFocus=Window{98d72d8 u0 fr.hadesdray.mamaison/fr.hadesdray.mamaison.MainActivity}
