@@ -1,0 +1,545 @@
+package fr.hadesdray.entiti
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Region
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.TextureView
+import android.view.View
+import android.widget.FrameLayout
+import org.json.JSONObject
+import kotlin.concurrent.thread
+
+/**
+ * Ce que montre une tablette du bureau partagé : sa portion du grand « bureau » (fenêtres, écosystème de fond),
+ * calculée d'après le plan et l'horloge commune. Un écran qui disparaît ne gêne pas les autres.
+ * Les vidéos sont lues par chaque tablette (même source, même instant) et recadrées à la portion de l'écran.
+ */
+class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
+    private val ui = Handler(Looper.getMainLooper())
+    private val cadre = FrameLayout(ctx)
+    private var tex: TextureView? = null
+    var lecteurV: MurLecteur? = null
+        private set
+    private var lecteurM: MurLecteur? = null
+    private var urlV = ""
+    private var urlM = ""
+    private val dessin = MurDessin(ctx, moteur)
+    private var actif = false
+
+    init {
+        setBackgroundColor(Color.BLACK)
+        keepScreenOn = true
+        addView(cadre, LayoutParams(-1, -1))
+        addView(dessin, LayoutParams(-1, -1))
+    }
+
+    private val tic = object : Runnable {
+        override fun run() {
+            if (!actif) return
+            try { suivre() } catch (e: Throwable) { }
+            ui.postDelayed(this, 200)
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        actif = true
+        moteur.surScene = { reconcilier() }
+        moteur.surGeom = { geometrie(); dessin.invalidate() }
+        moteur.surPlan = { geometrie(); dessin.invalidate() }
+        reconcilier()
+        ui.removeCallbacks(tic)
+        ui.post(tic)
+    }
+
+    override fun onDetachedFromWindow() {
+        actif = false
+        ui.removeCallbacks(tic)
+        moteur.surScene = null; moteur.surGeom = null; moteur.surPlan = null
+        libererVideo(); libererMusique()
+        dessin.viderPhotos()
+        super.onDetachedFromWindow()
+    }
+
+    private fun libererVideo() {
+        lecteurV?.liberer(); lecteurV = null; urlV = ""
+        tex?.let { cadre.removeView(it) }; tex = null
+        dessin.trou = null
+    }
+
+    private fun libererMusique() { lecteurM?.liberer(); lecteurM = null; urlM = "" }
+
+    /** Met les lecteurs en accord avec les fenêtres ouvertes (une vidéo, une musique, un diaporama au plus). */
+    private fun reconcilier() {
+        val b = moteur.bureau
+        try {
+            val fv = b?.parType("video")
+            if (fv == null || fv.url.isEmpty()) { if (lecteurV != null || tex != null) libererVideo() }
+            else if (lecteurV == null || urlV != fv.url) {
+                libererVideo()
+                val t = TextureView(context)
+                t.visibility = View.INVISIBLE
+                cadre.addView(t, LayoutParams(2, 2))
+                tex = t
+                urlV = fv.url
+                Log.i("MaisonMur", "video ouverte (" + (if (moteur.estChef) "chef" else "ecran") + ")")
+                lecteurV = MurLecteur(context, t) { _, _ -> post { geometrie() } }.also { it.ouvrir(fv.url, moteur.estChef || fv.sonTous) }
+            } else lecteurV?.volume(moteur.estChef || fv.sonTous)
+            val fm = b?.parType("musique")
+            if (fm == null || fm.url.isEmpty()) { if (lecteurM != null) libererMusique() }
+            else if ((lecteurM == null && (moteur.estChef || fm.sonTous)) || (lecteurM != null && urlM != fm.url)) {
+                libererMusique()
+                urlM = fm.url
+                lecteurM = MurLecteur(context, null) { _, _ -> }.also {
+                    it.ouvrir(fm.url, true)
+                    if (moteur.estChef) it.ecouterSpectre(24)
+                }
+            }
+            dessin.initPhotos(b?.parType("photos"))
+        } catch (e: Throwable) { Log.i("MaisonMur", "lecteur : " + e) }
+        geometrie()
+        dessin.invalidate()
+    }
+
+    /** Place la vidéo : cadre tourné comme la tablette, image au bon endroit et à la bonne taille réelle. */
+    fun geometrie() {
+        val moi = moteur.moi() ?: return
+        val cp = MurGeo.cadrePx(moi)
+        cadre.layoutParams = LayoutParams(cp[0], cp[1], Gravity.CENTER)
+        cadre.rotation = -moi.rot.toFloat()
+        val t = tex ?: return
+        val l = lecteurV
+        val fv = moteur.bureau?.parType("video")
+        if (fv != null && l != null && l.largeur > 0 && l.hauteur > 0) {
+            val c = MurGeo.contenu(fv.corps(), l.largeur.toDouble() / l.hauteur, fv.remplir)
+            val p = MurGeo.placer(moi, c)
+            t.layoutParams = LayoutParams(p.largeur.toInt().coerceIn(2, 12000), p.hauteur.toInt().coerceIn(2, 12000))
+            t.translationX = p.gauche.toFloat()
+            t.translationY = p.haut.toFloat()
+            t.visibility = View.VISIBLE
+            dessin.trou = c
+            dessin.trouZ = fv.z
+        } else { t.visibility = View.INVISIBLE; dessin.trou = null }
+    }
+
+    private fun suivre() {
+        val b = moteur.bureau
+        val now = moteur.maintenant()
+        val fv = b?.parType("video")
+        if (fv != null) {
+            val att = MurSynchro.posAttendue(fv.pos0, fv.t0, now, fv.lecture)
+            lecteurV?.suivre(att, fv.lecture, now >= fv.t0)
+        }
+        val fm = b?.parType("musique")
+        if (fm != null) {
+            val att = MurSynchro.posAttendue(fm.pos0, fm.t0, now, fm.lecture)
+            lecteurM?.suivre(att, fm.lecture, now >= fm.t0)
+            if (moteur.estChef) {
+                val bandes = lecteurM?.bandes ?: (if (fm.lecture && now >= fm.t0) SpectreSimule.bandes(now, 24) else FloatArray(24) { 0.04f })
+                Mur.chef?.spectre(bandes)
+            }
+        }
+        dessin.majPhotos()
+        if (!moteur.estChef && b == null) dessin.invalidate()
+    }
+
+    fun duree(): Long = lecteurV?.duree ?: 0L
+    fun spectreReel(): Boolean = lecteurM?.spectreReel ?: false
+}
+
+/** Dessin du bureau (fond vivant, fenêtres, photos, musique) dans le repère du grand écran, et toucher. */
+class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
+    private val ui = Handler(Looper.getMainLooper())
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val texte = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val chemin = Path()
+    private val r = RectF()
+    private var lisse = FloatArray(24)
+    var trou: DoubleArray? = null     // zone de la vidéo (mur, mm) : laissée libre pour la voir à travers
+    var trouZ = 0
+    private var dernierMouvement = 0L
+
+    // photos
+    private var cur: Bitmap? = null
+    private var prev: Bitmap? = null
+    private var suiv: Bitmap? = null
+    private var curIdx = -1
+    private var suivIdx = -1
+    private var tChange = 0L
+    private var charge = false
+    private var urls: List<String> = emptyList()
+    private var cleUrls = ""
+
+    private val palette = intArrayOf(Color.parseColor("#FF8A3D"), Color.parseColor("#F2B544"), Color.parseColor("#3FD0C9"), Color.parseColor("#F07AB8"), Color.parseColor("#8BD46A"), Color.parseColor("#6FA8FF"))
+    private val cPanneau = Color.parseColor("#E61E2533")
+    private val cBarre = Color.parseColor("#2A3550")
+    private val cOr = Color.parseColor("#F2B544")
+
+    fun initPhotos(f: Fenetre?) {
+        val l = f?.urls ?: emptyList()
+        val cle = l.joinToString("|")
+        if (cle == cleUrls) return
+        cleUrls = cle
+        viderPhotos(false)
+        urls = l
+    }
+
+    fun viderPhotos(toutes: Boolean = true) {
+        cur = null; prev = null; suiv = null; curIdx = -1; suivIdx = -1; charge = false
+        if (toutes) { urls = emptyList(); cleUrls = "" }
+    }
+
+    fun majPhotos() {
+        val f = moteur.bureau?.parType("photos") ?: return
+        val n = urls.size
+        if (n == 0) return
+        val idx = MurSynchro.indicePhoto(f.t0, moteur.maintenant(), f.iv, n)
+        if (idx != curIdx) {
+            if (suivIdx == idx && suiv != null) {
+                prev = cur; cur = suiv; curIdx = idx; suiv = null; suivIdx = -1; tChange = System.currentTimeMillis()
+            } else if (!charge) charger(idx, true)
+        } else if (n > 1) {
+            val nx = (idx + 1) % n
+            if (suivIdx != nx && !charge) charger(nx, false)
+        }
+        invalidate()
+    }
+
+    private fun charger(idx: Int, courante: Boolean) {
+        charge = true
+        val lien = urls.getOrNull(idx) ?: run { charge = false; return }
+        val cible = 1600
+        val cle = cleUrls
+        thread {
+            val o = Reseau.octets(lien, 20000)
+            val bmp = if (o == null || o.size > 14_000_000) null else try {
+                val b = BitmapFactory.Options(); b.inJustDecodeBounds = true
+                BitmapFactory.decodeByteArray(o, 0, o.size, b)
+                var ech = 1
+                while (Math.max(b.outWidth, b.outHeight) / (ech * 2) >= cible) ech *= 2
+                val b2 = BitmapFactory.Options(); b2.inSampleSize = ech; b2.inPreferredConfig = Bitmap.Config.RGB_565
+                BitmapFactory.decodeByteArray(o, 0, o.size, b2)
+            } catch (e: Throwable) { null }
+            ui.post {
+                charge = false
+                if (cle != cleUrls || bmp == null) return@post
+                if (courante) { prev = cur; cur = bmp; curIdx = idx; tChange = System.currentTimeMillis() }
+                else { suiv = bmp; suivIdx = idx }
+                invalidate()
+            }
+        }
+    }
+
+    // ---------- dessin ----------
+
+    override fun onDraw(cv: Canvas) {
+        val moi = moteur.moi()
+        val b = moteur.bureau
+        if (moi == null || b == null) { attente(cv); return }
+        cv.save()
+        cv.translate(width / 2f, height / 2f)
+        cv.rotate(-moi.rot.toFloat())
+        val e = moi.pxParMm.toFloat()
+        cv.scale(e, e)
+        cv.translate(-moi.cx.toFloat(), -moi.cy.toFloat())
+        val box = moteur.boite()
+        try {
+            // fond : écosystème vivant (la vidéo, si elle est là, reste visible à travers son rectangle)
+            cv.save()
+            trou?.let { cv.clipRect(RectF(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()), Region.Op.DIFFERENCE) }
+            fond(cv, box, b.fond)
+            cv.restore()
+            for (f in b.fenetres.sortedBy { it.z }) {
+                cv.save()
+                val t = trou
+                if (t != null && f.type != "video" && trouZ > f.z) cv.clipRect(RectF(t[0].toFloat(), t[1].toFloat(), t[2].toFloat(), t[3].toFloat()), Region.Op.DIFFERENCE)
+                fenetre(cv, f, b, box)
+                cv.restore()
+            }
+        } catch (ex: Throwable) { Log.i("MaisonMur", "dessin : " + ex) }
+        cv.restore()
+        identification(cv)
+        postInvalidateDelayed(if (b.fond || b.parType("photos") != null || b.parType("musique") != null) 40L else 120L)
+    }
+
+    private fun attente(cv: Canvas) {
+        cv.drawColor(Color.BLACK)
+        identification(cv)
+        if (moteur.estChef) return
+        texte.textSize = Math.min(width, height) * 0.045f
+        texte.color = Color.argb(150, 255, 255, 255)
+        val t = if (moteur.lie) "Connecté au chef" + (if (moteur.nomChef.isNotEmpty()) " (" + moteur.nomChef + ")" else "") + " — en attente du bureau…" else "En attente du chef…"
+        cv.drawText(t, width / 2f, height / 2f, texte)
+        postInvalidateDelayed(1000)
+    }
+
+    private fun identification(cv: Canvas) {
+        if (System.currentTimeMillis() >= moteur.identifierJusqua) return
+        val moi = moteur.moi() ?: return
+        val n = moteur.plan.indexOfFirst { it.id == moi.id } + 1
+        cv.drawColor(Color.argb(210, 10, 14, 30))
+        p.style = Paint.Style.STROKE; p.strokeWidth = 14f; p.color = cOr
+        cv.drawRect(7f, 7f, width - 7f, height - 7f, p)
+        p.style = Paint.Style.FILL
+        texte.color = cOr
+        texte.textAlign = Paint.Align.CENTER
+        texte.textSize = Math.min(width, height) * 0.62f
+        cv.drawText(n.toString(), width / 2f, height / 2f + texte.textSize * 0.35f, texte)
+        texte.color = Color.WHITE
+        texte.textSize = Math.min(width, height) * 0.06f
+        cv.drawText(moi.nom, width / 2f, height * 0.93f, texte)
+    }
+
+    // ----- fond vivant -----
+
+    private fun fond(cv: Canvas, b: DoubleArray, vivant: Boolean) {
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, b[1].toFloat(), 0f, b[3].toFloat(), Color.parseColor("#0B4A6F"), Color.parseColor("#031521"), Shader.TileMode.CLAMP)
+        cv.drawRect(b[0].toFloat() - 400f, b[1].toFloat() - 400f, b[2].toFloat() + 400f, b[3].toFloat() + 400f, p)
+        p.shader = null
+        if (!vivant) return
+        moteur.avancerEco()
+        val sim = moteur.sim ?: return
+        val t = moteur.maintenant()
+        val w = b[2] - b[0]; val h = b[3] - b[1]
+        p.color = Color.argb(70, 200, 240, 255)
+        for (i in 0 until 26) {
+            val fx = ((i * 7919) % 97) / 97.0
+            val vit = 6.0 + (i * 13 % 11)
+            val y = b[3] - ((t / 1000.0 * vit + i * h / 26.0 * 3) % h)
+            val x = b[0] + fx * w + Math.sin(t / 900.0 + i) * 4
+            cv.drawCircle(x.toFloat(), y.toFloat(), 1.2f + (i % 4), p)
+        }
+        p.style = Paint.Style.STROKE
+        for (o in sim.etat.ondes) {
+            val age = (sim.etat.pas - o.pasDebut) / 150f
+            p.strokeWidth = 1.6f
+            p.color = Color.argb(((1f - age) * 200).toInt().coerceIn(0, 255), 180, 235, 255)
+            cv.drawCircle(o.x.toFloat(), o.y.toFloat(), 8f + age * 140f, p)
+        }
+        p.style = Paint.Style.FILL
+        for (o in sim.etat.objets) {
+            p.color = Color.argb(60, 255, 220, 120); cv.drawCircle(o.x.toFloat(), o.y.toFloat(), 14f, p)
+            p.color = Color.argb(140, 255, 220, 120); cv.drawCircle(o.x.toFloat(), o.y.toFloat(), 8f, p)
+            p.color = Color.WHITE; cv.drawCircle(o.x.toFloat(), o.y.toFloat(), 3.5f, p)
+        }
+        for (f in sim.etat.poissons) {
+            cv.save()
+            cv.translate(f.x.toFloat(), f.y.toFloat())
+            cv.rotate(Math.toDegrees(f.cap).toFloat())
+            val l = f.taille.toFloat()
+            p.color = palette[f.teinte % palette.size]
+            val bat = Math.sin(f.bat).toFloat() * l * 0.18f
+            chemin.reset()
+            chemin.moveTo(-l * 0.35f, 0f)
+            chemin.lineTo(-l * 0.72f, -l * 0.28f + bat)
+            chemin.lineTo(-l * 0.72f, l * 0.28f + bat)
+            chemin.close()
+            cv.drawPath(chemin, p)
+            r.set(-l * 0.5f, -l * 0.22f, l * 0.5f, l * 0.22f)
+            cv.drawOval(r, p)
+            p.color = Color.argb(90, 255, 255, 255)
+            r.set(-l * 0.3f, -l * 0.16f, l * 0.35f, 0f)
+            cv.drawOval(r, p)
+            p.color = Color.WHITE; cv.drawCircle(l * 0.28f, -l * 0.05f, l * 0.07f, p)
+            p.color = Color.BLACK; cv.drawCircle(l * 0.30f, -l * 0.05f, l * 0.035f, p)
+            cv.restore()
+        }
+    }
+
+    // ----- fenêtres -----
+
+    private fun ecrire(cv: Canvas, t: String, x: Float, y: Float, taille: Float, couleur: Int, align: Paint.Align = Paint.Align.LEFT, max: Float = 0f) {
+        texte.textSize = taille
+        texte.color = couleur
+        texte.textAlign = align
+        var s = t
+        if (max > 0f && texte.measureText(s) > max) {
+            while (s.length > 1 && texte.measureText(s + "…") > max) s = s.dropLast(1)
+            s += "…"
+        }
+        cv.drawText(s, x, y, texte)
+        texte.textAlign = Paint.Align.CENTER
+    }
+
+    private fun fenetre(cv: Canvas, f: Fenetre, b: Bureau, box: DoubleArray) {
+        val x = f.x.toFloat(); val y = f.y.toFloat(); val w = f.w.toFloat(); val h = f.h.toFloat()
+        val haut = f.z == b.zMax()
+        val barre = MurBureau.BARRE.toFloat()
+        p.style = Paint.Style.FILL
+        if (f.type != "video") {
+            p.color = if (f.type == "photos" || f.type == "musique") Color.BLACK else cPanneau
+            r.set(x, y, x + w, y + h)
+            cv.drawRoundRect(r, 3f, 3f, p)
+        } else {
+            p.color = Color.BLACK
+            r.set(x, y + barre, x + w, y + h)
+            cv.drawRect(r, p)
+        }
+        cv.save()
+        r.set(x, y, x + w, y + h)
+        cv.clipRect(r)
+        val c = f.corps()
+        when (f.type) {
+            "accueil" -> accueil(cv, f)
+            "nav" -> navigateur(cv, f)
+            "photos" -> photos(cv, f, c)
+            "musique" -> musique(cv, f, c)
+            "horloge" -> {
+                val d = java.util.Date()
+                ecrire(cv, java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(d), x + w / 2, y + barre + h * 0.5f, h * 0.42f, Color.WHITE, Paint.Align.CENTER)
+            }
+            "aide" -> aide(cv, f)
+        }
+        cv.restore()
+        // barre de titre
+        p.style = Paint.Style.FILL
+        p.color = if (haut) Color.parseColor("#3A4A70") else cBarre
+        r.set(x, y, x + w, y + barre)
+        cv.drawRoundRect(r, 3f, 3f, p)
+        var titre = f.titre
+        if (f.type == "video" || f.type == "musique") titre += if (f.lecture) "" else "  (pause)"
+        ecrire(cv, titre, x + 4f, y + 7.6f, 5.6f, Color.WHITE, Paint.Align.LEFT, w - 3f * barre - 6f)
+        val bx = x + w
+        // fermer : une croix
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.1f; p.color = Color.parseColor("#EB5757"); p.strokeCap = Paint.Cap.ROUND
+        val cx = bx - 5.5f; val cy = y + 5.5f
+        cv.drawLine(cx - 2.6f, cy - 2.6f, cx + 2.6f, cy + 2.6f, p); cv.drawLine(cx - 2.6f, cy + 2.6f, cx + 2.6f, cy - 2.6f, p)
+        if (f.redimensionnable) {
+            // plein mur : un carré
+            p.color = Color.WHITE
+            r.set(bx - 16.5f, y + 3f, bx - 11.5f, y + 8f)
+            cv.drawRect(r, p)
+        }
+        if (f.type == "accueil") ecrire(cv, "?", bx - 3f * barre + 5.5f, y + 8f, 6.5f, cOr, Paint.Align.CENTER)
+        // poignée de redimensionnement
+        if (f.redimensionnable) {
+            p.style = Paint.Style.FILL; p.color = Color.argb(200, 242, 181, 68)
+            chemin.reset()
+            chemin.moveTo(x + w - 1f, y + h - 11f); chemin.lineTo(x + w - 1f, y + h - 1f); chemin.lineTo(x + w - 11f, y + h - 1f); chemin.close()
+            cv.drawPath(chemin, p)
+        }
+        p.style = Paint.Style.STROKE; p.strokeWidth = if (haut) 0.9f else 0.5f; p.color = if (haut) cOr else Color.argb(120, 255, 255, 255)
+        r.set(x, y, x + w, y + h)
+        cv.drawRoundRect(r, 3f, 3f, p)
+        p.style = Paint.Style.FILL
+    }
+
+    private fun accueil(cv: Canvas, f: Fenetre) {
+        val b = moteur.bureau
+        for (i in MurBureau.TUILES.indices) {
+            val q = MurBureau.rectTuile(f, i)
+            p.style = Paint.Style.FILL
+            p.color = if (i == 6) Color.parseColor("#3A3220") else Color.parseColor("#2A3550")
+            r.set(q[0].toFloat(), q[1].toFloat(), q[2].toFloat(), q[3].toFloat())
+            cv.drawRoundRect(r, 4f, 4f, p)
+            val nom = MurBureau.TUILES[i]
+            val sous = if (i == 3) (if (b?.fond == true) "allumé" else "éteint") else ""
+            val cx = ((q[0] + q[2]) / 2).toFloat(); val cy = ((q[1] + q[3]) / 2).toFloat()
+            ecrire(cv, nom, cx, cy + (if (sous.isEmpty()) 2.2f else -0.5f), 6.0f, if (i == 6) cOr else Color.WHITE, Paint.Align.CENTER, (q[2] - q[0]).toFloat() - 4f)
+            if (sous.isNotEmpty()) ecrire(cv, sous, cx, cy + 6f, 4.6f, Color.parseColor("#9AA4B5"), Paint.Align.CENTER)
+        }
+    }
+
+    private fun navigateur(cv: Canvas, f: Fenetre) {
+        val c = f.corps()
+        val x0 = c[0].toFloat(); val x1 = c[2].toFloat(); val y0 = c[1].toFloat(); val y1 = c[3].toFloat()
+        ecrire(cv, if (f.chemin.isEmpty()) "Disques et dossiers du PC" else "‹ Retour", x0 + 4f, y0 + 8.4f, 5.6f, cOr, Paint.Align.LEFT, x1 - x0 - 8f)
+        val par = MurBureau.lignesParPage(f)
+        if (f.attente) ecrire(cv, "Chargement…", (x0 + x1) / 2, (y0 + y1) / 2, 6.5f, Color.WHITE, Paint.Align.CENTER)
+        else if (f.entrees.isEmpty()) ecrire(cv, if (f.info.isNotEmpty()) f.info else "Rien ici.", (x0 + x1) / 2, (y0 + y1) / 2, 6f, Color.parseColor("#9AA4B5"), Paint.Align.CENTER, x1 - x0 - 10f)
+        for (k in 0 until par) {
+            val i = f.page * par + k
+            if (i >= f.entrees.size) break
+            val e = f.entrees[i]
+            val ry = y0 + MurBureau.ENTETE.toFloat() + k * MurBureau.RANGEE.toFloat()
+            p.style = Paint.Style.FILL
+            p.color = if (k % 2 == 0) Color.argb(60, 255, 255, 255) else Color.argb(25, 255, 255, 255)
+            r.set(x0 + 2f, ry + 0.6f, x1 - 2f, ry + MurBureau.RANGEE.toFloat() - 0.6f)
+            cv.drawRoundRect(r, 2f, 2f, p)
+            ecrire(cv, (if (e.dossier) "› " else "") + e.nom, x0 + 5f, ry + 8.2f, 5.6f, if (e.dossier) cOr else Color.WHITE, Paint.Align.LEFT, x1 - x0 - 10f)
+        }
+        val pages = Math.max(1, (f.entrees.size + par - 1) / par)
+        ecrire(cv, "Précédent", x0 + 4f, y1 - 3.6f, 5.2f, Color.WHITE, Paint.Align.LEFT)
+        ecrire(cv, "Suivant", x1 - 4f, y1 - 3.6f, 5.2f, Color.WHITE, Paint.Align.RIGHT)
+        ecrire(cv, (f.page + 1).toString() + " / " + pages, (x0 + x1) / 2, y1 - 3.6f, 5.2f, Color.parseColor("#9AA4B5"), Paint.Align.CENTER)
+    }
+
+    private fun aide(cv: Canvas, f: Fenetre) {
+        val l = listOf("Un seul bureau sur tous les écrans (Entiti).", "Touche et fais glisser une fenêtre : elle passe d'un écran à l'autre.", "Le carré de la barre met la fenêtre sur tout le mur ;", "le coin doré en bas à droite l'agrandit.", "Touche le fond : des remous. Lance du doigt : un objet.", "« Séparer » : chaque tablette redevient indépendante.")
+        for ((i, t) in l.withIndex()) ecrire(cv, t, f.x.toFloat() + 5f, f.y.toFloat() + MurBureau.BARRE.toFloat() + 10f + i * 9f, 5f, Color.WHITE, Paint.Align.LEFT, f.w.toFloat() - 10f)
+    }
+
+    private fun photos(cv: Canvas, f: Fenetre, c: DoubleArray) {
+        val bm = cur ?: run { ecrire(cv, "Chargement des photos…", ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat(), 6f, Color.WHITE, Paint.Align.CENTER); return }
+        fun zone(m: Bitmap): RectF {
+            val q = MurGeo.contenu(c, m.width.toDouble() / m.height, f.remplir)
+            return RectF(q[0].toFloat(), q[1].toFloat(), q[2].toFloat(), q[3].toFloat())
+        }
+        cv.save()
+        cv.clipRect(RectF(c[0].toFloat(), c[1].toFloat(), c[2].toFloat(), c[3].toFloat()))
+        p.isFilterBitmap = true
+        val dt = System.currentTimeMillis() - tChange
+        val pr = prev
+        if (pr != null && dt < 900) {
+            p.alpha = 255; cv.drawBitmap(pr, null, zone(pr), p)
+            p.alpha = (255 * dt / 900).toInt().coerceIn(0, 255)
+        } else p.alpha = 255
+        cv.drawBitmap(bm, null, zone(bm), p)
+        p.alpha = 255
+        cv.restore()
+    }
+
+    private fun musique(cv: Canvas, f: Fenetre, c: DoubleArray) {
+        val n = lisse.size
+        val now = moteur.maintenant()
+        val recu = moteur.spectre
+        val frais = recu != null && recu.size >= n && now - moteur.spectreT < 900
+        val src = if (frais) recu!! else if (f.lecture && now >= f.t0) SpectreSimule.bandes(now, n) else FloatArray(n) { 0.03f }
+        for (i in 0 until n) lisse[i] += (src[i] - lisse[i]) * 0.35f
+        val w = (c[2] - c[0]).toFloat(); val h = (c[3] - c[1]).toFloat()
+        p.shader = null
+        p.style = Paint.Style.FILL
+        val pas = w / n
+        val hsv = FloatArray(3)
+        for (i in 0 until n) {
+            hsv[0] = 200f + 160f * i / n; hsv[1] = 0.75f; hsv[2] = 1f
+            p.color = Color.HSVToColor(hsv)
+            val hh = (h * 0.9f * lisse[i]).coerceAtLeast(2f)
+            val x = c[0].toFloat() + i * pas
+            r.set(x + pas * 0.12f, c[3].toFloat() - hh, x + pas * 0.88f, c[3].toFloat())
+            cv.drawRoundRect(r, pas * 0.2f, pas * 0.2f, p)
+        }
+    }
+
+    // ---------- toucher : transmis au chef, qui tient l'état unique du bureau ----------
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val moi = moteur.moi() ?: return true
+        val k = when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> "d"
+            MotionEvent.ACTION_MOVE -> "m"
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> "u"
+            else -> return true
+        }
+        val t = System.currentTimeMillis()
+        if (k == "m") { if (t - dernierMouvement < 20) return true; dernierMouvement = t }
+        val a = MurGeo.versMur(moi, e.x.toDouble(), e.y.toDouble())
+        Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]))
+        return true
+    }
+}

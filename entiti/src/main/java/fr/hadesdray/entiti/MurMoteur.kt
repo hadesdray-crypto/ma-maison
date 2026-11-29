@@ -1,0 +1,108 @@
+package fr.hadesdray.entiti
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * État du mur d'écrans vu d'une tablette (le chef comme un écran en plus) : plan, mode, bureau partagé, horloge commune.
+ * Le chef tient l'état unique du bureau ; chaque tablette le dessine localement (pas de flux vidéo d'écran).
+ * Tout est modifié sur le fil de l'écran ; les messages arrivent de n'importe quel fil par recevoir().
+ */
+class MurMoteur(val ctx: Context, var monId: String, val estChef: Boolean) {
+    private val ui = Handler(Looper.getMainLooper())
+    val horloge = EstimHorloge()
+    var plan: MutableList<EcranMur> = ArrayList()
+    var marge = 8.0
+    var mode = "rassembler"
+    var bureau: Bureau? = null
+    var sim: SimEco? = null
+    private var simGraine = -1L
+    var identifierJusqua = 0L
+    var spectre: FloatArray? = null
+    var spectreT = 0L
+    @Volatile var lie = false          // écran en plus : liaison avec le chef établie
+    var nomChef = ""
+
+    // abonnés (la vue) : fenêtres ouvertes/fermées/changées, fenêtres déplacées, plan changé
+    var surScene: (() -> Unit)? = null
+    var surGeom: (() -> Unit)? = null
+    var surPlan: (() -> Unit)? = null
+    // messages « de l'appli » (mode, quitter) traités par Mur
+    var surApp: ((JSONObject) -> Unit)? = null
+
+    fun maintenant(): Long = MurProto.maintenant() + (if (estChef) 0L else horloge.decalage)
+    fun moi(): EcranMur? = plan.firstOrNull { it.id == monId }
+    fun boite(): DoubleArray = MurGeo.boite(plan)
+    fun pasCourant(): Long = Math.max(0L, (maintenant() - (bureau?.t0 ?: 0L)) * SimEco.PAS_PAR_S / 1000)
+
+    fun recevoir(o: JSONObject) { ui.post { try { traiter(o) } catch (e: Throwable) { Log.i("MaisonMur", "message ignore : " + e) } } }
+
+    private fun traiter(o: JSONObject) {
+        when (o.optString("t")) {
+            "ok" -> { Log.i("MaisonMur", "relie au chef, mode " + o.optString("mode")); nomChef = o.optString("chef", ""); mode = o.optString("mode", mode); surApp?.invoke(o) }
+            "mode" -> { Log.i("MaisonMur", "mode " + o.optString("m")); mode = o.optString("m", mode); surApp?.invoke(o) }
+            "quitter" -> surApp?.invoke(o)
+            "plan" -> {
+                Log.i("MaisonMur", "plan : " + (o.optJSONArray("ecrans")?.length() ?: 0) + " ecran(s)")
+                val avant = boite()
+                marge = o.optDouble("marge", marge)
+                plan = MurGeo.planDepuisJson(o.optJSONArray("ecrans"))
+                val apres = boite()
+                if (sim != null && (Math.abs(avant[0] - apres[0]) > 0.5 || Math.abs(avant[2] - apres[2]) > 0.5 || Math.abs(avant[1] - apres[1]) > 0.5 || Math.abs(avant[3] - apres[3]) > 0.5)) sim = creerSim()
+                surPlan?.invoke()
+            }
+            "bureau" -> {
+                if (o.optBoolean("vide", false) || o.optJSONObject("b") == null) {
+                    Log.i("MaisonMur", "bureau ferme")
+                    bureau = null; sim = null; simGraine = -1
+                } else {
+                    val b = Bureau.depuisJson(o.getJSONObject("b"))
+                    Log.i("MaisonMur", "bureau : " + b.fenetres.joinToString(",") { it.type + "#" + it.id })
+                    bureau = b
+                    if (!b.fond) { sim = null; simGraine = -1 }
+                    else if (sim == null || simGraine != b.graine + b.t0) { sim = creerSim(); simGraine = b.graine + b.t0 }
+                }
+                surScene?.invoke()
+            }
+            "fen" -> {
+                val b = bureau ?: return
+                val l = o.optJSONArray("l") ?: return
+                for (i in 0 until l.length()) {
+                    val a = l.getJSONArray(i)
+                    val f = b.parId(a.getInt(0)) ?: continue
+                    f.x = a.getDouble(1); f.y = a.getDouble(2); f.w = a.getDouble(3); f.h = a.getDouble(4); f.z = a.getInt(5)
+                }
+                surGeom?.invoke()
+            }
+            "ev" -> sim?.ajouter(EvenementEco(o.optLong("s"), o.optString("k"), o.optDouble("x"), o.optDouble("y"), o.optDouble("vx"), o.optDouble("vy")))
+            "evs" -> {
+                val l = o.optJSONArray("l") ?: JSONArray()
+                for (i in 0 until l.length()) {
+                    val e = l.getJSONObject(i)
+                    sim?.ajouter(EvenementEco(e.optLong("s"), e.optString("k"), e.optDouble("x"), e.optDouble("y"), e.optDouble("vx"), e.optDouble("vy")))
+                }
+            }
+            "spectre" -> {
+                val a = o.optJSONArray("b") ?: return
+                spectre = FloatArray(a.length()) { a.optDouble(it).toFloat() }
+                spectreT = maintenant()
+            }
+            "id" -> identifierJusqua = if (o.optBoolean("on", true)) System.currentTimeMillis() + 6000 else 0
+        }
+    }
+
+    private fun creerSim(): SimEco {
+        val b = boite()
+        val aire = (b[2] - b[0]) * (b[3] - b[1])
+        val n = (8 + aire / 6000.0).toInt().coerceIn(8, 28)
+        val g = bureau?.graine ?: 7L
+        return SimEco(g, b[0], b[1], b[2], b[3], n)
+    }
+
+    /** Fait avancer l'écosystème jusqu'à l'instant commun. */
+    fun avancerEco() { sim?.avancerJusque(pasCourant()) }
+}

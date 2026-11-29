@@ -1,0 +1,49 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "fr.hadesdray.entiti"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "fr.hadesdray.entiti"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    // Même clé fixe que Ma Maison : indispensable pour que les mises à jour s'installent par-dessus
+    signingConfigs {
+        create("fixe") {
+            storeFile = file("../app/maison.keystore")
+            storePassword = "ma-maison"
+            keyAlias = "maison"
+            keyPassword = "ma-maison"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("fixe") }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("fixe")
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    implementation("androidx.core:core:1.13.1")
+    // Lecteur vidéo et audio synchronisé du mur (même lecteur que Ma Maison)
+    implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
+}

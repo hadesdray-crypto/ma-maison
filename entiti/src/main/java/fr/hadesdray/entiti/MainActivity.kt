@@ -1,0 +1,430 @@
+package fr.hadesdray.entiti
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Entiti : l'enveloppe qui relie les tablettes et mêle leurs interfaces comme un seul écran.
+ * Ma Maison est le premier contenu accroché dedans (fenêtre « Ma Maison » du bureau, et « Ma Maison complète » en un toucher).
+ * Rôle de la tablette : chef (il a la main), écran en plus (plein écran noir qui attend le chef), ou aucun.
+ * Rassembler : un seul bureau étalé sur tous les écrans. Séparer : chaque tablette est indépendante (Ma Maison complète).
+ */
+class MainActivity : Activity() {
+    private val ui = Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences("entiti", Context.MODE_PRIVATE) }
+    private lateinit var hote: FrameLayout
+    private lateinit var miseAJour: MiseAJour
+    private var murCouche: MurCouche? = null
+    private var murMasque = -1
+    private var murRafraichir: (() -> Unit)? = null
+    private var murSel: String? = null
+    private var dernierMode = ""
+    private var minuteur: Runnable? = null
+
+    private val cFond = Color.parseColor("#12161F")
+    private val cCarte = Color.parseColor("#1E2533")
+    private val cAccent = Color.parseColor("#F2B544")
+    private val cTexte = Color.parseColor("#F3F5F9")
+    private val cGris = Color.parseColor("#9AA4B5")
+    private val cVert = Color.parseColor("#6FCF97")
+    private val cRouge = Color.parseColor("#EB5757")
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private val grand: Boolean get() = resources.configuration.smallestScreenWidthDp >= 600
+    private fun taille(t: Float): Float = if (grand) t * 1.25f else t
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        // Écran en plus rassemblé : plein écran noir qui attend le chef (pas de menus)
+        if (Mur.role(this) == "ecran" && Mur.mode(this) != "separer") {
+            Mur.demarrer(applicationContext)
+            LiaisonService.synchroniser(applicationContext)
+            startActivity(Intent(this, EcranPlusActivity::class.java))
+            finish()
+            return
+        }
+        hote = FrameLayout(this)
+        hote.setBackgroundColor(cFond)
+        setContentView(hote)
+        window.statusBarColor = cFond
+        window.navigationBarColor = cFond
+        Mur.demarrer(applicationContext)
+        LiaisonService.synchroniser(applicationContext)
+        miseAJour = MiseAJour(this)
+        miseAJour.surResultat = { if (minuteur == null) accueil() }
+        brancherMur()
+        accueil()
+        demanderAccesUneFois()
+        miseAJour.verifier(false)
+        ui.postDelayed({ essaiMur(intent) }, 1500)
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        essaiMur(i)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::hote.isInitialized) appliquerEcran()
+    }
+
+    override fun onWindowFocusChanged(a: Boolean) { super.onWindowFocusChanged(a); if (a && ::hote.isInitialized) appliquerEcran() }
+
+    private fun demanderAccesUneFois() {
+        if (prefs.getBoolean("acces_demandes", false)) return
+        prefs.edit().putBoolean("acces_demandes", true).apply()
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (murCouche != null) { masquerMur(); return }
+        super.onBackPressed()
+    }
+
+    // ---------- fenêtre : plein écran quand le grand écran est affiché ----------
+
+    @Suppress("DEPRECATION")
+    private fun appliquerEcran() {
+        if (murCouche != null) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            window.decorView.systemUiVisibility = 0
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    // ---------- relier le chef à l'affichage ----------
+
+    private fun brancherMur() {
+        val ch = Mur.chef ?: return
+        dernierMode = ch.mode
+        ch.surChangement = {
+            ui.post {
+                if (!isFinishing) {
+                    majMurCouche()
+                    murRafraichir?.invoke()
+                    if (dernierMode != ch.mode) { dernierMode = ch.mode; accueil() }
+                }
+            }
+        }
+        ui.post { majMurCouche() }
+    }
+
+    private fun masquerMur() { murMasque = Mur.chef?.numeroBureau ?: -1; majMurCouche() }
+
+    /** Montre (ou retire) le bureau sur cette tablette quand elle est le chef et que le mur est rassemblé. */
+    private fun majMurCouche() {
+        if (!::hote.isInitialized) return
+        val ch = Mur.chef
+        val veut = ch != null && ch.mode == "rassembler" && ch.bureau != null && prefs.getBoolean("mur_chef_affiche", true) && ch.numeroBureau != murMasque
+        if (veut && murCouche == null) {
+            val m = Mur.moteur ?: return
+            val k = MurCouche(this, m) { masquerMur() }
+            hote.addView(k, FrameLayout.LayoutParams(-1, -1))
+            murCouche = k
+            appliquerEcran()
+        } else if (!veut && murCouche != null) {
+            hote.removeView(murCouche)
+            murCouche = null
+            appliquerEcran()
+        }
+    }
+
+    /** Commandes pour les essais automatiques (adb). */
+    private fun essaiMur(i: Intent?) {
+        val a = i?.getStringExtra("murEssai") ?: return
+        val ch = Mur.chef ?: return
+        i.removeExtra("murEssai")
+        val u = i.getStringExtra("url") ?: ""
+        when (a) {
+            "eco" -> ch.lancerEco()
+            "video" -> ch.lancerVideo(u, "Essai", false, false)
+            "photos" -> ch.lancerPhotos(u.split(","), true)
+            "musique" -> ch.lancerMusique(u, "Essai", false)
+            "fermer" -> ch.fermerMedias()
+            "separer", "rassembler" -> ch.fixerMode(a)
+            "identifier" -> ch.identifier()
+            "nav" -> ch.ouvrirNav(u.ifEmpty { "photos" })
+        }
+    }
+
+    // ---------- briques d'écran ----------
+
+    private fun rond(c: Int, r: Int): GradientDrawable = GradientDrawable().apply { setColor(c); cornerRadius = r.toFloat() }
+
+    private fun texte(p: LinearLayout, t: String, tt: Float = 15f, c: Int = cGris): TextView {
+        val v = TextView(this)
+        v.text = t; v.setTextColor(c); v.textSize = taille(tt)
+        v.setPadding(dp(6), dp(6), dp(6), dp(6)); v.setLineSpacing(0f, 1.15f)
+        p.addView(v)
+        return v
+    }
+
+    private fun bouton(p: LinearLayout, t: String, a: () -> Unit): Button {
+        val b = Button(this)
+        b.text = t; b.isAllCaps = false; b.textSize = taille(16f)
+        b.setTextColor(Color.parseColor("#1A1A1A"))
+        b.background = rond(cAccent, dp(14))
+        b.setPadding(dp(16), dp(12), dp(16), dp(12))
+        b.setOnClickListener { a() }
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins(dp(4), dp(8), dp(4), dp(4))
+        p.addView(b, lp)
+        return b
+    }
+
+    private fun msg(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+
+    private fun saisir(titre: String, valeur: String, ok: (String) -> Unit) {
+        val e = EditText(this)
+        e.setText(valeur)
+        val c = FrameLayout(this)
+        c.setPadding(dp(20), dp(8), dp(20), 0)
+        c.addView(e)
+        AlertDialog.Builder(this).setTitle(titre).setView(c)
+            .setPositiveButton("Valider") { _, _ -> ok(e.text.toString()) }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    /** Petit « ? » : signaler une erreur à l'endroit exact (adresse du signalement à compléter plus tard). */
+    private fun signaler() {
+        val e = EditText(this)
+        e.hint = "Qu'est-ce qui ne va pas ?"
+        val c = FrameLayout(this)
+        c.setPadding(dp(20), dp(8), dp(20), 0)
+        c.addView(e)
+        AlertDialog.Builder(this).setTitle("Signaler un problème (page : Entiti)").setView(c)
+            .setPositiveButton("Envoyer") { _, _ ->
+                val adresse = ""
+                val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$adresse"))
+                i.putExtra(Intent.EXTRA_SUBJECT, "Entiti — signalement")
+                i.putExtra(Intent.EXTRA_TEXT, e.text.toString())
+                try { startActivity(i) } catch (x: Exception) { msg("Aucune appli de courrier sur cet appareil.") }
+            }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    private fun maMaisonInstallee(): Boolean = packageManager.getLaunchIntentForPackage("fr.hadesdray.mamaison") != null
+
+    private fun ouvrirMaMaison() {
+        val i = packageManager.getLaunchIntentForPackage("fr.hadesdray.mamaison")
+        if (i == null) msg("Ma Maison n'est pas installée sur cette tablette.") else try { startActivity(i) } catch (e: Throwable) { }
+    }
+
+    private fun page(): LinearLayout {
+        minuteur?.let { ui.removeCallbacks(it) }
+        minuteur = null
+        murRafraichir = null
+        val racine = LinearLayout(this)
+        racine.orientation = LinearLayout.VERTICAL
+        racine.setBackgroundColor(cFond)
+        val entete = LinearLayout(this)
+        entete.gravity = Gravity.CENTER_VERTICAL
+        entete.setPadding(dp(12), dp(10), dp(8), dp(6))
+        val t = TextView(this)
+        t.text = "Entiti"; t.setTextColor(cTexte); t.textSize = taille(24f); t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        entete.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        val q = TextView(this)
+        q.text = "?"; q.setTextColor(cGris); q.textSize = 14f; q.gravity = Gravity.CENTER
+        q.background = rond(cCarte, dp(14)); q.contentDescription = "Signaler un problème sur cette page"
+        q.setOnClickListener { signaler() }
+        entete.addView(q, LinearLayout.LayoutParams(dp(28), dp(28)))
+        racine.addView(entete)
+        val defil = ScrollView(this)
+        defil.isFillViewport = true
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.setPadding(dp(12), dp(4), dp(12), dp(24))
+        defil.addView(c)
+        racine.addView(defil, LinearLayout.LayoutParams(-1, 0, 1f))
+        // remplace la page précédente (la couche du bureau reste au-dessus)
+        if (hote.childCount > 0 && hote.getChildAt(0) !is MurCouche) hote.removeViewAt(0)
+        hote.addView(racine, 0, FrameLayout.LayoutParams(-1, -1))
+        return c
+    }
+
+    // ---------- la page d'Entiti ----------
+
+    private fun accueil() {
+        if (!::hote.isInitialized) return
+        val c = page()
+        val role = Mur.role(this)
+        texte(c, "Entiti relie tes tablettes et mêle leurs interfaces comme un seul grand écran. Ma Maison est le premier contenu accroché dedans.", 15f)
+
+        texte(c, "Rôle de cette tablette", 18f, cAccent)
+        fun marque(r: String) = if (role == r) "  (choisi)" else ""
+        bouton(c, "Chef : cette tablette commande le grand écran" + marque("chef")) {
+            Mur.definirRole(this, "chef"); brancherMur(); murMasque = -1; accueil()
+        }
+        bouton(c, "Écran en plus : cette tablette montre une partie du grand écran" + marque("ecran")) {
+            AlertDialog.Builder(this).setTitle("Écran en plus")
+                .setMessage("Cette tablette passera en plein écran noir, sans menus, et attendra le chef. Pour en sortir : appui long de 5 secondes dans le coin en bas à droite (ou depuis le chef).")
+                .setPositiveButton("Continuer") { _, _ ->
+                    Mur.definirRole(this, "ecran")
+                    startActivity(Intent(this, EcranPlusActivity::class.java))
+                }
+                .setNegativeButton("Annuler", null).show()
+        }
+        bouton(c, "Aucun : cette tablette ne fait pas partie du mur" + marque("")) { Mur.definirRole(this, ""); majMurCouche(); accueil() }
+
+        texte(c, "Ma Maison", 18f, cAccent)
+        texte(c, if (maMaisonInstallee()) "Ma Maison est installée : elle s'ouvre en entier d'un toucher." else "Ma Maison n'est pas installée sur cette tablette.", 15f, cTexte)
+        bouton(c, "Ouvrir Ma Maison complète") { ouvrirMaMaison() }
+
+        if (role == "ecran") ecranEnPlus(c)
+        if (role == "chef") chef(c)
+
+        texte(c, "PC de la maison", 18f, cAccent)
+        texte(c, "Entiti lit les vidéos, photos et musiques du PC de la maison (comme Ma Maison).", 14f)
+        bouton(c, "Indiquer l'adresse du PC à la main") {
+            saisir("Adresse du PC (ex. 192.168.1.41)", prefs.getString("passerelle_manuelle", "") ?: "") {
+                prefs.edit().putString("passerelle_manuelle", it.trim()).remove("passerelle").apply()
+                Passerelle.adresse = null
+            }
+        }
+
+        texte(c, "Mises à jour", 18f, cAccent)
+        val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+        texte(c, "Version installée : $version", 16f, cTexte)
+        val derniere = prefs.getLong("maj_verifiee", 0)
+        texte(c, if (derniere == 0L) "Pas encore vérifié." else "Dernière vérification : " + SimpleDateFormat("d MMM yyyy 'à' HH:mm", Locale.FRANCE).format(Date(derniere)), 14f)
+        val dispo = MiseAJour.disponible(this)
+        if (dispo != null) {
+            texte(c, "Une nouvelle version est disponible : " + dispo.optString("nom"), 16f, cVert)
+            bouton(c, "Voir ce qui change et mettre à jour") { miseAJour.proposerDisponible() }
+        } else texte(c, "Tu as la dernière version.", 15f, cVert)
+        bouton(c, "Vérifier maintenant") { miseAJour.verifier(true) }
+    }
+
+    private fun ecranEnPlus(c: LinearLayout) {
+        val rassemble = Mur.mode(this) != "separer"
+        texte(c, "Écran en plus", 18f, cAccent)
+        val etat = texte(c, "", 15f, cTexte)
+        minuteur = object : Runnable {
+            override fun run() {
+                etat.text = (if (Mur.moteur?.lie == true) "Relié au chef : " + (Mur.moteur?.nomChef ?: "") else "Chef introuvable pour l'instant : recherche en cours sur le Wi-Fi…") +
+                    "\nMode : " + (if (rassemble) "rassemblé (un seul grand écran)" else "séparé (chaque tablette est indépendante)")
+                ui.postDelayed(this, 1500)
+            }
+        }
+        minuteur?.run()
+        val gros = bouton(c, if (rassemble) "Séparer les tablettes" else "Rassembler les tablettes") { Mur.demander(if (rassemble) "separer" else "rassembler"); msg("Demande envoyée au chef…") }
+        gros.textSize = taille(20f); gros.setPadding(dp(16), dp(22), dp(16), dp(22))
+        bouton(c, "Adresse du chef à la main (si la recherche ne trouve rien)") {
+            saisir("Adresse du chef (ex. 192.168.1.50)", prefs.getString("mur_chef_adresse", "") ?: "") {
+                prefs.edit().putString("mur_chef_adresse", it.trim()).apply(); msg("Retenu. La liaison se refait toute seule.")
+            }
+        }
+    }
+
+    private fun chef(c: LinearLayout) {
+        val ch = Mur.chef ?: return
+        texte(c, "Rassembler ou séparer", 18f, cAccent)
+        val etatMode = texte(c, "", 15f, cTexte)
+        val gros = bouton(c, "") { ch.fixerMode(if (ch.mode == "rassembler") "separer" else "rassembler") }
+        gros.textSize = taille(22f); gros.setPadding(dp(16), dp(26), dp(16), dp(26))
+
+        texte(c, "Les écrans", 18f, cAccent)
+        val liste = LinearLayout(this)
+        liste.orientation = LinearLayout.VERTICAL
+        c.addView(liste)
+        texte(c, "Plan de placement : touche une tablette puis déplace-la du doigt pour reproduire la vraie structure. Les cadres s'aimantent.", 14f)
+        val infoSel = texte(c, "", 14f, cTexte)
+        val plan = MurPlanVue(this, ch) { id -> murSel = id; murRafraichir?.invoke() }
+        plan.choisi = murSel
+        c.addView(plan, LinearLayout.LayoutParams(-1, dp(280)))
+        fun sel(): EcranMur? = ch.plan.firstOrNull { it.id == murSel }
+        val d = "Touche d'abord une tablette dans le plan."
+        bouton(c, "Identifier : un grand numéro sur chaque écran") { ch.identifier() }
+        bouton(c, "Tourner l'écran choisi de 90°") { sel()?.let { ch.tourner(it.id) } ?: msg(d) }
+        bouton(c, "Taille réelle de l'écran choisi : plus grand (+0,5 pouce)") { sel()?.let { ch.tailleReelle(it.id, it.diag + 0.5) } ?: msg(d) }
+        bouton(c, "Taille réelle de l'écran choisi : plus petit (−0,5 pouce)") { sel()?.let { ch.tailleReelle(it.id, it.diag - 0.5) } ?: msg(d) }
+        bouton(c, "Bords des tablettes : plus larges (+2 mm)") { ch.changerMarge(ch.marge + 2) }
+        bouton(c, "Bords des tablettes : plus fins (−2 mm)") { ch.changerMarge(ch.marge - 2) }
+        bouton(c, "Retirer l'écran choisi du plan (absent)") {
+            val e = sel(); if (e == null || e.id == "chef") msg("Choisis une tablette absente dans le plan.") else { murSel = null; ch.retirer(e.id) }
+        }
+        bouton(c, "Libérer l'écran choisi (il quitte le mode « écran en plus »)") {
+            val e = sel(); if (e == null || e.id == "chef") msg("Choisis une tablette connectée dans le plan.") else { murSel = null; ch.liberer(e.id) }
+        }
+
+        texte(c, "Le bureau partagé", 18f, cAccent)
+        bouton(c, "Ouvrir les vidéos du PC sur le mur") { murMasque = -1; ch.ouvrirNav("videos") }
+        bouton(c, "Ouvrir les photos du PC sur le mur") { murMasque = -1; ch.ouvrirNav("photos") }
+        bouton(c, "Ouvrir la musique du PC sur le mur") { murMasque = -1; ch.ouvrirNav("musique") }
+        bouton(c, "Écosystème : poissons vivants en fond du bureau") { ch.basculerFond() }
+        bouton(c, "Fermer les vidéos, photos et musiques") { ch.fermerMedias() }
+        bouton(c, "Bureau neuf (remet tout en place)") { murMasque = -1; ch.reinitialiserBureau() }
+        val sonTous = prefs.getBoolean("mur_son_tous", false)
+        bouton(c, if (sonTous) "Son sur toutes les tablettes : oui (toucher pour changer)" else "Son sur le chef seulement (toucher pour changer)") {
+            prefs.edit().putBoolean("mur_son_tous", !sonTous).apply(); accueil()
+        }
+        val remplir = prefs.getBoolean("mur_remplir", false)
+        bouton(c, if (remplir) "Vidéo : remplir la fenêtre, image recadrée (toucher pour changer)" else "Vidéo : image entière, avec des bandes noires (toucher pour changer)") {
+            prefs.edit().putBoolean("mur_remplir", !remplir).apply(); accueil()
+        }
+        val aff = prefs.getBoolean("mur_chef_affiche", true)
+        bouton(c, if (aff) "Cette tablette montre aussi sa part du bureau : oui" else "Cette tablette montre aussi sa part du bureau : non") {
+            prefs.edit().putBoolean("mur_chef_affiche", !aff).apply(); murMasque = -1; majMurCouche(); accueil()
+        }
+        if (ch.bureau != null && murCouche == null && ch.mode == "rassembler") bouton(c, "Afficher le bureau ici") { murMasque = -1; majMurCouche() }
+        texte(c, "Les écrans en plus trouvent ce chef tout seuls sur le Wi-Fi. Si besoin, port de liaison : " + ch.portTcp() + ".", 13f)
+
+        murRafraichir = {
+            etatMode.text = if (ch.mode == "rassembler") "Mode actuel : rassemblé — un seul bureau sur tous les écrans, cette tablette a la main." else "Mode actuel : séparé — chaque tablette est indépendante (Ma Maison complète)."
+            gros.text = if (ch.mode == "rassembler") "Séparer : chaque tablette redevient indépendante" else "Rassembler : un seul grand écran"
+            liste.removeAllViews()
+            for ((i, e) in ch.plan.withIndex()) {
+                val t = TextView(this)
+                t.text = (i + 1).toString() + ". " + e.nom + " — " + e.wPx + "×" + e.hPx + ", " + e.diag + " pouces — " + (if (e.connecte) "connecté" else "absent")
+                t.setTextColor(if (e.connecte) cVert else cRouge)
+                t.textSize = taille(15f)
+                t.setPadding(dp(6), dp(4), dp(6), dp(4))
+                liste.addView(t)
+            }
+            val s = sel()
+            infoSel.text = if (s == null) "Aucun écran choisi dans le plan." else "Choisi : " + s.nom + " — " + s.diag + " pouces, tourné de " + s.rot + "°, bords " + ch.marge.toInt() + " mm."
+        }
+        murRafraichir?.invoke()
+    }
+
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        if (murCouche == null) Mur.chef?.majTailleChef()
+    }
+}

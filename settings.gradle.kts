@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ma-maison"
 include(":app")
+include(":entiti")
