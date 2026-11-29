@@ -836,6 +836,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                 pincement = true
                 val a = MurGeo.versMur(moi, e.getX(0).toDouble(), e.getY(0).toDouble()); val b = MurGeo.versMur(moi, e.getX(1).toDouble(), e.getY(1).toDouble())
                 pDist0 = Math.max(1.0, Math.hypot(a[0] - b[0], a[1] - b[1])); pEchelle0 = moteur.zoom
+                Log.i("EntitiZoom", "pincement commencé sur " + moi.nom + " (" + (if (moteur.estChef) "chef" else "écran en plus") + "), échelle " + pEchelle0 + ", minimum " + moteur.zoomMin())
                 val ac = moi.actif(); pAx = (ac[0] + ac[2]) / 2; pAy = (ac[1] + ac[3]) / 2
                 Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", "c").put("x", 0.0).put("y", 0.0))
             }
@@ -844,17 +845,22 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         if (pincement) {
             if (e.actionMasked == MotionEvent.ACTION_MOVE && e.pointerCount >= 2) {
                 val t = System.currentTimeMillis()
+                moteur.zoomLocalJusqua = t + 400
                 if (t - dernierZoom > 40) {
                     dernierZoom = t
                     val a = MurGeo.versMur(moi, e.getX(0).toDouble(), e.getY(0).toDouble()); val b = MurGeo.versMur(moi, e.getX(1).toDouble(), e.getY(1).toDouble())
                     val d = Math.max(1.0, Math.hypot(a[0] - b[0], a[1] - b[1]))
                     val ns = (pEchelle0 * d / pDist0).coerceIn(moteur.zoomMin(), 1.0)
+                    // retour immédiat : le contenu suit les doigts tout de suite, avant la réponse du chef
+                    moteur.zoom = ns; moteur.zoomAx = pAx; moteur.zoomAy = pAy
+                    geometrie(); dessin.invalidate()
+                    Log.i("EntitiZoom", "pincement : échelle " + String.format("%.2f", ns) + " (envoyée au chef)")
                     val m = JSONObject().put("t", "zoom").put("s", ns).put("ax", pAx).put("ay", pAy)
                     val ch = Mur.chef
                     if (ch != null) ch.fixerZoom(ns, pAx, pAy) else Mur.client?.envoyer(m)
                 }
             }
-            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) pincement = false
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { pincement = false; Log.i("EntitiZoom", "pincement fini, échelle " + moteur.zoom) }
             return true
         }
         val k = when (e.actionMasked) {

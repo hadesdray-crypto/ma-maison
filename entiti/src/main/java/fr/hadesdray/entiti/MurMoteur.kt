@@ -38,6 +38,8 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
     @Volatile var zoom = 1.0
     @Volatile var zoomAx = 0.0
     @Volatile var zoomAy = 0.0
+    /** Tant que le doigt pince ici, les réponses du chef n'écrasent pas le zoom local (retour visuel immédiat). */
+    @Volatile var zoomLocalJusqua = 0L
     fun zoomMin(): Double = VueMur.smin(plan)
     fun zoomCentre(): DoubleArray = VueMur.centre(boite(), zoom, zoomMin(), zoomAx, zoomAy)
 
@@ -94,7 +96,7 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
                 effets.removeAll { now - it.t0 > 5000 }
                 surGeom?.invoke()
             }
-            "vue" -> { zoom = o.optDouble("s", 1.0).coerceIn(0.03, 1.0); zoomAx = o.optDouble("ax"); zoomAy = o.optDouble("ay"); surGeom?.invoke() }
+            "vue" -> if (estChef || System.currentTimeMillis() >= zoomLocalJusqua) { Log.i("EntitiZoom", "vue reçue du chef : échelle " + o.optDouble("s")); zoom = o.optDouble("s", 1.0).coerceIn(0.03, 1.0); zoomAx = o.optDouble("ax"); zoomAy = o.optDouble("ay"); surGeom?.invoke() }
             "qualite" -> { qualiteEffets = o.optInt("niv", 0).coerceIn(0, 3); Log.i("MaisonMur", "qualite des effets : niveau " + qualiteEffets) }
             "bureau" -> {
                 if (o.optBoolean("vide", false) || o.optJSONObject("b") == null) {

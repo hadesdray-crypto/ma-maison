@@ -619,7 +619,8 @@ object VueMur {
             val a = e.actif()
             m = Math.min(m, 0.96 * Math.min((a[2] - a[0]) / bw, (a[3] - a[1]) / bh))
         }
-        return m.coerceIn(0.03, 1.0)
+        // même un mur d'une seule tablette peut se rétrécir (au moins de moitié) : le pincement doit toujours se voir
+        return Math.min(m, 0.5).coerceIn(0.03, 1.0)
     }
 
     /** Centre d'affichage c (mm) pour l'échelle s, l'ancre (ax, ay) et la boîte b du mur. */

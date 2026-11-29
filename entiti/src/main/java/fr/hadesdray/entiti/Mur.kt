@@ -683,7 +683,11 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 }
                 val f = glisse
                 if (f == null) {
-                    if (!bouge) evenement("toucher", x, y, 0.0, 0.0)
+                    if (!bouge && doubleTap.tapote(-2, x, y, now)) {
+                        Log.i("EntitiZoom", "double toucher sur le fond : retour à la vue normale")
+                        Journal.ajouter("Double toucher sur le fond : zoom remis à 1")
+                        fixerZoom(1.0, 0.0, 0.0)
+                    } else if (!bouge) evenement("toucher", x, y, 0.0, 0.0)
                     else if (echant.size >= 2) {
                         val a = echant.first(); val c = echant.last()
                         val dt = Math.max(0.03, (c[2] - a[2]) / 1000.0)
@@ -702,7 +706,9 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                     } else glisse = null
                 } else {
                     glisse = null
-                    if (saisie) saisie = false else action(f, zoneG, x, y)
+                    if (saisie) saisie = false
+                    else if (zoneG != "fermer" && zoneG != "plein" && zoneG != "aide" && doubleTap.tapote(f.id, x, y, now)) doubleToucherFenetre(f)
+                    else action(f, zoneG, x, y)
                 }
             }
         }
@@ -795,7 +801,21 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
      * Double toucher sur une appli : elle vient sur la tablette touchée, au format de cette tablette. Si l'appli est installée là,
      * elle y tourne en natif (la tablette répond « ici ») ; sinon la fenêtre reste, ajustée à l'écran de la tablette.
      */
+    /** Double toucher sur une fenêtre autre qu'une appli : elle se pose, entière, sur la tablette touchée. */
+    private fun doubleToucherFenetre(f: Fenetre) {
+        val t = plan.firstOrNull { it.id == srcCourant && !it.detache } ?: return
+        Log.i("EntitiZoom", "double toucher sur « " + f.titre + " » : posée sur " + t.nom)
+        fixerZoom(1.0, 0.0, 0.0)
+        val a = t.actif()
+        f.w = Math.max(60.0, (a[2] - a[0]) * 0.96); f.h = Math.max(45.0, (a[3] - a[1]) * 0.96)
+        f.x = (a[0] + a[2]) / 2 - f.w / 2; f.y = (a[1] + a[3]) / 2 - f.h / 2
+        bureau?.surLeDessus(f)
+        Journal.ajouter("Fenêtre « " + f.titre + " » posée sur " + t.nom + " (double toucher)")
+        diffuserBureau()
+    }
+
     private fun versTabletteTouchee(f: Fenetre) {
+        Log.i("EntitiZoom", "double toucher sur l'appli « " + f.titre + " » depuis " + srcCourant)
         val t = plan.firstOrNull { it.id == srcCourant && !it.detache }
         if (t == null || t.id == f.hote) { pleinNatif(f); return }
         fixerZoom(1.0, 0.0, 0.0)
