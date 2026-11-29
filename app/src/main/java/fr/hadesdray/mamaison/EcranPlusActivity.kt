@@ -1,0 +1,125 @@
+package fr.hadesdray.mamaison
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+
+/**
+ * « Écran en plus » du mur d'écrans : plein écran noir, sans menus, prêt à recevoir ce que montre le chef.
+ * Se relie tout seul au chef (et se reconnecte après une coupure du Wi-Fi). Quitter : appui long caché de 5 s
+ * dans le coin en bas à droite (menu : Séparer / Quitter ce mode), ou depuis le chef.
+ */
+class EcranPlusActivity : Activity() {
+    private val ui = Handler(Looper.getMainLooper())
+    private var vue: MurVue? = null
+    private var hote: FrameLayout? = null
+    private var dialogue: AlertDialog? = null
+
+    private val surveille = object : Runnable {
+        override fun run() {
+            // le chef a dit « Séparer » (ou ce rôle a été quitté) : on laisse la place à Ma Maison
+            if (Mur.role(this@EcranPlusActivity) != "ecran" || Mur.mode(this@EcranPlusActivity) == "separer") {
+                if (Mur.role(this@EcranPlusActivity) == "ecran") Mur.lancerSelonMode(applicationContext, "separer")
+                finish(); return
+            }
+            ui.postDelayed(this, 700)
+        }
+    }
+
+    private val appui = Runnable { menuCache() }
+
+    @Suppress("DEPRECATION")
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (Mur.role(this) != "ecran") { startActivity(Intent(this, MainActivity::class.java)); finish(); return }
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+        val h = FrameLayout(this)
+        h.setBackgroundColor(0xFF000000.toInt())
+        setContentView(h)
+        hote = h
+        Mur.demarrer(applicationContext)
+        val m = Mur.moteur
+        if (m != null) {
+            val v = MurVue(this, m)
+            vue = v
+            h.addView(v, FrameLayout.LayoutParams(-1, -1))
+        }
+        // zone cachée en bas à droite : appui long de 5 secondes
+        val zone = View(this)
+        val t = (140 * resources.displayMetrics.density).toInt()
+        val lp = FrameLayout.LayoutParams(t, t)
+        lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.END
+        zone.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> ui.postDelayed(appui, 5000)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> ui.removeCallbacks(appui)
+            }
+            true
+        }
+        h.addView(zone, lp)
+        immersif()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun immersif() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+    }
+
+    private fun menuCache() {
+        if (isFinishing) return
+        dialogue?.dismiss()
+        dialogue = AlertDialog.Builder(this)
+            .setTitle("Écran en plus")
+            .setMessage("Séparer : chaque tablette redevient une interface Ma Maison indépendante.\nQuitter ce mode : cette tablette ne fait plus partie du mur.")
+            .setPositiveButton("Séparer") { _, _ -> Mur.demander("separer") }
+            .setNeutralButton("Quitter ce mode") { _, _ -> Mur.quitterRole(applicationContext); finish() }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        immersif()
+        ui.removeCallbacks(surveille)
+        ui.postDelayed(surveille, 700)
+    }
+
+    override fun onWindowFocusChanged(a: Boolean) { super.onWindowFocusChanged(a); if (a) immersif() }
+
+    override fun onPause() {
+        ui.removeCallbacks(surveille)
+        ui.removeCallbacks(appui)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        dialogue?.dismiss()
+        super.onDestroy()
+    }
+
+    @Deprecated("Pas de retour : on ne quitte ce mode que par l'appui long caché")
+    override fun onBackPressed() { }
+}
+
+/** Au démarrage de la tablette : un « écran en plus » reprend tout seul sa place (noir, en attente du chef). */
+class MurDemarrage : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (Mur.role(c) != "ecran") return
+        Mur.demarrer(c)
+        Mur.lancerSelonMode(c, Mur.mode(c))
+    }
+}

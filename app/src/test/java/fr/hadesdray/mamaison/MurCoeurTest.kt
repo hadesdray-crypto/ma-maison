@@ -1,0 +1,84 @@
+package fr.hadesdray.mamaison
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Essais du mur d'écrans : portions de chaque écran, synchro d'horloge, dérive vidéo, diaporama, écosystème partagé. */
+class MurCoeurTest {
+    private fun ok(c: Boolean, m: String) = assertTrue(m, c)
+
+    @Test fun geometrieHorlogeSynchroEcosysteme() {
+
+    // géométrie : Nexus 7 (1280x800, 7") et Logicom (1024x600, 10") côte à côte
+    val a = EcranMur("a","Nexus",1280,800,7.0, 0.0,0.0,0)
+    ok(Math.abs(a.largeurMm - 150.8) < 2.0, "largeur Nexus ${a.largeurMm}")
+    val b = EcranMur("b","Logicom",1024,600,10.0, 0.0,0.0,0)
+    b.cx = a.actif()[2] + 10 + b.largeurMm/2; b.cy = 0.0
+    val bx = MurGeo.boite(listOf(a,b))
+    val c = MurGeo.contenu(bx, 16.0/9, false)
+    ok(c[0] >= bx[0]-1e-6 && c[2] <= bx[2]+1e-6 && c[1] >= bx[1]-1e-6 && c[3] <= bx[3]+1e-6, "contenu dans la boite")
+    ok(Math.abs((c[2]-c[0])/(c[3]-c[1]) - 16.0/9) < 1e-6, "aspect conserve")
+    val cr = MurGeo.contenu(bx, 16.0/9, true)
+    ok(cr[0] <= bx[0]+1e-6 && cr[2] >= bx[2]-1e-6 && cr[1] <= bx[1]+1e-6 && cr[3] >= bx[3]-1e-6, "remplir couvre la boite")
+    val pa = MurGeo.portion(a, cr); val pb = MurGeo.portion(b, cr)
+    ok(pa[2] <= pb[0] + 1e-9, "portions disjointes (trou entre les ecrans) ${pa[2]} ${pb[0]}")
+    ok(pa[0] >= 0 && pb[2] <= 1.0, "portions dans 0..1")
+    // aller-retour pixel/mur pour chaque rotation
+    for (r in listOf(0,90,180,270)) {
+        val e = EcranMur("x","t",1280,800,7.0, 123.0, -45.0, r)
+        for (p in listOf(doubleArrayOf(0.0,0.0), doubleArrayOf(1279.0,799.0), doubleArrayOf(640.0,400.0), doubleArrayOf(100.0,700.0))) {
+            val m = MurGeo.versMur(e, p[0], p[1]); val q = MurGeo.versPixel(e, m[0], m[1])
+            ok(Math.abs(q[0]-p[0])<1e-6 && Math.abs(q[1]-p[1])<1e-6, "aller-retour rot $r")
+            val ac = e.actif(); ok(m[0] >= ac[0]-1e-6 && m[0] <= ac[2]+1e-6 && m[1] >= ac[1]-1e-6 && m[1] <= ac[3]+1e-6, "pixel dans zone actif rot $r")
+        }
+    }
+    // rotation 90 : le haut du mur est a droite/gauche de l'ecran
+    val e90 = EcranMur("x","t",1280,800,7.0, 0.0, 0.0, 90)
+    ok(e90.actif()[2]-e90.actif()[0] < e90.actif()[3]-e90.actif()[1], "rot 90 = portrait")
+    val cadre = MurGeo.cadrePx(e90); ok(cadre[0]==800 && cadre[1]==1280, "cadre echange")
+    // placement
+    val pl = MurGeo.placer(a, cr)
+    ok(pl.largeur > 0 && Math.abs(pl.largeur/a.pxParMm - (cr[2]-cr[0])) < 1e-6, "placement taille")
+    // horloge : decalage 5000 ms, latences asymetriques
+    val h = EstimHorloge()
+    val chefDe = { local: Long -> local + 5000 }
+    var t = 1000L
+    val aller = listOf(40L, 8L, 25L, 60L); val retour = listOf(10L, 6L, 30L, 5L)
+    for (i in 0 until 4) { val t0 = t; val tc = chefDe(t0 + aller[i]); val t1 = t0 + aller[i] + retour[i]; h.ajouter(t0, tc, t1); t += 1000 }
+    ok(Math.abs(h.decalage - 5000) <= 3, "horloge decalage ${h.decalage}")
+    ok(h.precision <= 7, "precision ${h.precision}")
+    // derive
+    ok(MurSynchro.corriger(10).vitesse == 1f && !MurSynchro.corriger(10).saut, "pas de correction < 25ms")
+    ok(MurSynchro.corriger(300).vitesse < 1f, "en avance -> ralentir")
+    ok(MurSynchro.corriger(-300).vitesse > 1f, "en retard -> accelerer")
+    ok(MurSynchro.corriger(-2000).saut, "grand ecart -> saut")
+    ok(MurSynchro.corriger(5000).vitesse == 1f, "saut vitesse 1")
+    ok(MurSynchro.posAttendue(1000, 50000, 52500, true) == 3500L, "pos attendue")
+    ok(MurSynchro.posAttendue(1000, 50000, 52500, false) == 1000L, "pos pause")
+    ok(MurSynchro.indicePhoto(1000, 1000, 10000, 5) == 0 && MurSynchro.indicePhoto(1000, 31000, 10000, 5) == 3 && MurSynchro.indicePhoto(1000, 61000, 10000, 5) == 1, "diaporama")
+    ok(MurSynchro.indicePhoto(5000, 100, 10000, 5) == 4, "diaporama avant debut")
+    // ecosysteme : deux tablettes, memes evenements, ordres d'arrivee differents -> meme resultat
+    val s1 = SimEco(42, 0.0,0.0,500.0,300.0); val s2 = SimEco(42, 0.0,0.0,500.0,300.0)
+    val ev1 = EvenementEco(300, "lancer", 100.0, 100.0, 300.0, 50.0); val ev2 = EvenementEco(900, "toucher", 250.0, 150.0, 0.0, 0.0)
+    s1.ajouter(ev1); s1.ajouter(ev2); s1.avancerJusque(3000)
+    s2.avancerJusque(1200); s2.ajouter(ev2); s2.ajouter(ev1)  // evenements en retard : rejoue depuis un instantane
+    s2.avancerJusque(3000)
+    ok(s1.empreinte() == s2.empreinte(), "simulation identique malgre evenements tardifs")
+    val s3 = SimEco(42, 0.0,0.0,500.0,300.0); s3.ajouter(ev1); s3.ajouter(ev2); s3.avancerJusque(1500); s3.avancerJusque(3000)
+    ok(s1.empreinte() == s3.empreinte(), "simulation identique par etapes")
+    ok(s1.etat.poissons.all { it.x in 0.0..500.0 && it.y in 0.0..300.0 }, "poissons dans le mur")
+    val sx = SimEco(7, 0.0,0.0,500.0,300.0); sx.avancerJusque(60*3600L)
+    ok(sx.etat.poissons.all { it.x in 0.0..500.0 && it.y in 0.0..300.0 }, "1 heure : toujours dans le mur")
+    ok(s1.etat.objets.isEmpty() || s1.etat.objets.all { it.x in 0.0..500.0 }, "objets bornes")
+    }
+
+    @Test fun evenementsTardifsMultiples() {
+
+    val e1 = EvenementEco(300, "lancer", 100.0, 100.0, 300.0, 50.0); val e2 = EvenementEco(700, "toucher", 250.0, 150.0, 0.0, 0.0); val e3 = EvenementEco(1000, "lancer", 50.0, 50.0, -200.0, 90.0)
+    val a = SimEco(5, 0.0,0.0,500.0,300.0); a.ajouter(e1); a.ajouter(e2); a.ajouter(e3); a.avancerJusque(4000)
+    val b = SimEco(5, 0.0,0.0,500.0,300.0); b.avancerJusque(2500); b.ajouter(e3); b.ajouter(e2); b.ajouter(e1); b.avancerJusque(3000); b.ajouter(EvenementEco(2900,"toucher",10.0,10.0,0.0,0.0)); b.avancerJusque(4000)
+    val c = SimEco(5, 0.0,0.0,500.0,300.0); c.ajouter(e1); c.ajouter(e2); c.ajouter(e3); c.ajouter(EvenementEco(2900,"toucher",10.0,10.0,0.0,0.0)); c.avancerJusque(4000)
+    ok(b.empreinte()==c.empreinte(), "evenements tardifs multiples")
+
+    }
+}

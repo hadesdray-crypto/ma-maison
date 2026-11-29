@@ -22,6 +22,13 @@ jobs:
           gradle-version: "8.10.2"
       - name: Appareils virtuels en plus (pour l'essai seulement)
         run: sed -i 's/include("arm64-v8a", "armeabi-v7a")/include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")/' app/build.gradle.kts
+      - name: Essais unitaires (mur d'écrans : portions, horloge, dérive, écosystème)
+        run: |
+          mkdir -p sortie
+          gradle testDebugUnitTest --no-daemon --console=plain > sortie/essais-unitaires.txt 2>&1 || echo FAIL > sortie/essais-unitaires-echec.txt
+          tail -15 sortie/essais-unitaires.txt
+          cp -r app/build/test-results/testDebugUnitTest sortie/resultats-unitaires 2>/dev/null || true
+          [ ! -f sortie/essais-unitaires-echec.txt ]
       - name: Fabrication
         run: |
           gradle assembleDebug --no-daemon --console=plain > fabrication.txt 2>&1 || true
