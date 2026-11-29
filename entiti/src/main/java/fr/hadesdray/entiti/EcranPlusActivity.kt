@@ -47,7 +47,7 @@ class EcranPlusActivity : Activity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-        val h = CadreZone(this)
+        val h = FrameLayout(this)   // 1.7.1 : plein écran complet, la zone abîmée ne concerne que l'écran physique du chef
         h.setBackgroundColor(0xFF000000.toInt())
         setContentView(h)
         hote = h
