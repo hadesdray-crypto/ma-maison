@@ -285,8 +285,17 @@ class InstallerActivity : Activity() {
             return
         }
         try {
-            val uri = androidx.core.content.FileProvider.getUriForFile(this, packageName + ".fichiers", f)
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            val i = Intent(Intent.ACTION_VIEW)
+            if (Build.VERSION.SDK_INT >= 24) {
+                val uri = androidx.core.content.FileProvider.getUriForFile(this, packageName + ".fichiers", f)
+                i.setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                // Android 6 : l'installeur ne lit pas les adresses content:// ; on passe par le dossier externe de l'appli (lisible par lui)
+                val ext = externalCacheDir ?: cacheDir
+                val g = File(ext, "entiti-maj.apk"); f.copyTo(g, true); g.setReadable(true, false)
+                i.setDataAndType(Uri.fromFile(g), "application/vnd.android.package-archive")
+            }
+            startActivity(i)
             Log.i("EntitiMaj", "installation lancée")
             Journal.ajouter("Installation lancée par le bouton")
         } catch (e: Throwable) { info?.text = "Installation impossible : " + e; Suivi.maj(this, false, "installation impossible : " + e) }

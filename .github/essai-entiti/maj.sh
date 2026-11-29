@@ -84,7 +84,7 @@ for i in $(seq 1 40); do [ "$(vc)" = "9" ] && break; sleep 3; done
 if [ "$(vc)" = "9" ]; then note "OK installation par l'interface : code $(vc)"; MODE=interface
 else
   note "installation par l'interface non aboutie (code $(vc)) : repli adb install"
-  adb shell "run-as $PKG cat cache/maj/entiti-9.apk" > maj-recupere.apk 2>/dev/null || true
+  adb exec-out "run-as $PKG cat cache/maj/entiti-9.apk" > maj-recupere.apk 2>/dev/null || true
   ls -l maj-recupere.apk >> $R 2>&1
   adb install -r maj-recupere.apk > maj-install-adb.txt 2>&1 || true
   note "adb install : $(cat maj-install-adb.txt | tr '\n' ' ')"
