@@ -518,16 +518,27 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
 
     /** Vue réduite : le contour de chaque tablette (nom compris) se voit, pour pouvoir le glisser et recaler le mur. */
     private fun rectanglesTablettes(cv: Canvas, moi: EcranMur, zm: Double) {
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = (2.0 / (moi.pxParMm * zm)).toFloat()
+        // vue d'ensemble : chaque tablette à sa place, son nom, son état (connectée, en retard, absente) ; ce qu'elle montre en direct est déjà dessiné à l'intérieur
+        val chefId = Mur.chef?.monId ?: ""
         for (e in moteur.plan) {
             if (e.detache) continue
             val a = e.actif()
-            p.color = if (e.id == moi.id) Color.argb(220, 242, 181, 68) else Color.argb(170, 111, 207, 151)
+            val etat = if (e.id == chefId) "chef" else if (!e.connecte) "absente" else if (RenduChef.etat(e.id) == "en retard") "en retard" else "connectée"
+            val c = when (etat) { "absente" -> Color.rgb(200, 90, 90); "en retard" -> Color.rgb(242, 181, 68); "chef" -> Color.rgb(120, 170, 255); else -> Color.rgb(111, 207, 151) }
+            p.style = Paint.Style.FILL; p.color = Color.argb(if (etat == "absente") 70 else 28, Color.red(c), Color.green(c), Color.blue(c))
             cv.drawRect(a[0].toFloat(), a[1].toFloat(), a[2].toFloat(), a[3].toFloat(), p)
-            texte.textSize = Math.max(6f, ((a[3] - a[1]) * 0.07).toFloat())
-            texte.color = p.color
-            cv.drawText(e.nom, ((a[0] + a[2]) / 2).toFloat(), (a[1] + (a[3] - a[1]) * 0.1).toFloat(), texte)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = (4.0 / (moi.pxParMm * zm)).toFloat()
+            p.color = if (e.id == moi.id) Color.argb(240, 242, 181, 68) else c
+            cv.drawRect(a[0].toFloat(), a[1].toFloat(), a[2].toFloat(), a[3].toFloat(), p)
+            // bandeau lisible : nom et état, gros caractères
+            val h = (a[3] - a[1]).toFloat()
+            p.style = Paint.Style.FILL; p.color = Color.argb(190, 10, 14, 24)
+            cv.drawRect(a[0].toFloat(), a[1].toFloat(), a[2].toFloat(), a[1].toFloat() + h * 0.24f, p)
+            texte.textSize = Math.max(7f, h * 0.10f); texte.color = Color.WHITE
+            cv.drawText(e.nom + (if (e.id == moi.id) " (ici)" else ""), ((a[0] + a[2]) / 2).toFloat(), a[1].toFloat() + h * 0.11f, texte)
+            texte.textSize = Math.max(6f, h * 0.075f); texte.color = c
+            cv.drawText(etat + " — touchez pour y aller", ((a[0] + a[2]) / 2).toFloat(), a[1].toFloat() + h * 0.21f, texte)
         }
         p.style = Paint.Style.FILL
     }
@@ -966,7 +977,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                 pDist0 = Math.max(1.0, Math.hypot(a[0] - b[0], a[1] - b[1])); pEchelle0 = moteur.zoom
                 Log.i("EntitiZoom", "pincement commencé sur " + moi.nom + " (" + (if (moteur.estChef) "chef" else "écran en plus") + "), échelle " + pEchelle0 + ", minimum " + moteur.zoomMin())
                 val ac = moi.actif(); pAx = (ac[0] + ac[2]) / 2; pAy = (ac[1] + ac[3]) / 2
-                Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", "c").put("x", 0.0).put("y", 0.0))
+                Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", "c").put("x", 0.0).put("y", 0.0), moteur.monId)
             }
             return true
         }
@@ -1010,7 +1021,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         val a = versMurZoome(moi, e.x.toDouble(), e.y.toDouble())
         val ph = MurGeo.versMur(moi, e.x.toDouble(), e.y.toDouble())
         Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]).put("ts", e.eventTime)
-            .put("px", ph[0]).put("py", ph[1]).put("lx", ph[0] - moi.cx).put("ly", ph[1] - moi.cy))
+            .put("px", ph[0]).put("py", ph[1]).put("lx", ph[0] - moi.cx).put("ly", ph[1] - moi.cy), moteur.monId)
         return true
     }
 }

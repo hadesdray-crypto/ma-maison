@@ -77,6 +77,7 @@ class TerminalVue(ctx: Context) : FrameLayout(ctx), SurfaceHolder.Callback {
         }
     }
     private val retour = Retour(ctx)
+    private val envoi = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "terminal-envoi").apply { isDaemon = true } }
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -86,6 +87,19 @@ class TerminalVue(ctx: Context) : FrameLayout(ctx), SurfaceHolder.Callback {
         attente.setTextColor(Color.argb(200, 255, 255, 255)); attente.textSize = 26f; attente.gravity = Gravity.CENTER
         attente.setBackgroundColor(Color.BLACK)
         addView(attente, LayoutParams(-1, -1))
+        // bouton « Accueil » toujours visible, grand et lisible : l'accueil de Ma Maison vient sur cette tablette
+        val d = ctx.resources.displayMetrics.density
+        val accueil = android.widget.Button(ctx)
+        accueil.text = "Accueil"; accueil.isAllCaps = false; accueil.textSize = 22f; accueil.setTextColor(Color.WHITE)
+        accueil.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 18 * d; setColor(Color.argb(210, 30, 60, 110)); setStroke((2 * d).toInt(), Color.argb(230, 255, 255, 255)) }
+        accueil.setOnClickListener {
+            Log.i(ETIQ, "terminal : bouton Accueil touché")
+            retour.ajouter(accueil.x + accueil.width / 2f, accueil.y + accueil.height / 2f, true)
+            Mur.client?.envoyer(JSONObject().put("t", "menu"))
+        }
+        val lp = LayoutParams((150 * d).toInt(), (64 * d).toInt(), Gravity.BOTTOM or Gravity.START)
+        lp.setMargins((16 * d).toInt(), 0, 0, (16 * d).toInt())
+        addView(accueil, lp)
         sv.holder.addCallback(this)
         sv.setOnTouchListener { _, e -> envoyerToucher(e); true }
     }
@@ -114,11 +128,15 @@ class TerminalVue(ctx: Context) : FrameLayout(ctx), SurfaceHolder.Callback {
 
     private fun boucle() {
         while (actif) {
-            val adr = Mur.client?.adresseCourante?.first
-            if (adr == null) { montrerAttente(true); dormir(500); continue }
+            val adr0 = Mur.client?.adresseCourante?.first
+            if (adr0 == null) { montrerAttente(true); dormir(500); continue }
+            // essais : adresse du flux imposée (appareils virtuels reliés par redirection de ports) ; sinon le chef, port 47960
+            val imposee = context.getSharedPreferences("entiti", Context.MODE_PRIVATE).getString("flux_adresse", "") ?: ""
+            val adr = if (imposee.contains(":")) imposee.substringBefore(":") else adr0
+            val port = if (imposee.contains(":")) imposee.substringAfter(":").toIntOrNull() ?: RenduChef.PORT else RenduChef.PORT
             try {
                 val s = Socket()
-                s.connect(InetSocketAddress(adr, RenduChef.PORT), 3000)
+                s.connect(InetSocketAddress(adr, port), 3000)
                 s.tcpNoDelay = true
                 s.soTimeout = 6000   // le chef répète l'image au moins 10 fois par seconde : 6 s de silence = liaison morte
                 socket = s
@@ -247,7 +265,7 @@ class TerminalVue(ctx: Context) : FrameLayout(ctx), SurfaceHolder.Callback {
         val num = if (masque == MotionEvent.ACTION_MOVE) 0 else ++seq
         if (num > 0) synchronized(envois) { envois[num] = SystemClock.uptimeMillis(); if (envois.size > 40) envois.remove(envois.keys.minOrNull()) }
         val o = JSONObject().put("t", "touch").put("a", masque).put("i", e.actionIndex).put("n", if (masque == MotionEvent.ACTION_MOVE) seq else num).put("p", a)
-        Thread { ecrire(o.toString()) }.start()
+        envoi.execute { ecrire(o.toString()) }   // un seul fil, dans l'ordre : aucun toucher perdu ni déséquilibré
     }
 
     /** Essai (adb) : un doigt posé puis levé au même endroit. */

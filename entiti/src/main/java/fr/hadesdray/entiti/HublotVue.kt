@@ -33,7 +33,7 @@ class HublotVue(ctx: Context, private val moteur: MurMoteur) : GLSurfaceView(ctx
         if (k != "m") Log.i("EntitiGeste", "hublot : doigt " + k + " sur " + moi.nom)
         val a = MurGeo.versMur(moi, e.x.toDouble(), e.y.toDouble())
         Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]).put("ts", e.eventTime)
-            .put("px", a[0]).put("py", a[1]).put("lx", a[0] - moi.cx).put("ly", a[1] - moi.cy))
+            .put("px", a[0]).put("py", a[1]).put("lx", a[0] - moi.cx).put("ly", a[1] - moi.cy), moteur.monId)
         return true
     }
 }

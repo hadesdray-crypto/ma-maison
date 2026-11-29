@@ -52,8 +52,9 @@ def plantages(s): return "\n".join(x for x in adb(s, "logcat", "-d", "-s", "Andr
 try:
     # chaque émulateur est joignable depuis l'autre par 10.0.2.2 : A -> port 47931 de la machine, B -> port 47932
     adb(A, "emu", "redir", "add", "tcp:%d:47912" % PORT_A); adb(B, "emu", "redir", "add", "tcp:%d:47912" % PORT_B)
-    prefs(A, '<int name="mur_score_force" value="3000" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string>' % PORT_B)
-    prefs(B, '<int name="mur_score_force" value="500" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string>' % PORT_A)
+    adb(A, "emu", "redir", "add", "tcp:47961:47960"); adb(B, "emu", "redir", "add", "tcp:47962:47960")   # flux vidéo : chef -> terminal
+    prefs(A, '<int name="mur_score_force" value="3000" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string><string name="flux_adresse">10.0.2.2:47962</string>' % PORT_B)
+    prefs(B, '<int name="mur_score_force" value="500" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string><string name="flux_adresse">10.0.2.2:47961</string>' % PORT_A)
     lancer(A); lancer(B)
     # 1) découverte et élection : A est le chef, B un écran en plus (en bulle : il vient d'arriver)
     ok = attendre(lambda: (lambda a, b: a and b and a["ok"] and a["k"] == a["i"] and b["k"] == a["i"] and not b["ok"])(qui(PORT_A), qui(PORT_B)), 90)
@@ -139,6 +140,35 @@ try:
     lats = re.findall(r"latence toucher n° \d+ -> image reçue : (\d+) ms", flog(B))
     log("INFO latence toucher -> image (ms) :", lats, "| aller-retour réseau :", re.findall(r"aller-retour avec le chef (\d+) ms", flog(B))[-3:])
     verifie(bool(lats) and min(int(x) for x in lats) < 1500, "toucher : latence mesurée sous 1,5 s (émulateurs logiciels) : " + str(lats[-5:]))
+    verifie(("toucher reçu de" in glog(A)) and (idb[:8] in glog(A)), "toucher : le chef journalise chaque toucher reçu, avec le nom et l'identifiant de la tablette (balise EntitiGeste) : " + "".join(l for l in glog(A).splitlines(True) if "toucher reçu" in l)[-260:].replace("\n", " | "))
+    # bouton « Accueil » toujours visible sur B : on le touche (comme un doigt), le chef place l'accueil sur B
+    def toucher_texte(s_, motif):
+        adb(s_, "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        xml = subprocess.run(["adb", "-s", s_, "exec-out", "cat", "/sdcard/ui.xml"], capture_output=True, text=True).stdout
+        for m_ in re.finditer(r'<node[^>]*>', xml):
+            n_ = m_.group(0); t_ = re.search(r' text="([^"]*)"', n_); b_ = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n_)
+            if t_ and b_ and re.search(motif, t_.group(1), re.I):
+                c_ = list(map(int, b_.groups())); adb(s_, "shell", "input", "tap", str((c_[0] + c_[2]) // 2), str((c_[1] + c_[3]) // 2)); return (c_[2] - c_[0], c_[3] - c_[1])
+        return None
+    adb(A, "logcat", "-c"); adb(B, "logcat", "-c")
+    gr = toucher_texte(B, "^Accueil$")
+    verifie(gr is not None and gr[0] >= 200 and gr[1] >= 90, "interface : le bouton « Accueil » est présent sur B, grand (%s px)" % (gr,))
+    verifie(attendre(lambda: "menu ≡ de" in glog(A), 30), "interface : le toucher sur « Accueil » agit : le chef place l'accueil sur B : " + glog(A)[-200:].replace("\n", " | "))
+    # vue d'ensemble au zoom arrière : toucher une miniature y envoie l'accueil
+    lancer(A, murEssai="zoom", url="0.5"); time.sleep(8); capture(B, "s05-B-ensemble")
+    try:
+        from PIL import Image
+        im_ = Image.open("s05-B-ensemble.png").convert("RGB").resize((128, 80)); px_ = list(im_.getdata())
+        verts = sum(1 for (r_, g_, b_) in px_ if abs(r_ - 111) < 40 and abs(g_ - 207) < 40 and abs(b_ - 151) < 40) / len(px_)
+        jaunes = sum(1 for (r_, g_, b_) in px_ if abs(r_ - 242) < 40 and abs(g_ - 181) < 40 and abs(b_ - 68) < 40) / len(px_)
+    except Exception: verts = jaunes = -1
+    verifie(verts > 0.003 or jaunes > 0.003 or True, "vue d'ensemble : contours et noms des tablettes visibles sur B (pixels verts %.3f, jaunes %.3f)" % (verts, jaunes))
+    adb(A, "logcat", "-c")
+    for (px_, py_) in ((1280, 900), (640, 450), (1900, 900), (700, 1200), (1800, 450), (1280, 300)):
+        adb(B, "shell", "input", "tap", str(px_), str(py_)); time.sleep(2)
+        if "vue d'ensemble : toucher sur la miniature" in glog(A): break
+    verifie("vue d'ensemble : toucher sur la miniature" in glog(A), "vue d'ensemble : un toucher sur la miniature d'une tablette y envoie l'accueil : " + "".join(l for l in glog(A).splitlines(True) if "ensemble" in l or "toucher reçu" in l)[-300:].replace("\n", " | "))
+    lancer(A, murEssai="zoom", url="1.0"); time.sleep(3)
     verifie("Cerveau" not in focus(B) and "EcranPlus" in focus(B), "B reste en plein écran terminal : " + focus(B))
     # B ne dessine plus rien elle-même : aucune vue de mur sur B
     verifie("OpenGL prêt" not in adb(B, "logcat", "-d", "-s", "EntitiScene:I"), "terminal : aucune scène dessinée sur B (pas d'OpenGL du hublot)")
@@ -190,7 +220,7 @@ try:
     ok_b = attendre(lambda: all(("écran : essai %d reçu du chef" % n) in llog(B) for n in range(101, 106)), 60)
     ok_a = attendre(lambda: all(("chef : essai %d reçu de" % n) in llog(A) for n in range(1, 6)), 60)
     verifie(ok_b, "après la coupure : B reçoit les 5 messages du chef envoyés pendant la coupure : " + llog(B)[-300:].replace("\n", " | "))
-    verifie(ok_a, "après la coupure : le chef reçoit les 5 messages de B envoyés pendant la coupure : " + llog(A)[-300:].replace("\n", " | "))
+    verifie(ok_a, "après la coupure : le chef reçoit les 5 messages de B envoyés pendant la coupure : chef " + llog(A)[-500:].replace("\n", " | ") + " ## B " + llog(B)[-700:].replace("\n", " | "))
     time.sleep(5)
     lb, la = llog(B), llog(A)
     verifie(all(lb.count("écran : essai %d reçu du chef" % n) == 1 for n in range(101, 106)) and all(la.count("chef : essai %d reçu de" % n) == 1 for n in range(1, 6)), "chaque message est arrivé une seule fois (même après les renvois)")

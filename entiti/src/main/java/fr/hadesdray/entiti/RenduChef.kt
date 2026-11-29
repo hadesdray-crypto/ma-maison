@@ -55,6 +55,10 @@ object RenduChef {
 
     fun nombre(): Int = sessions.size
 
+    /** État de la tablette vu du chef : « connectée », « en retard » (rien d'affiché ou latence élevée), ou vide si absente. */
+    private val etats = ConcurrentHashMap<String, String>()
+    fun etat(id: String): String = etats[id] ?: ""
+
     @Synchronized fun demarrer(ctx: Context) {
         if (actif) return
         actif = true
@@ -226,6 +230,7 @@ object RenduChef {
                 // vérification continue : la tablette affiche-t-elle et répond-elle ?
                 if (imagesEnvoyees > 20 && affTerminal == affPrec) rienAffiche++ else rienAffiche = 0
                 affPrec = affTerminal
+                etats[id] = if (rienAffiche > 0 || (latMoy > 800 && latNb >= 3)) "en retard" else "connectée"
                 if (rienAffiche == 2) relancer(1) else if (rienAffiche == 5) relancer(2)
                 Log.i(ETIQ, "chef : tablette " + nom + " (" + id + ") : relié, affiche " + affTerminal + " images, " + imagesEnvoyees + " images envoyées (" + cles + " clés), " + abandons + " abandonnées, " + (octets / 1024) + " Ko, débit " + (debit / 1000) + " kbit/s, touchers rejoués " + touchers + ", latence toucher->image " + (if (latMoy >= 0) latMoy.toString() + " ms (" + latNb + " mesures)" else "pas encore mesurée") + (if (rienAffiche > 0) ", ATTENTION : rien d'affiché depuis " + rienAffiche * 5 + " s" else ", état : bon"))
                 if (abandonsRecents > 0) { debit = Math.max(500_000, debit * 3 / 4); regler(); Log.i(ETIQ, "chef : réseau lent pour " + nom + ", qualité baissée (jamais abandonnée), débit réduit à " + (debit / 1000) + " kbit/s") }
@@ -312,7 +317,7 @@ object RenduChef {
             if (!vivant) return
             vivant = false
             Log.i(ETIQ, "chef : flux de $id arrêté ($raison)")
-            if (sessions[id] === this) sessions.remove(id)
+            if (sessions[id] === this) { sessions.remove(id); etats.remove(id) }
             try { s.close() } catch (e: Exception) { }
             ui.post {
                 try { pres?.dismiss() } catch (e: Throwable) { }

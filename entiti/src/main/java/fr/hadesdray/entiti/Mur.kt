@@ -203,9 +203,9 @@ object Mur {
     }
 
     /** Toucher sur n'importe quel écran : transmis au chef, qui tient l'état unique du bureau. */
-    fun envoyerPointeur(o: JSONObject) {
+    fun envoyerPointeur(o: JSONObject, source: String? = null) {
         val ch = chef
-        if (ch != null) { o.put("src", ch.monId); ch.pointeur(o); return }
+        if (ch != null) { o.put("src", source ?: ch.monId); ch.pointeur(o); return }
         client?.envoyer(o)
     }
 }
@@ -1072,6 +1072,13 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     /** Un toucher : « d » (appui), « m » (déplacement), « u » (relâché), en mm dans le repère du mur. */
     fun pointeur(o: JSONObject) {
+        // chaque toucher reçu par le chef est journalisé (balise EntitiGeste) : preuve de la chaîne tablette -> chef sur les vrais appareils
+        val kk = o.optString("k")
+        if (kk != "m") Log.i("EntitiGeste", "chef : toucher reçu de " + (plan.firstOrNull { it.id == o.optString("src", monId) }?.nom ?: "tablette inconnue") + " (" + o.optString("src", monId).take(8) + ") : " + (when (kk) { "d" -> "doigt posé"; "u" -> "doigt levé"; "c" -> "pincement"; else -> kk }) + " en " + Math.round(o.optDouble("x")) + ", " + Math.round(o.optDouble("y")) + " mm")
+        pointeur2(o)
+    }
+
+    private fun pointeur2(o: JSONObject) {
         if (moteur.scene != "bureau" && o.optString("k") != "c") { toucherScene(o.optString("k"), o.optString("src", monId), o.optDouble("x"), o.optDouble("y"), o); return }
         val b = bureau ?: return
         val x = o.optDouble("x"); val y = o.optDouble("y")
@@ -1170,6 +1177,11 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 }
                 val f = glisse
                 if (f == null) {
+                    // vue d'ensemble (zoom arrière) : toucher une tablette y amène l'accueil et remet la vue normale
+                    if (!bouge && moteur.zoom < 0.999) {
+                        val cible = plan.firstOrNull { val r = it.actif(); !it.detache && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3] }
+                        if (cible != null) { Log.i("EntitiGeste", "vue d'ensemble : toucher sur la miniature de " + cible.nom + " : l'accueil y est envoyé"); Journal.ajouter("Vue d'ensemble : accueil envoyé sur " + cible.nom); menuSur(cible.id); return }
+                    }
                     if (!bouge && doubleTap.tapote(-2, x, y, now)) {
                         Log.i("EntitiZoom", "double toucher sur le fond : retour à la vue normale")
                         Journal.ajouter("Double toucher sur le fond : zoom remis à 1")
