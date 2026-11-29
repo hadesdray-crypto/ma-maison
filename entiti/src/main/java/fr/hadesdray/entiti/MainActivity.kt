@@ -95,13 +95,15 @@ class MainActivity : Activity() {
         if (isFinishing || !::hote.isInitialized) return
         brancherMur()
         majMurCouche()
-        if (Mur.estEcran() && Mur.moteur?.lie == true && Mur.mode(this) == "rassembler") try { startActivity(Intent(this, EcranPlusActivity::class.java)) } catch (e: Throwable) { }
+        if (Mur.estEcran() && Mur.moteur?.lie == true && Mur.mode(this) == "rassembler" && !Mur.reveilSuspendu()) try { startActivity(Intent(this, EcranPlusActivity::class.java)) } catch (e: Throwable) { }
         accueil()
     }
 
     override fun onResume() {
         super.onResume()
         if (::hote.isInitialized) appliquerEcran()
+        // ouvrir Entiti ici l'ouvre sur toutes les tablettes (réveil à distance)
+        ui.postDelayed({ if (!isFinishing) Mur.annoncerOuverture(applicationContext) }, 2500)
     }
 
     override fun onWindowFocusChanged(a: Boolean) { super.onWindowFocusChanged(a); if (a && ::hote.isInitialized) appliquerEcran() }
@@ -195,6 +197,7 @@ class MainActivity : Activity() {
             "fermer" -> ch.fermerMedias()
             "separer", "rassembler" -> ch.fixerMode(a)
             "identifier" -> ch.identifier()
+            "reveil" -> ch.reveil()
             "detacher" -> ch.detacher(u, "essai")
             "integrer" -> ch.integrerEcran(u)
             "flux" -> ch.ouvrirFlux(u, "PC d'essai")

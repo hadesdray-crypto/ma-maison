@@ -83,10 +83,14 @@ class EcranPlusActivity : Activity() {
         dialogue?.dismiss()
         dialogue = AlertDialog.Builder(this)
             .setTitle("Écran en plus")
-            .setMessage("Séparer : chaque tablette redevient indépendante (Ma Maison complète).\nQuitter ce mode : cette tablette ne fait plus partie du mur.")
+            .setMessage("Séparer : chaque tablette redevient indépendante (Ma Maison complète).\nRéglages d'Entiti : ouvre la page des réglages sur cette tablette.\nQuitter ce mode : cette tablette ne fait plus partie du mur.")
             .setPositiveButton("Séparer") { _, _ -> Mur.demander("separer") }
             .setNeutralButton("Quitter ce mode") { _, _ -> Mur.quitterRole(applicationContext); finish() }
-            .setNegativeButton("Annuler", null)
+            .setNegativeButton("Réglages d'Entiti") { _, _ ->
+                Mur.suspendreReveil(180000)
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                finish()
+            }
             .show()
     }
 

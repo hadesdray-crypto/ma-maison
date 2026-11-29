@@ -215,6 +215,35 @@ class ReglagesActivity : Activity() {
         texte(c, "Santé de chaque tablette", 18f, cAccent)
         tSante = texte(c, "", 14f, cTexte)
 
+        // ----- veille et réveil -----
+        texte(c, "Veille et réveil", 18f, cAccent)
+        texte(c, "Entiti démarre toute seule avec la tablette et reste discret en fond (la liaison reste vivante écran éteint si la tablette est branchée). Ouvrir Entiti sur une tablette l'ouvre sur toutes les autres.", 14f)
+        val reveil = prefs.getBoolean("mur_reveil", true)
+        bouton(c, if (reveil) "Ouvrir Entiti ici l'ouvre partout : oui (toucher pour changer)" else "Ouvrir Entiti ici l'ouvre partout : non (toucher pour changer)") { prefs.edit().putBoolean("mur_reveil", !reveil).apply(); construire() }
+        val veille = prefs.getBoolean("mur_veille_active", true)
+        bouton(c, if (veille) "Garder la liaison écran éteint : oui (toucher pour changer)" else "Garder la liaison écran éteint : non (toucher pour changer)") {
+            prefs.edit().putBoolean("mur_veille_active", !veille).apply()
+            Dormance.ajuster(this)
+            construire()
+        }
+        if (ch != null) bouton(c, "Réveiller toutes les tablettes maintenant") { ch.reveil(); msg("Réveil envoyé.") }
+        bouton(c, "Rester joignable en veille : autoriser Entiti à ignorer l'économie d'énergie") {
+            try { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName"))) }
+            catch (e: Throwable) { msg("Réglage indisponible sur cette tablette.") }
+        }
+
+        // ----- auto-test -----
+        texte(c, "Auto-test et rapport de santé", 18f, cAccent)
+        texte(c, "Toutes les 10 secondes, Entiti vérifie sa liaison, sa mémoire et son Wi-Fi, et répare ce qu'il peut (c'est écrit dans le journal). Tu peux aussi lancer l'auto-test à la main.", 14f)
+        val tTest = texte(c, "Touche le bouton pour voir le rapport.", 14f, cTexte)
+        bouton(c, "Lancer l'auto-test maintenant") {
+            tTest.text = "Auto-test en cours…"
+            Thread {
+                val l = AutoSoin.test(this)
+                runOnUiThread { tTest.text = l.joinToString("\n") { (if (it.ok) "OK    " else "À RÉPARER    ") + it.texte } }
+            }.start()
+        }
+
         // ----- journal -----
         texte(c, "Journal", 18f, cAccent)
         tJournal = texte(c, "", 13f, cGris)

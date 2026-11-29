@@ -90,6 +90,8 @@ object Proximite {
         mesures.clear()
     }
 
+    fun etat(): String = if (actif) "actif, " + mesures.size + " tablette(s) entendue(s)" else if (ctx != null && !permis(ctx!!)) "non autorisé (la qualité du Wi-Fi sert de distance)" else "indisponible sur cette tablette (la qualité du Wi-Fi sert de distance)"
+
     /** Distance estimée en mètres d'après le signal reçu (affaiblissement en espace libre, approximatif). */
     fun distance(rssi: Double): Double = Math.pow(10.0, (-59.0 - rssi) / (10 * 2.2))
 

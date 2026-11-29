@@ -99,6 +99,7 @@ object Mur {
         when (o.optString("t")) {
             "ok", "mode" -> { appliquerMode(c, o.optString(if (o.optString("t") == "ok") "mode" else "m", "rassembler")); signalerRole() }
             "quitter" -> quitterRole(c)
+            "reveil" -> reveiller(c)
         }
     }
 
@@ -113,7 +114,50 @@ object Mur {
         val i = if (m == "bulle") Intent(c, MainActivity::class.java)
         else if (m == "separer") (c.packageManager.getLaunchIntentForPackage("fr.hadesdray.mamaison") ?: Intent(c, MainActivity::class.java).putExtra("separe", true))
         else Intent(c, EcranPlusActivity::class.java)
-        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Throwable) { }
+        ouvrirDepuisFond(c, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    /**
+     * Ouvre une page même si Entiti est en veille. Depuis Android 10, une appli en fond ne peut plus ouvrir une page directement :
+     * une notification « plein écran » prend alors le relais (elle allume l'écran et ouvre la page).
+     */
+    fun ouvrirDepuisFond(c: Context, i: Intent) {
+        try { c.startActivity(i) } catch (e: Throwable) { }
+        if (Build.VERSION.SDK_INT >= 29) try {
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.createNotificationChannel(android.app.NotificationChannel("reveil", "Ouverture du grand écran", android.app.NotificationManager.IMPORTANCE_HIGH))
+            val pi = android.app.PendingIntent.getActivity(c, 7, i, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            val n = android.app.Notification.Builder(c, "reveil").setContentTitle("Entiti").setContentText("Ouverture du grand écran")
+                .setSmallIcon(R.mipmap.ic_launcher).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true).build()
+            nm.notify(8, n)
+            ui.postDelayed({ try { nm.cancel(8) } catch (e: Throwable) { } }, 8000)
+        } catch (e: Throwable) { }
+    }
+
+    // ----- réveil : ouvrir Entiti sur une tablette l'ouvre sur toutes -----
+
+    @Volatile var dernierReveil = 0L
+    @Volatile var reveilSuspenduJusqua = 0L
+    fun reveilSuspendu(): Boolean = System.currentTimeMillis() < reveilSuspenduJusqua
+    fun suspendreReveil(ms: Long) { reveilSuspenduJusqua = System.currentTimeMillis() + ms }
+
+    /** Appelée quand Entiti s'ouvre ici : le chef prévient toutes les tablettes (pas plus d'une fois toutes les 20 secondes). */
+    fun annoncerOuverture(c: Context) {
+        val app = c.applicationContext
+        if (role(app).isEmpty() || !prefs(app).getBoolean("mur_reveil", true) || reveilSuspendu()) return
+        val now = System.currentTimeMillis()
+        if (now - dernierReveil < 20000) return
+        dernierReveil = now
+        val ch = chef
+        if (ch != null) ui.post { ch.reveil() } else client?.envoyer(JSONObject().put("t", "reveil"))
+    }
+
+    /** Une tablette en veille reçoit « réveil » du chef : elle ouvre la page qui correspond à son état (grand écran, Ma Maison, bulle). */
+    private fun reveiller(c: Context) {
+        if (!prefs(c).getBoolean("mur_reveil", true) || reveilSuspendu()) return
+        val m = moteur
+        Journal.ajouter("Réveil demandé par le chef")
+        lancerSelonMode(c, if (m?.estBulle == true) "bulle" else mode(c))
     }
 
     /** L'écran en plus quitte son rôle (appui long caché ou ordre du chef) : retour à Ma Maison normale. */
@@ -263,6 +307,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 l.envoyer(JSONObject().put("t", "evs").put("l", a))
             }
         }
+        // une tablette faible (puissance basse) ou qui a déjà peiné démarre avec des effets allégés
+        if (niveaux[id] == null) niveaux[id] = Math.max(prefs.getInt("mur_niv_$id", 0), if ((Reunion.voisins[id]?.score ?: 9999) < 900) 1 else 0)
         l.envoyer(JSONObject().put("t", "qualite").put("niv", niveau(id)))
         diffuserPlan()
     }
@@ -279,6 +325,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
             "toucher" -> pointeur(o)
             "demande" -> fixerMode(o.optString("m"))
             "sante" -> { o.put("_t", moteur.maintenant()); sante[l.id] = o }
+            "reveil" -> reveil()
         }
     }
 
@@ -424,6 +471,12 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     }
 
     fun identifier() { tous(JSONObject().put("t", "id").put("on", true)) }
+
+    /** Réveil à distance : toutes les tablettes reliées ouvrent Entiti (grand écran, Ma Maison ou bulle selon leur état). */
+    fun reveil() {
+        srv.diffuser(JSONObject().put("t", "reveil"))
+        Journal.ajouter("Réveil envoyé à toutes les tablettes")
+    }
 
     fun spectre(b: FloatArray) {
         val a = JSONArray(); for (v in b) a.put((Math.round(v * 100) / 100.0))
@@ -726,6 +779,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     private fun appliquerNiveau(id: String, niv: Int) {
         niveaux[id] = niv
+        if (nivFixe() == null) prefs.edit().putInt("mur_niv_$id", niv).apply()   // la tablette s'en souvient pour la prochaine fois
         if (id == monId) moteur.qualiteEffets = niv else srv.envoyerA(id, JSONObject().put("t", "qualite").put("niv", niv))
     }
 
@@ -745,7 +799,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 else if (f >= 24) { fluides[id] = (fluides[id] ?: 0) + 1; lentes[id] = 0 }
                 else { lentes[id] = 0; fluides[id] = 0 }
                 if ((lentes[id] ?: 0) >= 3 && niv < 3) { niv++; lentes[id] = 0 }
-                if ((fluides[id] ?: 0) >= 8 && niv > 0) { niv--; fluides[id] = 0 }
+                val plancher = if ((Reunion.voisins[id]?.score ?: 9999) < 900) 1 else 0   // une tablette faible garde des effets allégés
+                if ((fluides[id] ?: 0) >= 8 && niv > plancher) { niv--; fluides[id] = 0 }
             }
             if (niv != avant || (fixe != null && (id == monId && moteur.qualiteEffets != niv))) {
                 appliquerNiveau(id, niv)

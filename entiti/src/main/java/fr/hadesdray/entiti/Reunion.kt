@@ -148,6 +148,7 @@ object Reunion {
         Thread({ boucleBalise() }, "reunion-balise").apply { isDaemon = true }.start()
         Thread({ boucleSondes() }, "reunion-sondes").apply { isDaemon = true }.start()
         Thread({ boucleChoix() }, "reunion-choix").apply { isDaemon = true }.start()
+        Thread({ boucleSoin() }, "reunion-soin").apply { isDaemon = true }.start()
         annoncerNsd()
         chercherNsd()
         Proximite.demarrer(a)
@@ -161,6 +162,7 @@ object Reunion {
         actif = false
         try { udp?.close() } catch (e: Exception) { }
         Proximite.arreter()
+        Dormance.liberer()
         try { nsdReg?.let { nsd?.unregisterService(it) } } catch (e: Exception) { }
         try { nsdDec?.let { nsd?.stopServiceDiscovery(it) } } catch (e: Exception) { }
         nsdReg = null; nsdDec = null
@@ -175,6 +177,25 @@ object Reunion {
     }
 
     val enMarche: Boolean get() = actif
+    val udpActif: Boolean get() = udp != null
+
+    /** Redémarre le serveur de liaison (auto-réparation) : les écrans se reconnectent tout seuls. */
+    fun relancerServeur() {
+        val s = serveur ?: return
+        s.arreter()
+        Thread.sleep(300)
+        s.demarrer()
+    }
+
+    private fun econome(): Boolean = app?.let { !Dormance.ecranAllume(it) } ?: false
+
+    private fun boucleSoin() {
+        dormir(8000)
+        while (actif) {
+            try { app?.let { AutoSoin.cycle(it) } } catch (e: Throwable) { Log.i(ETIQUETTE, "soin : $e") }
+            dormir(10000)
+        }
+    }
 
     // ---------------------------------------------------------------- ce que je dis de moi
 
@@ -198,7 +219,7 @@ object Reunion {
 
     // ---------------------------------------------------------------- ce que je sais des autres
 
-    private fun majVoisin(o: JSONObject, hote: String, now: Long) {
+    private fun majVoisin(o: JSONObject, hote: String, now: Long, portVu: Int = 0) {
         val id = o.optString("i")
         if (id.isEmpty() || id == idMoi()) return
         var v = voisins[id]
@@ -207,7 +228,8 @@ object Reunion {
             voisins[id] = v
             Log.i(ETIQUETTE, "voisin trouve : " + v.nom + " puissance " + v.score + " (" + hote + ")")
         }
-        v.nom = o.optString("n", v.nom); v.score = o.optInt("s", v.score); v.adresse = hote; v.port = o.optInt("p", v.port); v.vuLe = now
+        // le port interrogé est le bon (il peut être redirigé) ; pour une annonce reçue, c'est celui que la tablette annonce
+        v.nom = o.optString("n", v.nom); v.score = o.optInt("s", v.score); v.adresse = hote; v.port = if (portVu > 0) portVu else o.optInt("p", v.port); v.vuLe = now
         v.eligible = o.optBoolean("e", true); v.cg = o.optInt("g"); v.cid = o.optString("c"); v.chefVu = o.optString("k"); v.role = o.optString("r")
         v.version = o.optInt("v"); v.qualite = o.optInt("q", 100)
         if (Election.emporte(cg, cid, v.cg, v.cid)) {
@@ -215,21 +237,21 @@ object Reunion {
             prefs().edit().putInt("mur_cg", cg).putString("mur_cid", cid).apply()
             Log.i(ETIQUETTE, "choix du chef reçu : " + (if (cid.isEmpty()) "automatique" else cid) + " (generation $cg)")
         }
-        connues["$hote:" + v.port] = now
+        if (portVu == 0) connues["$hote:" + v.port] = now
     }
 
     /** Interroge une adresse (TCP « qui ») : renvoie sa fiche, ou null si personne n'y répond comme une tablette Entiti. */
-    fun interroger(hote: String, port: Int, delaiConnexion: Int = 500): Boolean {
+    fun interroger(hote: String, port: Int, delaiConnexion: Int = 500, delaiLecture: Int = 1500): Boolean {
         return try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(hote, port), delaiConnexion)
-                s.soTimeout = 1500
+                s.soTimeout = delaiLecture
                 s.tcpNoDelay = true
                 val w = s.getOutputStream()
                 w.write("{\"t\":\"qui\"}\n".toByteArray(Charsets.UTF_8)); w.flush()
                 val ligne = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8)).readLine()
                 val o = if (ligne == null) null else JSONObject(ligne)
-                if (o != null && o.optString("t") == "moi") { majVoisin(o, hote, maintenant()); true } else false
+                if (o != null && o.optString("t") == "moi") { majVoisin(o, hote, maintenant(), port); true } else false
             }
         } catch (e: Exception) { false }
     }
@@ -246,7 +268,7 @@ object Reunion {
                     for (ad in MurProto.diffusions(a)) try { d.send(DatagramPacket(b, b.size, ad, MurProto.PORT_UDP)) } catch (e: Exception) { }
                 }
             } catch (e: Throwable) { }
-            dormir(2000)
+            dormir(if (econome()) 3000 else 2000)
         }
     }
 
@@ -383,7 +405,7 @@ object Reunion {
                 val attente = if (nbBalayages == 0) 6000L else 30000L
                 if (seul && now - Math.max(debut, dernierBalayage) > attente) balayer()
             } catch (e: Throwable) { }
-            dormir(4000)
+            dormir(if (econome()) 6000 else 4000)
         }
     }
 
@@ -415,7 +437,7 @@ object Reunion {
     private fun boucleChoix() {
         while (actif) {
             try { choisirEtAppliquer() } catch (e: Throwable) { Log.i(ETIQUETTE, "choix : $e") }
-            dormir(1000)
+            dormir(if (econome()) 2000 else 1000)
         }
     }
 

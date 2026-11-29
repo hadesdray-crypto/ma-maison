@@ -173,7 +173,12 @@ object MurGeo {
         if (l.isEmpty()) { e.cx = x; e.cy = y; e.detache = false; return 2 }
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
         for (o in l) { val a = o.externe(marge); x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[2]); y1 = Math.max(y1, a[3]) }
-        val d = doubleArrayOf(Math.abs(x - x0), Math.abs(y - y0), Math.abs(x - x1), Math.abs(y - y1))
+        // distance du point lâché à chacun des quatre bords (segments), qu'il soit dans le mur ou à côté
+        fun seg(ax: Double, ay: Double, bx: Double, by: Double): Double {
+            val px = x.coerceIn(Math.min(ax, bx), Math.max(ax, bx)); val py = y.coerceIn(Math.min(ay, by), Math.max(ay, by))
+            return Math.hypot(x - px, y - py)
+        }
+        val d = doubleArrayOf(seg(x0, y0, x0, y1), seg(x0, y0, x1, y0), seg(x1, y0, x1, y1), seg(x0, y1, x1, y1))
         var c = 2
         for (i in 0..3) if (d[i] < d[c] - 1e-9) c = i
         e.detache = false

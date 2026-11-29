@@ -16,6 +16,7 @@ class FluxPc(private val url: String, private val surImage: () -> Unit) {
     @Volatile var enLigne = false
     @Volatile private var actif = true
     @Volatile var reduction = 1   // 2 ou 4 sur une tablette faible : images plus petites, plus légères
+    @Volatile var minimum = 1     // imposé quand les effets sont allégés sur cette tablette
 
     init { Thread({ boucle() }, "flux-pc").apply { isDaemon = true }.start() }
 
@@ -39,7 +40,7 @@ class FluxPc(private val url: String, private val surImage: () -> Unit) {
                     image = bm; enLigne = true; derniere = t
                     surImage()
                     val coute = System.currentTimeMillis() - t
-                    reduction = if (coute > 90 && reduction < 4) reduction * 2 else if (coute < 25 && reduction > 1) reduction / 2 else reduction
+                    reduction = Math.max(minimum, if (coute > 90 && reduction < 4) reduction * 2 else if (coute < 25 && reduction > 1) reduction / 2 else reduction)
                 }
             } catch (x: Exception) {
             } finally { enLigne = false; try { c?.disconnect() } catch (x: Exception) { } }

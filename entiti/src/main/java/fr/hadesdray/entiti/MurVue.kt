@@ -205,6 +205,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
 
     private fun fluxPc(cv: Canvas, f: Fenetre, c: DoubleArray) {
         val fl = flux[f.url]
+        fl?.minimum = if (moteur.qualiteEffets >= 2) 2 else 1
         val bm = fl?.image
         if (bm == null) { ecrire(cv, if (fl?.enLigne == true) "Image en route…" else "Connexion à l'écran distant…", ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat(), 6f, Color.WHITE, Paint.Align.CENTER); return }
         val q = MurGeo.contenu(c, bm.width.toDouble() / bm.height, f.remplir)
@@ -248,7 +249,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
     private fun charger(idx: Int, courante: Boolean) {
         charge = true
         val lien = urls.getOrNull(idx) ?: run { charge = false; return }
-        val cible = 1600
+        val cible = Sante.cibleImage(moteur.qualiteEffets)
         val cle = cleUrls
         thread {
             val o = Reseau.octets(lien, 20000)

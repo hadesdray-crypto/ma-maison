@@ -33,6 +33,13 @@ object Sante {
     private var depuis = SystemClock.elapsedRealtime()
     @Volatile private var dernierFps = 0
 
+    /** Taille maximale des photos décodées : plus petite sur une tablette à mémoire courte ou aux effets allégés (auto-amélioration). */
+    fun cibleImage(niveau: Int): Int {
+        val tas = Runtime.getRuntime().maxMemory() / (1024 * 1024)
+        val base = if (tas < 100) 1024 else if (tas < 200) 1280 else 1600
+        return if (niveau >= 2) Math.min(base, 1024) else base
+    }
+
     /** Appelée à chaque image dessinée. */
     @Synchronized fun image() { images++ }
 

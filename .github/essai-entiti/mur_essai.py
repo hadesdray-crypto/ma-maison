@@ -39,9 +39,14 @@ def pos_ligne(f, i):
     return (c[0] + 30, c[1] + ENTETE + (i % par) * RANGEE + RANGEE / 2), i // par
 
 class Lien:
-    def __init__(self, s):
+    def __init__(self, s, ping=False):
         self.s = s; self.recus = []; self.f = s.makefile("r", encoding="utf-8"); self.verrou = threading.Lock()
         self.bureau = None
+        if ping:  # comme une vraie tablette : un petit signal toutes les 4 s (le chef coupe une liaison muette depuis 20 s)
+            def battement():
+                while self.s.fileno() != -1:
+                    time.sleep(4); self.envoyer({"t": "p", "t0": int(time.monotonic() * 1000)})
+            threading.Thread(target=battement, daemon=True).start()
         self.horloge = lambda: int(time.monotonic() * 1000)
     def envoyer(self, o):
         with self.verrou:
@@ -95,7 +100,7 @@ def essai_chef():
         try: s = socket.create_connection(("127.0.0.1", 47912), 3); s.settimeout(None); break
         except Exception: time.sleep(1)
     if s is None: verifie(False, "le chef ne répond pas sur 47912"); return
-    l = Lien(s); threading.Thread(target=l.lire, daemon=True).start()
+    l = Lien(s, ping=True); threading.Thread(target=l.lire, daemon=True).start()
     l.envoyer({"t": "salut", "id": "faux1", "nom": "Faux écran", "w": 1024, "h": 600, "diag": 10.0, "v": 1})
     ok = l.attendre("ok", 15); verifie(ok is not None and ok.get("mode") == "rassembler", "le chef répond « ok » au salut, mode rassemblé")
     verifie(ok is not None and ok.get("b") is True, "une tablette jamais vue arrive en bulle (pas encore dans le grand écran)")
@@ -207,6 +212,9 @@ def essai_chef():
             e3 = [x for x in p3["ecrans"] if x["id"] == "faux1"][0]; c3 = [x for x in p3["ecrans"] if x["id"] != "faux1"][0]
             verifie(e3["cx"] < c3["cx"], "elle se place à gauche du chef, bord contre bord")
     time.sleep(2); capture("c11b-chef-bulle")
+    # --- réveil à distance : le chef prévient toutes les tablettes ---
+    l.recus.clear(); lancer(murEssai="reveil")
+    verifie(l.attendre("reveil", 8) is not None, "réveil à distance : le chef envoie « réveil » à toutes les tablettes")
     # --- santé : l'écran envoie sa santé au chef (le chef la garde pour les Réglages) ---
     l.envoyer({"t": "sante", "f": 30, "a": True, "l": 12, "m": 400, "b": 80, "c": False, "q": 0, "w": 90}); time.sleep(1)
     # --- coupure brutale d'un écran : le chef doit continuer ---
@@ -214,7 +222,7 @@ def essai_chef():
     except Exception: pass
     s.close(); time.sleep(4); capture("c12-chef-apres-depart")
     verifie(plantages() == "", "aucun plantage après le départ brutal d'un écran : " + plantages()[:200])
-    s2 = socket.create_connection(("127.0.0.1", 47912), 5); l2 = Lien(s2); threading.Thread(target=l2.lire, daemon=True).start()
+    s2 = socket.create_connection(("127.0.0.1", 47912), 5); l2 = Lien(s2, ping=True); threading.Thread(target=l2.lire, daemon=True).start()
     l2.envoyer({"t": "salut", "id": "faux1", "nom": "Faux écran", "w": 1024, "h": 600, "diag": 10.0, "v": 1})
     verifie(l2.attendre("ok", 10) is not None and l2.attendre("plan", 10) is not None, "l'écran revient et retrouve sa place")
     verifie(attendre_bureau(l2, lambda b: len(b["fen"]) > 0, 10), "l'écran qui revient reçoit le bureau en cours")
@@ -283,7 +291,7 @@ def essai_auto():
     time.sleep(3); capture("a02-auto-chef")
     verifie("MainActivity" in focus(), "devenue chef : la page d'Entiti avec le grand écran : " + focus())
     # un faux écran se présente à la nouvelle chef
-    s = socket.create_connection(("127.0.0.1", 47912), 5); lz = Lien(s); threading.Thread(target=lz.lire, daemon=True).start()
+    s = socket.create_connection(("127.0.0.1", 47912), 5); lz = Lien(s, ping=True); threading.Thread(target=lz.lire, daemon=True).start()
     lz.envoyer({"t": "salut", "id": "faux2", "nom": "Faux écran", "w": 1024, "h": 600, "diag": 10.0, "v": 2})
     verifie(lz.attendre("ok", 10) is not None, "la nouvelle chef accepte un écran en plus")
     # la tablette puissante revient : elle reprend la place de chef
