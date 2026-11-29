@@ -1,12 +1,11 @@
 {
-  "code": 6,
-  "nom": "1.4.1",
+  "code": 7,
+  "nom": "1.5.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
-    "Toute tablette trouvée rejoint le mur toute seule, placée à droite de la dernière : l'aquarium s'étend aussitôt, sans rien toucher.",
-    "Un seul chef, toujours : deux tablettes qui démarrent ensemble ne se croient plus chefs toutes les deux.",
-    "Bouton rond ≡ toujours visible sur l'écran des poissons (toucher : commandes, appui long : menu d'Entiti). Le retour ouvre le menu d'Entiti, jamais un écran vide.",
-    "Protection contre l'arrêt brutal sur les tablettes à puce MT65xx : dessin logiciel, activé tout seul si la tablette s'arrête en dessinant."
+    "Zoom du mur : pince deux doigts pour dézoomer jusqu'à voir tout le mur sur une seule tablette, puis rezoome. Le dehors est noir et sans effet ; au zoom normal chaque tablette retrouve sa vraie place.",
+    "Double toucher sur une appli : elle vient sur la tablette touchée, ajustée à son écran (ouverte en natif si elle y est installée, sinon diffusée).",
+    "Fenêtre d'appli : lance une appli d'une tablette, glisse-la d'une tablette à l'autre (barre ou appui long), lance-la d'un geste, touche-la depuis n'importe quelle tablette."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk"

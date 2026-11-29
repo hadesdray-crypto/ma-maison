@@ -603,3 +603,37 @@ object MurBureau {
         f.y = f.y.coerceIn(b[1], b[3] - BARRE)
     }
 }
+
+/**
+ * Zoom partagé du mur (tenu par le chef) : échelle s de 1 (taille réelle) jusqu'à smin (tout le mur tient sur la plus petite tablette).
+ * Un point p du mur s'affiche en q = c + (p - b) × s, où b est le centre du mur et c glisse du centre du mur (s = 1) vers le centre
+ * (ax, ay) de la tablette pincée (s = smin) : à s = 1 rien ne bouge, à smin tout le mur est sur cette tablette. Dehors : noir.
+ */
+object VueMur {
+    fun smin(plan: List<EcranMur>): Double {
+        val b = MurGeo.boite(plan)
+        val bw = Math.max(1.0, b[2] - b[0]); val bh = Math.max(1.0, b[3] - b[1])
+        var m = 1.0
+        for (e in plan) {
+            if (e.detache || !e.connecte) continue
+            val a = e.actif()
+            m = Math.min(m, 0.96 * Math.min((a[2] - a[0]) / bw, (a[3] - a[1]) / bh))
+        }
+        return m.coerceIn(0.03, 1.0)
+    }
+
+    /** Centre d'affichage c (mm) pour l'échelle s, l'ancre (ax, ay) et la boîte b du mur. */
+    fun centre(b: DoubleArray, s: Double, smin: Double, ax: Double, ay: Double): DoubleArray {
+        val t = if (smin >= 1.0) 0.0 else ((1.0 - s) / (1.0 - smin)).coerceIn(0.0, 1.0)
+        val bx = (b[0] + b[2]) / 2; val by = (b[1] + b[3]) / 2
+        return doubleArrayOf(bx + (ax - bx) * t, by + (ay - by) * t)
+    }
+
+    fun versPhysique(b: DoubleArray, s: Double, c: DoubleArray, x: Double, y: Double): DoubleArray =
+        doubleArrayOf(c[0] + (x - (b[0] + b[2]) / 2) * s, c[1] + (y - (b[1] + b[3]) / 2) * s)
+
+    fun versMur(b: DoubleArray, s: Double, c: DoubleArray, qx: Double, qy: Double): DoubleArray =
+        doubleArrayOf((b[0] + b[2]) / 2 + (qx - c[0]) / s, (b[1] + b[3]) / 2 + (qy - c[1]) / s)
+
+    fun dansLeMur(b: DoubleArray, x: Double, y: Double) = x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]
+}

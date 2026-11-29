@@ -170,3 +170,28 @@ class AppliTest {
         }
     }
 }
+
+class VueMurTest {
+    private fun t(id: String, cx: Double) = EcranMur(id, id, 1280, 800, 7.0, cx, 0.0, 0, true)
+
+    @Test fun zoomIdentiteEtMinimum() {
+        val a = t("a", 0.0); val l0 = a.actif(); val b2 = t("b", l0[2] - l0[0]); val c2 = t("c", 2 * (l0[2] - l0[0]))
+        val plan = listOf(a, b2, c2)
+        val b = MurGeo.boite(plan)
+        val mn = VueMur.smin(plan)
+        assertTrue(mn < 0.4 && mn > 0.2)
+        val c1 = VueMur.centre(b, 1.0, mn, 5.0, 5.0)
+        assertEquals((b[0] + b[2]) / 2, c1[0], 1e-9)
+        val p = VueMur.versPhysique(b, 1.0, c1, 10.0, 20.0)
+        assertEquals(10.0, p[0], 1e-9); assertEquals(20.0, p[1], 1e-9)
+        // au minimum, tout le mur tient dans la tablette-ancre (a)
+        val ca = VueMur.centre(b, mn, mn, 0.0, 0.0)
+        val q0 = VueMur.versPhysique(b, mn, ca, b[0], b[1]); val q1 = VueMur.versPhysique(b, mn, ca, b[2], b[3])
+        val ac = a.actif()
+        assertTrue(q0[0] >= ac[0] && q0[1] >= ac[1] && q1[0] <= ac[2] && q1[1] <= ac[3])
+        // aller-retour toucher
+        val r = VueMur.versMur(b, mn, ca, 3.0, 4.0); val s = VueMur.versPhysique(b, mn, ca, r[0], r[1])
+        assertEquals(3.0, s[0], 1e-9); assertEquals(4.0, s[1], 1e-9)
+        assertFalse(VueMur.dansLeMur(b, b[2] + 1, 0.0))
+    }
+}

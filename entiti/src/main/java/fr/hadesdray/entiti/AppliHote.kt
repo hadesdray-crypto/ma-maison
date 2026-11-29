@@ -149,7 +149,7 @@ object AppliHote {
                 "geste" -> geste(c, o)
                 "natif" -> natif(c, o.optString("pkg"))
                 "arreter" -> arreter(c, o.optBoolean("retour", false))
-                "proposer" -> proposer(c, o.optString("pkg"), o.optString("nom"), o.optInt("fen", -1))
+                "proposer" -> proposer(c, o.optString("pkg"), o.optString("nom"), o.optInt("fen", -1), o.optBoolean("auto", false))
             }
         } catch (e: Throwable) { Log.i(ETIQ, "appli ordre : $e") }
     }
@@ -481,8 +481,15 @@ object AppliHote {
 
     // ----- proposition « Ouvrir l'appli ici » -----
 
-    private fun proposer(c: Context, pkg: String, nom: String, fen: Int) {
-        if (c.packageManager.getLaunchIntentForPackage(pkg) == null) { Log.i(ETIQ, "appli : $pkg non installée ici, pas de proposition"); return }
+    private fun proposer(c: Context, pkg: String, nom: String, fen: Int, auto: Boolean = false) {
+        val i0 = c.packageManager.getLaunchIntentForPackage(pkg)
+        if (i0 == null) { Log.i(ETIQ, "appli : $pkg non installée ici, la fenêtre reste diffusée"); return }
+        if (auto) {
+            Log.i(ETIQ, "appli : double toucher, $nom ouverte en natif ici")
+            try { c.startActivity(i0.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Throwable) { }
+            versChef(JSONObject().put("t", "appli").put("a", "ici").put("fen", fen))
+            return
+        }
         val a = PremierPlan.activite
         if (a == null || a.isFinishing) return
         Log.i(ETIQ, "appli : proposition « Ouvrir l'appli ici » pour $nom")

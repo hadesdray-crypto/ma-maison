@@ -34,6 +34,12 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
     val effets = ArrayList<Effet>()
     /** Niveau d'allègement des effets sur cette tablette : 0 tout, 1 moins d'effets, 2 sans écosystème, 3 minimal. */
     @Volatile var qualiteEffets = 0
+    /** Zoom partagé : échelle (1 = réel), tablette-ancre. */
+    @Volatile var zoom = 1.0
+    @Volatile var zoomAx = 0.0
+    @Volatile var zoomAy = 0.0
+    fun zoomMin(): Double = VueMur.smin(plan)
+    fun zoomCentre(): DoubleArray = VueMur.centre(boite(), zoom, zoomMin(), zoomAx, zoomAy)
 
     // abonnés (la vue) : fenêtres ouvertes/fermées/changées, fenêtres déplacées, plan changé
     var surScene: (() -> Unit)? = null
@@ -88,6 +94,7 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
                 effets.removeAll { now - it.t0 > 5000 }
                 surGeom?.invoke()
             }
+            "vue" -> { zoom = o.optDouble("s", 1.0).coerceIn(0.03, 1.0); zoomAx = o.optDouble("ax"); zoomAy = o.optDouble("ay"); surGeom?.invoke() }
             "qualite" -> { qualiteEffets = o.optInt("niv", 0).coerceIn(0, 3); Log.i("MaisonMur", "qualite des effets : niveau " + qualiteEffets) }
             "bureau" -> {
                 if (o.optBoolean("vide", false) || o.optJSONObject("b") == null) {

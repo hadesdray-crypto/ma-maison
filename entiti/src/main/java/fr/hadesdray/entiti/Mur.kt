@@ -302,6 +302,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         e.connecte = true
         l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode).put("cid", monId).put("b", e.detache))
         l.envoyer(messagePlan())
+        l.envoyer(JSONObject().put("t", "vue").put("s", moteur.zoom).put("ax", moteur.zoomAx).put("ay", moteur.zoomAy))
         bureau?.let { b ->
             l.envoyer(JSONObject().put("t", "bureau").put("b", b.versJson()))
             if (b.fond && journal.isNotEmpty()) {
@@ -331,6 +332,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     private fun message(l: LiaisonMur, o: JSONObject) {
         when (o.optString("t")) {
             "toucher" -> { o.put("src", l.id); pointeur(o) }
+            "zoom" -> fixerZoom(o.optDouble("s", 1.0), o.optDouble("ax"), o.optDouble("ay"))
             "appli" -> appliMessage(l.id, o)
             "demande" -> fixerMode(o.optString("m"))
             "sante" -> { o.put("_t", moteur.maintenant()); sante[l.id] = o }
@@ -569,6 +571,14 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     private fun dtGeste(src: String, ts: Long, now: Long): Double =
         (if (ts > 0 && src == srcG && tsG > 0) ts - tsG else now - arriveeG).toDouble()
 
+    /** Zoom partagé : le chef garde l'échelle et l'ancre, tout le monde les reçoit. */
+    fun fixerZoom(s: Double, ax: Double, ay: Double) {
+        val mn = moteur.zoomMin()
+        val v = (if (s.isNaN()) 1.0 else s).coerceIn(mn, 1.0)
+        val m = JSONObject().put("t", "vue").put("s", v).put("ax", if (ax.isNaN()) 0.0 else ax).put("ay", if (ay.isNaN()) 0.0 else ay)
+        moteur.recevoir(m); srv.diffuser(m)
+    }
+
     /** Un toucher : « d » (appui), « m » (déplacement), « u » (relâché), en mm dans le repère du mur. */
     fun pointeur(o: JSONObject) {
         val b = bureau ?: return
@@ -578,6 +588,14 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         val ts = o.optLong("ts", 0L)
         dernierX = x; dernierY = y
         srcCourant = src
+        // pincement : le doigt posé d'abord est annulé sans rien déclencher
+        if (o.optString("k") == "c") {
+            ui.removeCallbacks(appuiLong)
+            glisse = null; bulleG = null; appliG = null; saisie = false; gestePts.clear(); relaisJusqua = 0L
+            return
+        }
+        // zoom arrière : l'extérieur du mur est noir et inerte
+        if (moteur.zoom < 0.999 && !VueMur.dansLeMur(box(), x, y) && glisse == null && bulleG == null && appliG == null && o.optString("k") == "d") return
         when (o.optString("k")) {
             "d" -> {
                 inertie?.let { ui.removeCallbacks(it); inertie = null; envoyerBureauSansTrace() }
@@ -747,7 +765,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         if (doubleTap.tapote(f.id, x, y, now)) {
             tapEnAttente?.let { ui.removeCallbacks(it) }
             tapEnAttente = null
-            pleinNatif(f)
+            versTabletteTouchee(f)
             return
         }
         tapEnAttente?.let { ui.removeCallbacks(it); it.run() }
@@ -765,6 +783,28 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     /** Ordre à une tablette (ou à soi-même si c'est le chef). */
     fun versTablette(id: String, o: JSONObject) {
         if (id == monId) ui.post { AppliHote.ordre(ctx, o) } else srv.envoyerA(id, o)
+    }
+
+    /**
+     * Double toucher sur une appli : elle vient sur la tablette touchée, au format de cette tablette. Si l'appli est installée là,
+     * elle y tourne en natif (la tablette répond « ici ») ; sinon la fenêtre reste, ajustée à l'écran de la tablette.
+     */
+    private fun versTabletteTouchee(f: Fenetre) {
+        val t = plan.firstOrNull { it.id == srcCourant && !it.detache }
+        if (t == null || t.id == f.hote) { pleinNatif(f); return }
+        fixerZoom(1.0, 0.0, 0.0)
+        val a = t.actif()
+        val aw = a[2] - a[0]; val ah = a[3] - a[1]
+        val asp = MurAppli.aspect(f)
+        var cw = Math.min(aw, (ah - MurBureau.BARRE) * asp)
+        val ch = cw / asp
+        f.w = cw; f.h = ch + MurBureau.BARRE
+        f.x = (a[0] + a[2]) / 2 - f.w / 2; f.y = (a[1] + a[3]) / 2 - f.h / 2
+        bureau?.surLeDessus(f)
+        propose.remove(f.id)
+        diffuserBureau()
+        Journal.ajouter("Appli « " + f.titre + " » amenée sur " + t.nom + " (double toucher)")
+        versTablette(t.id, JSONObject().put("t", "appli").put("a", "proposer").put("auto", true).put("pkg", f.pkg).put("nom", f.titre).put("fen", f.id))
     }
 
     private fun pleinNatif(f: Fenetre) {

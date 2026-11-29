@@ -152,6 +152,14 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
     }
 
     /** Place la vidéo : cadre tourné comme la tablette, image au bon endroit et à la bonne taille réelle. */
+    /** Rectangle du mur (mm) tel qu'il s'affiche, avec le zoom partagé. */
+    private fun zoome(c: DoubleArray): DoubleArray {
+        if (moteur.zoom >= 0.999) return c
+        val b = moteur.boite(); val z = moteur.zoom; val ce = moteur.zoomCentre()
+        val p = VueMur.versPhysique(b, z, ce, c[0], c[1]); val q = VueMur.versPhysique(b, z, ce, c[2], c[3])
+        return doubleArrayOf(p[0], p[1], q[0], q[1])
+    }
+
     fun geometrie() {
         val moi = moteur.moi() ?: return
         val cp = MurGeo.cadrePx(moi)
@@ -163,7 +171,7 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         if (ta != null && fa != null && la != null && la.largeur > 0 && la.hauteur > 0) {
             if (fa.vw != la.largeur || fa.vh != la.hauteur) { fa.vw = la.largeur; fa.vh = la.hauteur }
             val c = MurAppli.contenu(fa)
-            val p = MurGeo.placer(moi, c)
+            val p = MurGeo.placer(moi, zoome(c))
             ta.layoutParams = LayoutParams(p.largeur.toInt().coerceIn(2, 12000), p.hauteur.toInt().coerceIn(2, 12000))
             ta.translationX = p.gauche.toFloat()
             ta.translationY = p.haut.toFloat()
@@ -175,7 +183,7 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         val fv = moteur.bureau?.parType("video")
         if (fv != null && l != null && l.largeur > 0 && l.hauteur > 0) {
             val c = MurGeo.contenu(fv.corps(), l.largeur.toDouble() / l.hauteur, fv.remplir)
-            val p = MurGeo.placer(moi, c)
+            val p = MurGeo.placer(moi, zoome(c))
             t.layoutParams = LayoutParams(p.largeur.toInt().coerceIn(2, 12000), p.hauteur.toInt().coerceIn(2, 12000))
             t.translationX = p.gauche.toFloat()
             t.translationY = p.haut.toFloat()
@@ -375,6 +383,14 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         cv.scale(e, e)
         cv.translate(-moi.cx.toFloat(), -moi.cy.toFloat())
         val box = moteur.boite()
+        val zm = moteur.zoom
+        if (zm < 0.999) {
+            // zoom arrière partagé : le mur entier rétrécit vers la tablette-ancre ; tout ce qui est hors du mur reste noir
+            val ce = moteur.zoomCentre()
+            cv.translate(ce[0].toFloat(), ce[1].toFloat()); cv.scale(zm.toFloat(), zm.toFloat())
+            cv.translate(-((box[0] + box[2]) / 2).toFloat(), -((box[1] + box[3]) / 2).toFloat())
+            cv.clipRect(RectF(box[0].toFloat(), box[1].toFloat(), box[2].toFloat(), box[3].toFloat()))
+        }
         val niv = moteur.qualiteEffets
         Sante.image()
         try {
@@ -798,8 +814,49 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
 
     // ---------- toucher : transmis au chef, qui tient l'état unique du bureau ----------
 
+    private var pincement = false
+    private var pDist0 = 0.0
+    private var pEchelle0 = 1.0
+    private var dernierZoom = 0L
+    private var pAx = 0.0
+    private var pAy = 0.0
+
+    /** Pixel de cette tablette -> point physique du mur (mm), puis -> point du mur après le zoom partagé. */
+    private fun versMurZoome(moi: EcranMur, px: Double, py: Double): DoubleArray {
+        val a = MurGeo.versMur(moi, px, py)
+        if (moteur.zoom >= 0.999) return a
+        return VueMur.versMur(moteur.boite(), moteur.zoom, moteur.zoomCentre(), a[0], a[1])
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val moi = moteur.moi() ?: return true
+        // pincement à deux doigts : zoom du mur ; le premier doigt est annulé sans rien déclencher
+        if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2) {
+            if (!pincement) {
+                pincement = true
+                val a = MurGeo.versMur(moi, e.getX(0).toDouble(), e.getY(0).toDouble()); val b = MurGeo.versMur(moi, e.getX(1).toDouble(), e.getY(1).toDouble())
+                pDist0 = Math.max(1.0, Math.hypot(a[0] - b[0], a[1] - b[1])); pEchelle0 = moteur.zoom
+                val ac = moi.actif(); pAx = (ac[0] + ac[2]) / 2; pAy = (ac[1] + ac[3]) / 2
+                Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", "c").put("x", 0.0).put("y", 0.0))
+            }
+            return true
+        }
+        if (pincement) {
+            if (e.actionMasked == MotionEvent.ACTION_MOVE && e.pointerCount >= 2) {
+                val t = System.currentTimeMillis()
+                if (t - dernierZoom > 40) {
+                    dernierZoom = t
+                    val a = MurGeo.versMur(moi, e.getX(0).toDouble(), e.getY(0).toDouble()); val b = MurGeo.versMur(moi, e.getX(1).toDouble(), e.getY(1).toDouble())
+                    val d = Math.max(1.0, Math.hypot(a[0] - b[0], a[1] - b[1]))
+                    val ns = (pEchelle0 * d / pDist0).coerceIn(moteur.zoomMin(), 1.0)
+                    val m = JSONObject().put("t", "zoom").put("s", ns).put("ax", pAx).put("ay", pAy)
+                    val ch = Mur.chef
+                    if (ch != null) ch.fixerZoom(ns, pAx, pAy) else Mur.client?.envoyer(m)
+                }
+            }
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) pincement = false
+            return true
+        }
         val k = when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> "d"
             MotionEvent.ACTION_MOVE -> "m"
@@ -808,7 +865,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         }
         val t = System.currentTimeMillis()
         if (k == "m") { if (t - dernierMouvement < 20) return true; dernierMouvement = t }
-        val a = MurGeo.versMur(moi, e.x.toDouble(), e.y.toDouble())
+        val a = versMurZoome(moi, e.x.toDouble(), e.y.toDouble())
         Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]).put("ts", e.eventTime))
         return true
     }
