@@ -2,7 +2,7 @@ name: Fabrication et essai Ma Maison (accueil)
 
 on:
   push:
-    branches: [essai-accueil]
+    branches: [essai-accueil, essai-transfert]
 
 permissions:
   contents: write
@@ -119,26 +119,3 @@ jobs:
           git init -q && git checkout -q -b resultat-accueil-${{ matrix.nom }}
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git add -A && git commit -qm "Essai accueil ${{ matrix.nom }}" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-accueil-${{ matrix.nom }}
-
-  publication:
-    needs: [fabrication, essai]
-    if: ${{ always() && needs.fabrication.result == 'success' && (needs.essai.result == 'success' || needs.essai.result == 'skipped') && (contains(github.event.head_commit.message, '[publier]') || contains(github.event.head_commit.message, '[publier-seul]')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: fabrication
-          path: sortie
-      - name: Mise à jour publiée sur la branche principale
-        run: |
-          cp sortie/ma-maison-arm64.apk ma-maison-arm64.apk
-          cp sortie/ma-maison-arm32.apk ma-maison-arm32.apk
-          cp sortie/ma-maison-arm32.apk ma-maison.apk
-          git config user.name fabrication && git config user.email fabrication@users.noreply.github.com
-          git add ma-maison-arm64.apk ma-maison-arm32.apk ma-maison.apk
-          git commit -qm "Ma Maison $(grep -o '"nom": *"[^"]*"' version.json | cut -d'"' -f4) : fichiers d'installation"
-          git push origin HEAD:main
