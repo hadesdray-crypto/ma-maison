@@ -1,19 +1,18 @@
 {
-  "code": 12,
-  "nom": "1.7.0",
+  "code": 13,
+  "nom": "1.7.1",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
-    "Nouvelle architecture : le Note 9 calcule tout le mur hors écran et envoie à chaque tablette son image en direct (H.264) ; les tablettes ne dessinent plus rien, elles affichent et renvoient leurs touchers.",
-    "Retour visuel immédiat à chaque toucher, sur toutes les tablettes.",
-    "Chaque tablette est suivie (nom, état, latence) ; une tablette qui n'affiche rien est relancée à distance.",
-    "Le chef reste actif écran éteint (verrou de réveil, Wi-Fi haute performance, service de premier plan)."
+    "Chaque tablette est remplie à 100 % (la zone abîmée du Note 9 n'est plus appliquée à l'image des autres tablettes).",
+    "Les services Google Play ne sont plus appelés sur un appareil où ils sont absents ou désactivés (plus de fenêtre d'erreur du Play Store).",
+    "Le chef redemande toutes les 10 minutes aux tablettes restées sur une ancienne version de se mettre à jour."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
-  "taille_armeabi-v7a": 5812159,
-  "sha256_armeabi-v7a": "1ae6ff4a47b35411184060e2fbf652f990d34875a06f52ddbd6def5ca3585484",
-  "taille_arm64-v8a": 5812159,
-  "sha256_arm64-v8a": "1ae6ff4a47b35411184060e2fbf652f990d34875a06f52ddbd6def5ca3585484",
-  "taille": 5812159,
-  "sha256": "1ae6ff4a47b35411184060e2fbf652f990d34875a06f52ddbd6def5ca3585484"
+  "taille_armeabi-v7a": 5813382,
+  "sha256_armeabi-v7a": "861a6b908c384250ba82259d7af866c829706644c272be8087c8b2f1e8214ec2",
+  "taille_arm64-v8a": 5813382,
+  "sha256_arm64-v8a": "861a6b908c384250ba82259d7af866c829706644c272be8087c8b2f1e8214ec2",
+  "taille": 5813382,
+  "sha256": "861a6b908c384250ba82259d7af866c829706644c272be8087c8b2f1e8214ec2"
 }
