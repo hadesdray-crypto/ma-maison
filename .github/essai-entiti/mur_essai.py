@@ -166,8 +166,11 @@ def essai_chef():
     lancer(murEssai="identifier"); verifie(l.attendre("id", 10) is not None, "ordre « identifier » reçu"); time.sleep(2); capture("c09-chef-identifier")
     # --- bascule Séparer / Rassembler ---
     lancer(murEssai="fermer"); attendre_bureau(l, lambda b: not any(f["ty"] in ("musique", "photos", "video") for f in b["fen"]), 8)
-    nv = l.fen("nav")
-    if nv: l.tap(nv["x"] + nv["w"] - 5, nv["y"] + 5); attendre_bureau(l, lambda b: not any(f["ty"] == "nav" for f in b["fen"]), 8)  # la croix ferme le navigateur qui masque l'accueil
+    for _ in range(6):  # la croix ferme chaque fenêtre qui masque l'accueil (navigateur, écran de PC, horloge…)
+        autre = [f for f in l.bureau["fen"] if f["ty"] != "accueil"]
+        if not autre: break
+        f = max(autre, key=lambda q: q["z"]); n0 = len(l.bureau["fen"])
+        l.tap(f["x"] + f["w"] - 5, f["y"] + 5); attendre_bureau(l, lambda b: len(b["fen"]) < n0, 5)
     l.tap(*centre_tuile(l.fen("accueil"), 6))
     verifie(l.attendre("mode", 10, m="separer") is not None, "la tuile Séparer, touchée sur un écran, sépare toutes les tablettes"); time.sleep(3); capture("c10-chef-separe")
     verifie(attendre_bureau(l, lambda b: True, 1) or True, "bureau fermé en séparé")
