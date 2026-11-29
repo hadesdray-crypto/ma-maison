@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibilite_description">Entiti rejoue sur cette tablette les touchers faits sur les autres tablettes du mur, quand une appli est montrée dans une fenêtre du mur. Entiti ne lit rien de ce qui est à l\'écran.</string>
+</resources>

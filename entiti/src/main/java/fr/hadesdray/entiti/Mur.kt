@@ -100,6 +100,7 @@ object Mur {
             "ok", "mode" -> { appliquerMode(c, o.optString(if (o.optString("t") == "ok") "mode" else "m", "rassembler")); signalerRole() }
             "quitter" -> quitterRole(c)
             "reveil" -> reveiller(c)
+            "appli" -> AppliHote.ordre(c, o)
         }
     }
 
@@ -179,7 +180,7 @@ object Mur {
     /** Toucher sur n'importe quel écran : transmis au chef, qui tient l'état unique du bureau. */
     fun envoyerPointeur(o: JSONObject) {
         val ch = chef
-        if (ch != null) { ch.pointeur(o); return }
+        if (ch != null) { o.put("src", ch.monId); ch.pointeur(o); return }
         client?.envoyer(o)
     }
 }
@@ -219,7 +220,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         moteur.mode = mode
         srv.surMessage = { l, o -> ui.post { if (vivant) message(l, o) } }
         srv.surArrivee = { l, o -> ui.post { if (vivant) arrivee(l, o) } }
-        srv.surDepart = { _ -> ui.post { if (vivant) diffuserPlan() } }
+        srv.surDepart = { l -> ui.post { if (vivant) { diffuserPlan(); appliHoteParti(l.id) } } }
         srv.accepte = true
         diffuserPlan()
         if (mode == "rassembler") ouvrirBureau()
@@ -329,7 +330,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     private fun message(l: LiaisonMur, o: JSONObject) {
         when (o.optString("t")) {
-            "toucher" -> pointeur(o)
+            "toucher" -> { o.put("src", l.id); pointeur(o) }
+            "appli" -> appliMessage(l.id, o)
             "demande" -> fixerMode(o.optString("m"))
             "sante" -> { o.put("_t", moteur.maintenant()); sante[l.id] = o }
             "reveil" -> reveil()
@@ -367,6 +369,15 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         diffuserBureau()
     }
 
+    /** Essais : pose la fenêtre d'appli à une place précise du mur (x, y en mm ; w = largeur, 0 = inchangée). */
+    fun poserAppliEssai(x: Double, y: Double, w: Double) {
+        val f = bureau?.parType("appli") ?: return
+        if (w > 0) { val a = MurAppli.aspect(f); f.w = w; f.h = w / a + MurBureau.BARRE }
+        f.x = x; f.y = y
+        diffuserBureau()
+        verifierProposition(f)
+    }
+
     fun reinitialiserBureau() { if (mode == "rassembler") { ouvrirBureau() } }
 
     private fun fermerBureau() {
@@ -378,7 +389,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     private fun titreDe(type: String) = when (type) {
         "accueil" -> "Ma Maison"; "nav" -> "Fichiers du PC"; "video" -> "Vidéo"; "photos" -> "Photos"; "musique" -> "Musique"; "flux" -> "Écran distant"
-        "horloge" -> "Horloge"; else -> "Aide"
+        "horloge" -> "Horloge"; "appli" -> "Appli"; "applis" -> "Applis"; else -> "Aide"
     }
 
     /** Crée la fenêtre (ou la ramène devant s'il y en a déjà une de ce type). */
@@ -394,7 +405,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
 
     private fun fermerFenetre(f: Fenetre) {
         bureau?.fenetres?.remove(f)
-        piles.remove(f.id); avantPlein.remove(f.id)
+        piles.remove(f.id); avantPlein.remove(f.id); propose.remove(f.id)
+        if (f.type == "appli") versTablette(f.hote, JSONObject().put("t", "appli").put("a", "arreter").put("retour", false))
     }
 
     fun ouvrirFenetre(type: String) { if (bureau == null) return; creer(type); diffuserBureau() }
@@ -504,8 +516,31 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     private var bouge = false
     private var dernierEnvoi = 0L
     private val echant = ArrayList<DoubleArray>()
+    // fenêtre d'appli : geste en cours (envoyé à la tablette hôte au relâchement), saisie par appui long, relais d'une tablette à l'autre
+    private var appliG: Fenetre? = null
+    private var saisie = false
+    private val gestePts = ArrayList<DoubleArray>()
+    private var srcG = ""
+    private var tsG = 0L
+    private var arriveeG = 0L
+    private var dernierX = 0.0
+    private var dernierY = 0.0
+    private var srcCourant = ""
+    private var relaisJusqua = 0L
+    private var relaisSrc = ""
+    private var relaisX = 0.0
+    private var relaisY = 0.0
+    private var inertie: Runnable? = null
+    private val doubleTap = DetecteurDoubleTap()
+    private var tapEnAttente: Runnable? = null
+    private val propose = HashMap<Int, String>()
+    private val appuiLong = Runnable { saisirAppli() }
+    private val finRelais = Runnable { val f = glisse; if (f != null && relaisJusqua > 0) finirGlisse(f) }
 
     private fun deplacable(f: Fenetre) = f.type == "video" || f.type == "photos" || f.type == "musique" || f.type == "aide" || f.type == "horloge" || f.type == "flux"
+
+    /** Le toucher en cours déplace-t-il (ou redimensionne-t-il) cette fenêtre ? */
+    private fun peutBouger(f: Fenetre) = zoneG == "titre" || zoneG == "redim" || (zoneG == "corps" && (deplacable(f) || saisie))
 
     private fun envoyerGeom(f: Fenetre) {
         val m = JSONObject().put("t", "fen").put("l", JSONArray().put(f.geometrieJson()))
@@ -522,15 +557,46 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         tous(ev)
     }
 
+    /** Vitesse du doigt (mm/s) d'après les derniers points ; nulle si le doigt s'est arrêté avant de se lever. */
+    private fun vitesse(now: Long): DoubleArray? {
+        if (echant.size < 2) return null
+        val a = echant.first(); val c = echant.last()
+        if (now - c[2] > 120) return null
+        val dt = Math.max(0.03, (c[2] - a[2]) / 1000.0)   // messages groupés par un réseau lent : on ne perd pas le geste
+        return doubleArrayOf((c[0] - a[0]) / dt, (c[1] - a[1]) / dt)
+    }
+
+    private fun dtGeste(src: String, ts: Long, now: Long): Double =
+        (if (ts > 0 && src == srcG && tsG > 0) ts - tsG else now - arriveeG).toDouble()
+
     /** Un toucher : « d » (appui), « m » (déplacement), « u » (relâché), en mm dans le repère du mur. */
     fun pointeur(o: JSONObject) {
         val b = bureau ?: return
         val x = o.optDouble("x"); val y = o.optDouble("y")
         val now = moteur.maintenant()
+        val src = o.optString("src", monId)
+        val ts = o.optLong("ts", 0L)
+        dernierX = x; dernierY = y
+        srcCourant = src
         when (o.optString("k")) {
             "d" -> {
+                inertie?.let { ui.removeCallbacks(it); inertie = null; envoyerBureauSansTrace() }
+                ui.removeCallbacks(appuiLong)
+                // relais : un doigt qui passe d'une tablette à l'autre reprend la fenêtre qu'il tenait
+                val tenue = glisse
+                if (tenue != null && relaisJusqua > 0) {
+                    ui.removeCallbacks(finRelais)
+                    if (relaisJusqua > now && src != relaisSrc && Math.hypot(x - relaisX, y - relaisY) < 90.0) {
+                        relaisJusqua = 0L
+                        bouge = true; srcG = src; tsG = ts; arriveeG = now
+                        echant.clear(); echant.add(doubleArrayOf(x, y, now.toDouble()))
+                        return
+                    }
+                    finirGlisse(tenue)
+                }
                 echant.clear(); echant.add(doubleArrayOf(x, y, now.toDouble()))
-                dep0x = x; dep0y = y; bouge = false
+                dep0x = x; dep0y = y; bouge = false; saisie = false; appliG = null; gestePts.clear()
+                srcG = src; tsG = ts; arriveeG = now
                 val bu = plan.lastOrNull { it.detache && it.connecte && Math.hypot(x - it.cx, y - it.cy) <= it.rayonBulle() * 1.4 + 4 }
                 if (bu != null) { bulleG = bu; offX = bu.cx - x; offY = bu.cy - y; glisse = null; zoneG = "bulle"; return }
                 bulleG = null
@@ -541,12 +607,17 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                     if (f.z != b.zMax()) b.surLeDessus(f)
                     glisse = f; zoneG = h.second
                     if (zoneG == "redim") { offX = f.x + f.w - x; offY = f.y + f.h - y } else { offX = x - f.x; offY = y - f.y }
+                    if (f.type == "appli" && zoneG == "corps") {
+                        val uv = MurAppli.versImage(f, x, y)
+                        if (uv == null) saisie = true   // bandes noires autour de l'image : on attrape la fenêtre
+                        else { appliG = f; gestePts.add(doubleArrayOf(uv[0], uv[1], 0.0)); ui.postDelayed(appuiLong, 450) }
+                    }
                     diffuserBureau()
                 }
             }
             "m" -> {
                 echant.add(doubleArrayOf(x, y, now.toDouble())); if (echant.size > 6) echant.removeAt(0)
-                if (!bouge && Math.hypot(x - dep0x, y - dep0y) > 8.0) bouge = true
+                if (!bouge && Math.hypot(x - dep0x, y - dep0y) > 8.0) { bouge = true; ui.removeCallbacks(appuiLong) }
                 val bg = bulleG
                 if (bg != null) {
                     if (bouge) {
@@ -556,14 +627,20 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                     }
                     return
                 }
+                val ag = appliG
+                if (ag != null) {
+                    if (gestePts.size < 600) { val uv = MurAppli.versImageBorne(ag, x, y); gestePts.add(doubleArrayOf(uv[0], uv[1], dtGeste(src, ts, now))) }
+                    return
+                }
                 val f = glisse ?: return
                 if (!bouge) return
                 var change = false
-                if (zoneG == "titre" || (zoneG == "corps" && deplacable(f))) { f.x = x - offX; f.y = y - offY; MurBureau.limiter(f, box()); change = true }
+                if (zoneG == "titre" || (zoneG == "corps" && (deplacable(f) || saisie))) { f.x = x - offX; f.y = y - offY; MurBureau.limiter(f, box()); change = true }
                 else if (zoneG == "redim") { f.w = x + offX - f.x; f.h = y + offY - f.y; MurBureau.limiter(f, box()); change = true }
                 if (change && now - dernierEnvoi > 25) { dernierEnvoi = now; envoyerGeom(f) }
             }
             "u" -> {
+                ui.removeCallbacks(appuiLong)
                 val bg = bulleG
                 if (bg != null) {
                     bulleG = null
@@ -571,23 +648,217 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                     if (bouge) integrer(bg, bg.cx, bg.cy) else integrer(bg, box()[2] + 1.0, bg.cy)
                     return
                 }
+                val ag = appliG
+                if (ag != null) {
+                    appliG = null; glisse = null
+                    val uv = MurAppli.versImageBorne(ag, x, y)
+                    gestePts.add(doubleArrayOf(uv[0], uv[1], dtGeste(src, ts, now)))
+                    val pts = ArrayList(gestePts); gestePts.clear()
+                    if (!bouge) tapAppli(ag, x, y, pts) else envoyerGeste(ag, pts)
+                    return
+                }
                 val f = glisse
-                glisse = null
                 if (f == null) {
                     if (!bouge) evenement("toucher", x, y, 0.0, 0.0)
                     else if (echant.size >= 2) {
                         val a = echant.first(); val c = echant.last()
-                        val dt = Math.max(0.03, (c[2] - a[2]) / 1000.0)   // messages groupés par un réseau lent : on ne perd pas le geste
-                        run {
-                            val vx = (c[0] - a[0]) / dt; val vy = (c[1] - a[1]) / dt
-                            if (Math.hypot(vx, vy) > 150) evenement("lancer", c[0], c[1], vx.coerceIn(-900.0, 900.0), vy.coerceIn(-900.0, 900.0))
-                        }
+                        val dt = Math.max(0.03, (c[2] - a[2]) / 1000.0)
+                        val vx = (c[0] - a[0]) / dt; val vy = (c[1] - a[1]) / dt
+                        if (Math.hypot(vx, vy) > 150) evenement("lancer", c[0], c[1], vx.coerceIn(-900.0, 900.0), vy.coerceIn(-900.0, 900.0))
                     }
                 } else if (bouge) {
-                    if (zoneG == "titre" || zoneG == "redim" || (zoneG == "corps" && deplacable(f))) diffuserBureau()
-                } else action(f, zoneG, x, y)
+                    if (peutBouger(f)) {
+                        val v = vitesse(now)
+                        if (v != null && Math.hypot(v[0], v[1]) > 250.0) finirGlisse(f)
+                        else {
+                            // doigt lent : il traverse peut-être le cadre vers la tablette voisine, on attend son arrivée un instant
+                            relaisJusqua = now + 500L; relaisSrc = src; relaisX = x; relaisY = y
+                            ui.postDelayed(finRelais, 500L)
+                        }
+                    } else glisse = null
+                } else {
+                    glisse = null
+                    if (saisie) saisie = false else action(f, zoneG, x, y)
+                }
             }
         }
+    }
+
+    /** Fin d'un glisser de fenêtre : position finale pour tous, puis lancer si le geste était rapide, sinon proposition « Ouvrir ici ». */
+    private fun finirGlisse(f: Fenetre) {
+        val v = vitesse(moteur.maintenant())
+        val rapide = relaisJusqua == 0L && v != null && Math.hypot(v[0], v[1]) > 250.0 && zoneG != "redim"
+        relaisJusqua = 0L
+        glisse = null; saisie = false
+        diffuserBureau()
+        if (rapide && v != null) lancerInertie(f, v[0].coerceIn(-1600.0, 1600.0), v[1].coerceIn(-1600.0, 1600.0)) else verifierProposition(f)
+    }
+
+    private fun envoyerBureauSansTrace() { if (bureau != null) diffuserBureau() }
+
+    /** Lancer d'un geste rapide : la fenêtre continue sur sa lancée, ralentit, s'arrête contre le bord du mur. */
+    private fun lancerInertie(f: Fenetre, vx: Double, vy: Double) {
+        val etat = Inertie(vx, vy)
+        var dernier = moteur.maintenant()
+        val r = object : Runnable {
+            override fun run() {
+                if (!vivant || bureau?.parId(f.id) == null) { inertie = null; return }
+                val t = moteur.maintenant()
+                val dt = Math.min(0.1, Math.max(0.0, (t - dernier) / 1000.0)); dernier = t
+                val d = etat.pas(dt)
+                val vise = doubleArrayOf(f.x + d[0], f.y + d[1])
+                f.x = vise[0]; f.y = vise[1]
+                MurBureau.limiter(f, box())
+                if (Math.abs(f.x - vise[0]) > 0.01) etat.vx = 0.0
+                if (Math.abs(f.y - vise[1]) > 0.01) etat.vy = 0.0
+                envoyerGeom(f)
+                if (etat.fini) { inertie = null; diffuserBureau(); verifierProposition(f) } else ui.postDelayed(this, 33)
+            }
+        }
+        inertie = r
+        ui.post(r)
+    }
+
+    /** Fenêtre d'appli posée entièrement sur une autre tablette que son hôte : cette tablette propose « Ouvrir l'appli ici » (si elle l'a). */
+    private fun verifierProposition(f: Fenetre) {
+        if (f.type != "appli") return
+        val t = MurAppli.tabletteEntiere(f, plan)
+        if (t == null) { propose.remove(f.id); return }
+        if (t == f.hote || propose[f.id] == t) return
+        propose[f.id] = t
+        Journal.ajouter("Appli « " + f.titre + " » glissée sur une autre tablette : proposition « Ouvrir ici »")
+        versTablette(t, JSONObject().put("t", "appli").put("a", "proposer").put("pkg", f.pkg).put("nom", f.titre).put("fen", f.id))
+    }
+
+    // ----- fenêtre d'appli : saisie, tapotements, gestes, messages -----
+
+    private fun saisirAppli() {
+        val f = appliG ?: return
+        if (bouge) return
+        appliG = null; gestePts.clear(); saisie = true
+        offX = dernierX - f.x; offY = dernierY - f.y
+        dep0x = dernierX; dep0y = dernierY; bouge = false
+        fx("saisie", dernierX, dernierY)
+    }
+
+    /** Un tapotement n'est transmis à l'appli qu'après un court délai : un deuxième tapotement veut dire « plein écran natif ». */
+    private fun tapAppli(f: Fenetre, x: Double, y: Double, pts: List<DoubleArray>) {
+        val now = moteur.maintenant()
+        if (doubleTap.tapote(f.id, x, y, now)) {
+            tapEnAttente?.let { ui.removeCallbacks(it) }
+            tapEnAttente = null
+            pleinNatif(f)
+            return
+        }
+        tapEnAttente?.let { ui.removeCallbacks(it); it.run() }
+        val r = object : Runnable { override fun run() { if (tapEnAttente === this) tapEnAttente = null; envoyerGeste(f, pts) } }
+        tapEnAttente = r
+        ui.postDelayed(r, 280L)
+    }
+
+    private fun envoyerGeste(f: Fenetre, pts: List<DoubleArray>) {
+        val a = JSONArray()
+        for (p in pts) a.put(JSONArray().put(p[0]).put(p[1]).put(p[2].toLong()))
+        versTablette(f.hote, JSONObject().put("t", "appli").put("a", "geste").put("fen", f.id).put("p", a))
+    }
+
+    /** Ordre à une tablette (ou à soi-même si c'est le chef). */
+    fun versTablette(id: String, o: JSONObject) {
+        if (id == monId) ui.post { AppliHote.ordre(ctx, o) } else srv.envoyerA(id, o)
+    }
+
+    private fun pleinNatif(f: Fenetre) {
+        versTablette(f.hote, JSONObject().put("t", "appli").put("a", "natif").put("pkg", f.pkg))
+        Journal.ajouter("Appli « " + f.titre + " » : retour au plein écran natif")
+        fermerFenetre(f)
+        diffuserBureau()
+    }
+
+    /** Lance une appli installée sur la tablette `hote` : sa fenêtre apparaît sur le mur (une seule fenêtre d'appli à la fois). */
+    fun lancerAppli(hote: String, pkg: String, nom: String) {
+        val b = bureau ?: return
+        b.parType("appli")?.let { fermerFenetre(it) }
+        val h = plan.firstOrNull { it.id == hote }
+        val aspect = if (h != null && h.hPx > 0) h.wPx.toDouble() / h.hPx else 1.6
+        val g = MurAppli.gabarit(box(), aspect)
+        val f = Fenetre(b.suivant++, "appli", g[0], g[1], g[2], g[3], b.zMax() + 1)
+        f.titre = nom; f.hote = hote; f.pkg = pkg
+        f.vw = h?.wPx ?: 0; f.vh = h?.hPx ?: 0
+        b.fenetres.add(f)
+        Journal.ajouter("Appli « $nom » ouverte dans une fenêtre du mur (tourne sur " + (h?.nom ?: "une tablette") + ")")
+        diffuserBureau()
+        versTablette(hote, JSONObject().put("t", "appli").put("a", "lancer").put("pkg", pkg).put("nom", nom).put("fen", f.id))
+    }
+
+    /** Liste des applis installées sur la tablette `hote`, dans une fenêtre du mur. */
+    fun ouvrirApplis(hote: String) {
+        val b = bureau ?: return
+        b.parType("applis")?.let { fermerFenetre(it) }
+        val g = MurBureau.gabarit("applis", box())
+        val f = Fenetre(b.suivant++, "applis", g[0], g[1], g[2], g[3], b.zMax() + 1)
+        f.hote = hote
+        f.titre = "Applis de " + (plan.firstOrNull { it.id == hote }?.nom ?: "cette tablette")
+        f.attente = true
+        b.fenetres.add(f)
+        piles[f.id] = ArrayList()
+        diffuserBureau()
+        versTablette(hote, JSONObject().put("t", "appli").put("a", "lister"))
+    }
+
+    private fun applisAction(f: Fenetre, cible: String?) {
+        when {
+            cible == null || cible == "retour" -> diffuserBureau()
+            cible == "prec" -> { if (f.page > 0) f.page--; diffuserBureau() }
+            cible == "suiv" -> { if ((f.page + 1) * MurBureau.lignesParPage(f) < f.entrees.size) f.page++; diffuserBureau() }
+            cible.startsWith("ligne:") -> {
+                val e = f.entrees.getOrNull(cible.substring(6).toIntOrNull() ?: -1) ?: return
+                val hote = f.hote
+                fermerFenetre(f)
+                lancerAppli(hote, e.chemin, e.nom)
+            }
+        }
+    }
+
+    /** Messages des tablettes à propos des applis : liste, taille de l'image, refus, « Ouvrir ici » accepté. */
+    fun appliMessage(idSrc: String, o: JSONObject) {
+        val b = bureau
+        when (o.optString("a")) {
+            "liste" -> {
+                val f = b?.fenetres?.firstOrNull { it.type == "applis" && it.hote == idSrc } ?: return
+                val l = o.optJSONArray("l")
+                val r = ArrayList<Entree>()
+                if (l != null) for (i in 0 until l.length()) { val j = l.optJSONObject(i) ?: continue; r.add(Entree(j.optString("n"), false, j.optString("p"), "")) }
+                f.entrees = r; f.attente = false; f.page = 0
+                f.info = if (r.isEmpty()) "Aucune appli trouvée sur cette tablette." else ""
+                diffuserBureau()
+            }
+            "dim" -> {
+                val f = b?.parId(o.optInt("fen", -1)) ?: return
+                if (f.type == "appli" && (f.vw != o.optInt("w") || f.vh != o.optInt("h"))) { f.vw = o.optInt("w"); f.vh = o.optInt("h"); diffuserBureau() }
+            }
+            "refus" -> {
+                Journal.ajouter("Partage d'appli impossible (" + o.optString("raison") + ")")
+                val f = b?.parId(o.optInt("fen", -1)) ?: return
+                if (f.type == "appli") { fermerFenetre(f); diffuserBureau() }
+            }
+            "ici" -> {
+                val f = b?.parId(o.optInt("fen", -1)) ?: return
+                if (f.type != "appli") return
+                versTablette(f.hote, JSONObject().put("t", "appli").put("a", "arreter").put("retour", true))
+                Journal.ajouter("Appli « " + f.titre + " » ouverte ici : la fenêtre du mur est fermée")
+                fermerFenetre(f)
+                diffuserBureau()
+            }
+        }
+    }
+
+    /** Une tablette a disparu : ses fenêtres d'appli ferment, personne ne reste bloqué. */
+    private fun appliHoteParti(id: String) {
+        val b = bureau ?: return
+        val l = b.fenetres.filter { (it.type == "appli" || it.type == "applis") && it.hote == id }
+        if (l.isEmpty()) return
+        for (f in l) { Journal.ajouter("La tablette de « " + f.titre + " » a disparu : fenêtre fermée"); b.fenetres.remove(f); piles.remove(f.id); propose.remove(f.id) }
+        diffuserBureau()
     }
 
     private fun action(f: Fenetre, zone: String, x: Double, y: Double) {
@@ -602,10 +873,12 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                     val bx = box(); f.x = bx[0]; f.y = bx[1]; f.w = bx[2] - bx[0]; f.h = bx[3] - bx[1]
                 }
                 diffuserBureau()
+                verifierProposition(f)
             }
             "corps" -> when (f.type) {
                 "accueil" -> tuile(MurBureau.tuile(f, x, y))
                 "nav" -> nav(f, MurBureau.cibleNav(f, x, y))
+                "applis" -> applisAction(f, MurBureau.cibleNav(f, x, y))
                 "video", "musique" -> basculerPause()
                 "photos" -> photoSuivante(1)
                 else -> diffuserBureau()
@@ -624,6 +897,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
             6 -> fixerMode("separer")
             7 -> identifier()
             8 -> ouvrirFenetre("aide")
+            9 -> ouvrirApplis(srcCourant.ifEmpty { monId })
         }
     }
 

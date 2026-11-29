@@ -18,6 +18,8 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
+import android.graphics.SurfaceTexture
+import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
@@ -38,6 +40,10 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
     private var lecteurM: MurLecteur? = null
     private var urlV = ""
     private var urlM = ""
+    // fenêtre d'appli : flux H.264 d'une autre tablette (ou de celle-ci), décodé sur une surface
+    private var texA: TextureView? = null
+    private var lecteurA: AppliLecteur? = null
+    private var hoteA = ""
     private val dessin = MurDessin(ctx, moteur)
     private var actif = false
 
@@ -71,7 +77,7 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         actif = false
         ui.removeCallbacks(tic)
         moteur.surScene = null; moteur.surGeom = null; moteur.surPlan = null
-        libererVideo(); libererMusique()
+        libererVideo(); libererMusique(); libererAppli()
         dessin.viderPhotos()
         super.onDetachedFromWindow()
     }
@@ -80,6 +86,12 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         lecteurV?.liberer(); lecteurV = null; urlV = ""
         tex?.let { cadre.removeView(it) }; tex = null
         dessin.trou = null
+    }
+
+    private fun libererAppli() {
+        lecteurA?.liberer(); lecteurA = null; hoteA = ""
+        texA?.let { cadre.removeView(it) }; texA = null
+        dessin.trouA = null; dessin.lecteurA = null
     }
 
     private fun libererMusique() { lecteurM?.liberer(); lecteurM = null; urlM = "" }
@@ -110,6 +122,28 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
                     if (moteur.estChef) it.ecouterSpectre(24)
                 }
             }
+            val fa = b?.parType("appli")
+            if (fa == null || fa.hote.isEmpty()) { if (lecteurA != null || texA != null) libererAppli() }
+            else if (lecteurA == null || hoteA != fa.hote) {
+                libererAppli()
+                val t = TextureView(context)
+                var lec: AppliLecteur? = null
+                t.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { lec?.surfaceDisponible(Surface(st)) }
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { lec?.surfaceDisponible(null); return true }
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                }
+                cadre.addView(t, LayoutParams(2, 2))
+                texA = t
+                hoteA = fa.hote
+                Log.i("MaisonMur", "appli : fenêtre ouverte (" + (if (moteur.estChef) "chef" else "ecran") + "), hôte " + fa.hote)
+                lec = AppliLecteur(context, fa.hote) { _, _ -> post { geometrie(); dessin.invalidate() } }
+                lecteurA = lec
+                dessin.lecteurA = lec
+                // la surface existe peut-être déjà
+                t.surfaceTexture?.let { lecteurA?.surfaceDisponible(Surface(it)) }
+            }
             dessin.initPhotos(b?.parType("photos"))
             dessin.initFlux(b)
         } catch (e: Throwable) { Log.i("MaisonMur", "lecteur : " + e) }
@@ -123,6 +157,19 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         val cp = MurGeo.cadrePx(moi)
         cadre.layoutParams = LayoutParams(cp[0], cp[1], Gravity.CENTER)
         cadre.rotation = -moi.rot.toFloat()
+        val ta = texA
+        val fa = moteur.bureau?.parType("appli")
+        val la = lecteurA
+        if (ta != null && fa != null && la != null && la.largeur > 0 && la.hauteur > 0) {
+            if (fa.vw != la.largeur || fa.vh != la.hauteur) { fa.vw = la.largeur; fa.vh = la.hauteur }
+            val c = MurAppli.contenu(fa)
+            val p = MurGeo.placer(moi, c)
+            ta.layoutParams = LayoutParams(p.largeur.toInt().coerceIn(2, 12000), p.hauteur.toInt().coerceIn(2, 12000))
+            ta.translationX = p.gauche.toFloat()
+            ta.translationY = p.haut.toFloat()
+            ta.visibility = View.VISIBLE
+            if (la.images > 0) { dessin.trouA = c; dessin.trouAZ = fa.z } else dessin.trouA = null
+        } else dessin.trouA = null   // la vue reste visible (2 × 2 pixels sous le dessin) : sans cela Android ne lui donne pas de surface
         val t = tex ?: return
         val l = lecteurV
         val fv = moteur.bureau?.parType("video")
@@ -204,6 +251,9 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
     private var lisse = FloatArray(24)
     var trou: DoubleArray? = null     // zone de la vidéo (mur, mm) : laissée libre pour la voir à travers
     var trouZ = 0
+    var trouA: DoubleArray? = null    // zone de l'appli d'une autre tablette (mur, mm)
+    var trouAZ = 0
+    var lecteurA: AppliLecteur? = null
     private var dernierMouvement = 0L
 
     init {
@@ -331,12 +381,15 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
             // fond : écosystème vivant (la vidéo, si elle est là, reste visible à travers son rectangle)
             cv.save()
             trou?.let { cv.clipRect(RectF(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()), Region.Op.DIFFERENCE) }
+            trouA?.let { cv.clipRect(RectF(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()), Region.Op.DIFFERENCE) }
             fond(cv, box, b.fond && niv < 2)
             cv.restore()
             for (f in b.fenetres.sortedBy { it.z }) {
                 cv.save()
                 val t = trou
                 if (t != null && f.type != "video" && trouZ > f.z) cv.clipRect(RectF(t[0].toFloat(), t[1].toFloat(), t[2].toFloat(), t[3].toFloat()), Region.Op.DIFFERENCE)
+                val ta = trouA
+                if (ta != null && f.type != "appli" && trouAZ > f.z) cv.clipRect(RectF(ta[0].toFloat(), ta[1].toFloat(), ta[2].toFloat(), ta[3].toFloat()), Region.Op.DIFFERENCE)
                 fenetre(cv, f, b, box)
                 cv.restore()
             }
@@ -346,7 +399,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         } catch (ex: Throwable) { Log.i("MaisonMur", "dessin : " + ex) }
         cv.restore()
         identification(cv)
-        val anime = b.fond || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null || moteur.effets.isNotEmpty() || moteur.plan.any { it.detache && it.connecte }
+        val anime = b.fond || b.parType("appli") != null || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null || moteur.effets.isNotEmpty() || moteur.plan.any { it.detache && it.connecte }
         postInvalidateDelayed(if (anime) (when (niv) { 0 -> 40L; 1 -> 66L; 2 -> 100L; else -> 150L }) else 120L)
     }
 
@@ -400,8 +453,17 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
             val age = (now - f.t0) / 1000.0
             if (age < 0) continue
             if (age > 4.0) { it.remove(); continue }
-            if (f.genre == "vague") vague(cv, f, age, niv) else if (f.genre == "detache") detache(cv, f, age)
+            if (f.genre == "vague") vague(cv, f, age, niv) else if (f.genre == "detache") detache(cv, f, age) else if (f.genre == "saisie") saisie(cv, f, age)
         }
+    }
+
+    /** Fenêtre attrapée par un appui long : un anneau se resserre autour du doigt. */
+    private fun saisie(cv: Canvas, f: Effet, age: Double) {
+        if (age > 0.6) return
+        val k = (age / 0.6).toFloat()
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2.2f; p.color = Color.argb(((1 - k) * 230).toInt().coerceIn(0, 255), 242, 181, 68)
+        cv.drawCircle(f.x.toFloat(), f.y.toFloat(), 26f - 16f * k, p)
+        p.style = Paint.Style.FILL
     }
 
     /** Vague d'intégration : une lueur à l'endroit de la fusion, puis des ronds qui traversent tout le mur. */
@@ -569,7 +631,15 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         val haut = f.z == b.zMax()
         val barre = MurBureau.BARRE.toFloat()
         p.style = Paint.Style.FILL
-        if (f.type != "video") {
+        if (f.type == "appli") {
+            // fond noir, avec un trou à l'endroit où l'image de l'appli apparaît (elle est dessinée sous cette vue)
+            p.color = Color.BLACK
+            cv.save()
+            trouA?.let { cv.clipRect(RectF(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()), Region.Op.DIFFERENCE) }
+            r.set(x, y, x + w, y + h)
+            cv.drawRoundRect(r, 3f, 3f, p)
+            cv.restore()
+        } else if (f.type != "video") {
             p.color = if (f.type == "photos" || f.type == "musique" || f.type == "flux") Color.BLACK else cPanneau
             r.set(x, y, x + w, y + h)
             cv.drawRoundRect(r, 3f, 3f, p)
@@ -587,6 +657,8 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
             "nav" -> navigateur(cv, f)
             "photos" -> photos(cv, f, c)
             "flux" -> fluxPc(cv, f, c)
+            "appli" -> appli(cv, f, c)
+            "applis" -> navigateur(cv, f)
             "musique" -> musique(cv, f, c)
             "horloge" -> {
                 val d = java.util.Date()
@@ -628,6 +700,15 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         p.style = Paint.Style.FILL
     }
 
+    /** Texte d'attente tant que l'image de l'appli n'est pas là (une fois là, elle est affichée par la vue vidéo placée dessous). */
+    private fun appli(cv: Canvas, f: Fenetre, c: DoubleArray) {
+        if (trouA != null) return
+        val l = lecteurA
+        val t = if (l == null || !l.enLigne) "Connexion à l'appli…" else "L'appli démarre…"
+        ecrire(cv, t, ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat(), 6f, Color.WHITE, Paint.Align.CENTER)
+        if (moteur.estChef && f.hote == moteur.monId) ecrire(cv, "Sur cette tablette, l'appli s'ouvre en plein écran.", ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat() + 9f, 4.4f, Color.argb(190, 255, 255, 255), Paint.Align.CENTER)
+    }
+
     private fun accueil(cv: Canvas, f: Fenetre) {
         val b = moteur.bureau
         for (i in MurBureau.TUILES.indices) {
@@ -647,7 +728,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
     private fun navigateur(cv: Canvas, f: Fenetre) {
         val c = f.corps()
         val x0 = c[0].toFloat(); val x1 = c[2].toFloat(); val y0 = c[1].toFloat(); val y1 = c[3].toFloat()
-        ecrire(cv, if (f.chemin.isEmpty()) "Disques et dossiers du PC" else "‹ Retour", x0 + 4f, y0 + 8.4f, 5.6f, cOr, Paint.Align.LEFT, x1 - x0 - 8f)
+        ecrire(cv, if (f.type == "applis") "Touche l'appli à ouvrir" else if (f.chemin.isEmpty()) "Disques et dossiers du PC" else "‹ Retour", x0 + 4f, y0 + 8.4f, 5.6f, cOr, Paint.Align.LEFT, x1 - x0 - 8f)
         val par = MurBureau.lignesParPage(f)
         if (f.attente) ecrire(cv, "Chargement…", (x0 + x1) / 2, (y0 + y1) / 2, 6.5f, Color.WHITE, Paint.Align.CENTER)
         else if (f.entrees.isEmpty()) ecrire(cv, if (f.info.isNotEmpty()) f.info else "Rien ici.", (x0 + x1) / 2, (y0 + y1) / 2, 6f, Color.parseColor("#9AA4B5"), Paint.Align.CENTER, x1 - x0 - 10f)
@@ -728,7 +809,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         val t = System.currentTimeMillis()
         if (k == "m") { if (t - dernierMouvement < 20) return true; dernierMouvement = t }
         val a = MurGeo.versMur(moi, e.x.toDouble(), e.y.toDouble())
-        Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]))
+        Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]).put("ts", e.eventTime))
         return true
     }
 }

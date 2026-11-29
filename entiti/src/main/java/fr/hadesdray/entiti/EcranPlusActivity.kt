@@ -108,6 +108,7 @@ class EcranPlusActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        PremierPlan.reprise(this)
         immersif()
         ui.removeCallbacks(surveille)
         ui.postDelayed(surveille, 700)
@@ -116,6 +117,7 @@ class EcranPlusActivity : Activity() {
     override fun onWindowFocusChanged(a: Boolean) { super.onWindowFocusChanged(a); if (a) immersif() }
 
     override fun onPause() {
+        PremierPlan.pause(this)
         ui.removeCallbacks(surveille)
         ui.removeCallbacks(appui)
         super.onPause()

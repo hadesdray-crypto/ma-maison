@@ -56,6 +56,9 @@ class ReglagesActivity : Activity() {
         construire()
     }
 
+    override fun onResume() { super.onResume(); PremierPlan.reprise(this) }
+    override fun onPause() { PremierPlan.pause(this); super.onPause() }
+
     override fun onDestroy() {
         minuteur?.let { ui.removeCallbacks(it) }
         super.onDestroy()
@@ -189,6 +192,17 @@ class ReglagesActivity : Activity() {
             paire(c, "Bords par défaut, toutes les tablettes (2 mm)", { ch.changerMarge(ch.marge - 2) }, { ch.changerMarge(ch.marge + 2) })
             bouton(c, "Identifier : un grand numéro sur chaque écran") { ch.identifier() }
         }
+
+        // ----- applis dans le mur -----
+        texte(c, "Applis dans le mur", 18f, cAccent)
+        texte(c, "Dans l'accueil du mur, la tuile « Applis » ouvre une appli de la tablette que tu touches : elle apparaît dans une fenêtre que tu glisses d'une tablette à l'autre (appui long ou barre du haut). Un double tapotement la remet en plein écran sur sa tablette.", 14f)
+        val tAccord = texte(c, "", 14f, cTexte)
+        tAccord.text = "Accord de capture : " + (if (AppliHote.captureActive()) "donné, valable tant qu'Entiti tourne." else "pas encore demandé (il le sera une seule fois, au premier lancement d'une appli).") +
+            "\nToucher à distance (accessibilité) : " + (if (EntitiAccessibilite.activee(this)) "activé." else "à activer, une seule fois.")
+        if (!EntitiAccessibilite.activee(this)) bouton(c, "Activer le toucher à distance : ouvrir les réglages d'accessibilité") {
+            try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Throwable) { msg("Réglage indisponible sur cette tablette.") }
+        }
+        if (AppliHote.captureActive()) bouton(c, "Arrêter le partage d'écran de cette tablette") { AppliHote.arreterCapture(); construire() }
 
         // ----- bulles et détachement -----
         texte(c, "Bulles et détachement automatique", 18f, cAccent)
