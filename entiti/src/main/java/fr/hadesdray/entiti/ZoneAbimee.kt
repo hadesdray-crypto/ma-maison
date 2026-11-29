@@ -19,6 +19,8 @@ object ZoneAbimee {
     fun parDefaut(modele: String?): Float = if (modele != null && modele.uppercase().startsWith("SM-N960")) 0.5f else 0f
 
     fun fraction(c: Context): Float {
+        // vue dessinée hors écran sur le chef pour une tablette : c'est la zone abîmée de CETTE tablette qui compte, jamais celle du chef
+        if (c is ContexteMiroir) return c.zone
         val p = prefs(c)
         return if (p.contains(CLE)) p.getFloat(CLE, 0f).coerceIn(0f, 0.8f) else parDefaut(Build.MODEL)
     }
@@ -55,3 +57,6 @@ class CadreZone(private val ctx: Context) : FrameLayout(ctx) {
         if (b != bande) { bande = b; setPadding(0, 0, 0, b) }
     }
 }
+
+/** Contexte des vues dessinées hors écran par le chef pour une tablette : porte la zone abîmée de la tablette (0 le plus souvent), pas celle du chef. */
+class ContexteMiroir(base: Context, val zone: Float) : android.content.ContextWrapper(base)

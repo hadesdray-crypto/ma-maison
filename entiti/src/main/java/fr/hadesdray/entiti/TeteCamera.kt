@@ -89,7 +89,17 @@ class TeteCamera(private val ctx: Context, private val moteur: MurMoteur) {
         detecteur = null; integre = null
     }
 
-    private fun creerDetecteur(): Any? = try {
+    /** Services Google Play présents, activés et à jour ? Sinon on ne les appelle jamais (sur certaines tablettes leurs applis sont désactivées et plantent). */
+    private fun playServicesOk(): Boolean = try {
+        val pm = ctx.packageManager
+        val gms = pm.getApplicationInfo("com.google.android.gms", 0).enabled
+        val code = Class.forName("com.google.android.gms.common.GoogleApiAvailability").getMethod("getInstance").invoke(null)
+            .let { it.javaClass.getMethod("isGooglePlayServicesAvailable", Context::class.java).invoke(it, ctx) as Int }
+        Log.i("EntitiScene", "services Google Play : applis activées " + gms + ", disponibilité " + code + " (0 = disponibles)")
+        gms && code == 0
+    } catch (e: Throwable) { Log.i("EntitiScene", "services Google Play absents ($e)"); false }
+
+    private fun creerDetecteur(): Any? = if (!playServicesOk()) null else try {
         val o = com.google.mlkit.vision.face.FaceDetectorOptions.Builder()
             .setPerformanceMode(com.google.mlkit.vision.face.FaceDetectorOptions.PERFORMANCE_MODE_FAST)
             .setMinFaceSize(0.1f).build()

@@ -119,7 +119,7 @@ object RenduChef {
             val id = hello.optString("id")
             val ch = Mur.chef
             if (id.isEmpty() || ch == null) { Log.i(ETIQ, "chef : demande de flux refusée (pas chef ou sans identifiant)"); s.close(); return }
-            val ses = Session(app, s, id, hello.optInt("w", 1280), hello.optInt("h", 800), hello.optInt("dpi", 160))
+            val ses = Session(app, s, id, hello.optInt("w", 1280), hello.optInt("h", 800), hello.optInt("dpi", 160), hello.optDouble("zone", 0.0).toFloat().coerceIn(0f, 0.8f))
             sessions.put(id, ses)?.fermer("remplacée par une nouvelle connexion")
             ui.post { ses.demarrer() }
             // la suite : les touchers et les mesures de la tablette
@@ -141,7 +141,7 @@ object RenduChef {
 
     class Trame(val type: Int, val ms: Long, val seq: Int, val data: ByteArray)
 
-    private class Session(val ctx: Context, val s: Socket, val id: String, w0: Int, h0: Int, val dpi: Int) {
+    private class Session(val ctx: Context, val s: Socket, val id: String, w0: Int, h0: Int, val dpi: Int, val zone: Float) {
         val w = (w0 / 2) * 2
         val h = (h0 / 2) * 2
         @Volatile var vivant = true
@@ -205,7 +205,7 @@ object RenduChef {
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
                 vd = v
                 val p = Presentation(ctx, v.display)
-                val mv = MurVue(p.context, miroir)
+                val mv = MurVue(ContexteMiroir(p.context, zone), miroir)
                 val cadre = FrameLayout(p.context)
                 cadre.setBackgroundColor(0xFF000000.toInt())
                 cadre.addView(mv, FrameLayout.LayoutParams(-1, -1))

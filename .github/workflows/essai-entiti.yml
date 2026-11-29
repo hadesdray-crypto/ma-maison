@@ -45,11 +45,11 @@ jobs:
           grep -E "^e:|error:|FAILED|BUILD" fabrication-x86.txt || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-x86_64.apk
           # versions précédentes (codes 10 = 1.6.1 et 11 = 1.6.2) pour l'essai réel de mise à jour
-          gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=10 -PnomEssai=1.6.1 --no-daemon --console=plain > fabrication-precedente-161.txt 2>&1 || true
-          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-161-x86_64.apk
+          gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=12 -PnomEssai=1.7.0 --no-daemon --console=plain > fabrication-precedente-170.txt 2>&1 || true
+          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-170-x86_64.apk
           gradle :entiti:assembleDebug -Parch=x86_64 -PcodeEssai=11 -PnomEssai=1.6.2 --no-daemon --console=plain > fabrication-precedente-162.txt 2>&1 || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-162-x86_64.apk
-          cp fabrication-x86.txt fabrication-precedente-161.txt fabrication-precedente-162.txt sortie/
+          cp fabrication-x86.txt fabrication-precedente-170.txt fabrication-precedente-162.txt sortie/
           ls -l sortie/*.apk > sortie/tailles.txt
           cat sortie/tailles.txt sortie/contenu-apk.txt
       - uses: actions/upload-artifact@v4
@@ -74,21 +74,21 @@ jobs:
             arch: x86_64
             profil: pixel_c
             apk: essai-x86_64.apk
-            avants: "162 161"
+            avants: "170 162"
           - nom: tresancien
             api: 23
             cible: google_apis
             arch: x86_64
             profil: Nexus 7
             apk: essai-x86_64.apk
-            avants: "161"
+            avants: "170"
           - nom: ancien
             api: 25
             cible: google_apis
             arch: x86_64
             profil: Nexus 7
             apk: essai-x86_64.apk
-            avants: "161"
+            avants: "170"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

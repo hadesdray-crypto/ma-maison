@@ -1665,6 +1665,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         }
     }
 
+    private var dernierRappelMaj = 0L
     private val veille = object : Runnable {
         override fun run() {
             if (!vivant) return
@@ -1680,6 +1681,19 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         val auto = prefs.getBoolean("mur_sep_auto", true)
         val seuil = prefs.getInt("mur_sep_seuil", 20)
         val delai = prefs.getInt("mur_sep_delai", 10) * 1000L
+        // tablettes restées sur une ancienne version : le chef leur redemande toutes les 10 min de se mettre à jour (le bouton « Installer la mise à jour » s'affiche chez elles) ; Android exige un toucher pour installer
+        if (now - dernierRappelMaj > 600000L) {
+            dernierRappelMaj = now
+            for (e in plan) {
+                if (e.id == monId || !e.connecte) continue
+                val v = Reunion.voisins[e.id]?.version ?: 0
+                if (v in 1 until MiseAJour.installee(ctx)) {
+                    Log.i("EntitiMaj", "chef : la tablette " + e.nom + " (" + e.id.take(8) + ") est en version " + v + ", la version " + MiseAJour.installee(ctx) + " lui est demandée (bouton Installer chez elle, ou fichier pris sur le chef)")
+                    Journal.ajouter("Tablette " + e.nom + " : version " + v + " au lieu de " + MiseAJour.installee(ctx) + ", mise à jour demandée")
+                    srv.envoyerA(e.id, JSONObject().put("t", "maj"))
+                }
+            }
+        }
         for (e in ArrayList(plan)) {
             if (e.id == monId || !e.connecte) continue
             val p = Reunion.proximite(e.id)

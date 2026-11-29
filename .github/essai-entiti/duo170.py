@@ -53,7 +53,7 @@ try:
     # chaque émulateur est joignable depuis l'autre par 10.0.2.2 : A -> port 47931 de la machine, B -> port 47932
     adb(A, "emu", "redir", "add", "tcp:%d:47912" % PORT_A); adb(B, "emu", "redir", "add", "tcp:%d:47912" % PORT_B)
     adb(A, "emu", "redir", "add", "tcp:47961:47960"); adb(B, "emu", "redir", "add", "tcp:47962:47960")   # flux vidéo : chef -> terminal
-    prefs(A, '<int name="mur_score_force" value="3000" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string><string name="flux_adresse">10.0.2.2:47962</string>' % PORT_B)
+    prefs(A, '<float name="zone_abimee_bas" value="0.5" /><int name="mur_score_force" value="3000" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string><string name="flux_adresse">10.0.2.2:47962</string>' % PORT_B)
     prefs(B, '<int name="mur_score_force" value="500" />\n<string name="mur_pairs_manuels">10.0.2.2:%d</string><string name="flux_adresse">10.0.2.2:47961</string>' % PORT_A)
     lancer(A); lancer(B)
     # 1) découverte et élection : A est le chef, B un écran en plus (en bulle : il vient d'arriver)
@@ -121,6 +121,13 @@ try:
             if lum(nom + ".png") > seuil or time.time() > fin: return lum(nom + ".png")
             time.sleep(4)
     contenu_b("s01-B-flux", 0.2, 60)
+    try:
+        from PIL import Image as _I
+        _im = _I.open("s01-B-flux.png").convert("L"); _w, _h = _im.size
+        _bas = _im.crop((0, _h * 3 // 5, _w, _h - 200)).resize((64, 20)); _px = list(_bas.getdata())
+        _frac = sum(1 for v in _px if v > 24) / len(_px)
+    except Exception: _frac = -1
+    verifie(_frac > 0.2, "flux : la moitié basse de B est remplie aussi alors que la zone abîmée du chef est réglée à 50 %% (pixels non noirs dans le bas : %.2f)" % _frac)
     verifie(lum("s01-B-flux.png") > 0.2, "flux : l'écran de B montre l'image calculée par le chef (pixels non noirs %.2f)" % lum("s01-B-flux.png"))
     # cadence mesurée sur B : images affichées entre deux relevés
     def affichees(s_):

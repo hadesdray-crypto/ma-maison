@@ -1,7 +1,7 @@
 # Essai RÉEL de mise à jour sur l'émulateur : version précédente (code 8) installée, version d'essai (code 10) publiée sur un faux serveur
 # (adresse d'essai de la liste des versions), détection, téléchargement avec coupure et reprise, somme sha256, bouton plein écran, installation.
 AV=${1:-161}   # version de départ : 161 = 1.6.1 (code 10), 162 = 1.6.2 (code 11) ; arrivée : 1.7.0 (code 12)
-case $AV in 161) CAV=10;; *) CAV=11;; esac
+case $AV in 170) CAV=12;; *) CAV=11;; esac
 S="-$AV"
 PKG=fr.hadesdray.entiti
 R=maj-resultat$S.txt
@@ -20,7 +20,7 @@ TAILLE=$(stat -c %s srv/entiti-essai.apk); SHA=$(sha256sum srv/entiti-essai.apk 
 # la liste propose un fichier par architecture : l'appareil virtuel (x86_64) doit prendre « apk_x86_64 » ; les autres entrées sont des leurres
 # (introuvables : s'ils étaient choisis, le téléchargement échouerait) -- preuve que l'appli choisit le bon fichier
 json() { cat > srv/entiti-version.json <<X
-{"code": 12, "nom": "1.7.0", "apk": "http://10.0.2.2:8801/leurre-commun.apk", "taille": 111, "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+{"code": 13, "nom": "1.7.1", "apk": "http://10.0.2.2:8801/leurre-commun.apk", "taille": 111, "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
  "apk_arm64-v8a": "http://10.0.2.2:8801/leurre-arm64.apk", "taille_arm64-v8a": 222, "sha256_arm64-v8a": "2222222222222222222222222222222222222222222222222222222222222222",
  "apk_armeabi-v7a": "http://10.0.2.2:8801/leurre-arm32.apk", "taille_armeabi-v7a": 333, "sha256_armeabi-v7a": "3333333333333333333333333333333333333333333333333333333333333333",
  "apk_x86_64": "http://10.0.2.2:8801/entiti-essai.apk", "taille_x86_64": $TAILLE, "sha256_x86_64": "$1", "changements": ["essai"]}
@@ -65,7 +65,7 @@ sleep 2
 json 0000000000000000000000000000000000000000000000000000000000000000
 prefs; adb logcat -c
 adb shell am start -n $PKG/.MainActivity --es murEssai maj; sleep 3
-if attend_log "nouvelle version 1.7.0" 40; then note "OK detection : nouvelle version reperee (code 12 > $CAV)"; else note "ECHEC detection"; fi
+if attend_log "nouvelle version 1.7.1" 40; then note "OK detection : nouvelle version reperee (code 13 > $CAV)"; else note "ECHEC detection"; fi
 if attend_log "choix du fichier : apk_x86_64" 5; then note "OK choix de l'architecture : l'appli a pris le fichier apk_x86_64 (et non arm64, arm32 ou commun) : $(adb logcat -d -s EntitiMaj:I | grep -m1 'choix du fichier' | sed 's/.*choix/choix/')"; else note "ECHEC choix de l'architecture : $(adb logcat -d -s EntitiMaj:I | grep -m1 'choix du fichier')"; fi
 if attend_log "somme sha256 incorrecte" 90; then note "OK somme incorrecte refusee"; else note "ECHEC la mauvaise somme n'a pas ete refusee"; fi
 adb logcat -d -s EntitiMaj:I > maj-log-1$S.txt
@@ -91,15 +91,15 @@ ui_tap "Installer la mise" && note "bouton touche" || note "bouton introuvable"
 sleep 6
 adb exec-out screencap -p > maj-fenetre-android$S.png
 for i in 1 2 3 4 5 6; do ui_tap '^(Install|Installer|Update|Mettre à jour|Mise à jour)$' && { note "fenetre d'Android : bouton Installer touche"; break; }; sleep 3; done
-for i in $(seq 1 40); do [ "$(vc)" = "12" ] && break; sleep 3; done
-if [ "$(vc)" = "12" ]; then note "OK installation par l'interface : code $(vc)"; MODE=interface
+for i in $(seq 1 40); do [ "$(vc)" = "13" ] && break; sleep 3; done
+if [ "$(vc)" = "13" ]; then note "OK installation par l'interface : code $(vc)"; MODE=interface
 else
   note "installation par l'interface non aboutie (code $(vc)) : repli adb install"
-  adb exec-out "run-as $PKG cat cache/maj/entiti-12.apk" > maj-recupere$S.apk 2>/dev/null || true
+  adb exec-out "run-as $PKG cat cache/maj/entiti-13.apk" > maj-recupere$S.apk 2>/dev/null || true
   ls -l maj-recupere$S.apk >> $R 2>&1
   adb install -r maj-recupere$S.apk > maj-install-adb$S.txt 2>&1 || true
   note "adb install : $(cat maj-install-adb$S.txt | tr '\n' ' ')"
-  if [ "$(vc)" = "12" ]; then note "OK installation par adb : code $(vc)"; else note "ECHEC installation : code $(vc)"; fi
+  if [ "$(vc)" = "13" ]; then note "OK installation par adb : code $(vc)"; else note "ECHEC installation : code $(vc)"; fi
 fi
 adb shell dumpsys package $PKG | grep -m2 "versionName\|versionCode" >> $R
 pkill -f maj_serveur.py || true

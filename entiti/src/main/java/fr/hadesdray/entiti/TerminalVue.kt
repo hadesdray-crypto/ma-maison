@@ -144,7 +144,7 @@ class TerminalVue(ctx: Context) : FrameLayout(ctx), SurfaceHolder.Callback {
                 sortie = flux
                 val d = resources.displayMetrics
                 val t = Mur.tailleReelle(context, true)
-                ecrire(JSONObject().put("t", "hello").put("id", Mur.idAppareil(context)).put("w", t.first).put("h", t.second).put("dpi", d.densityDpi).toString())
+                ecrire(JSONObject().put("t", "hello").put("id", Mur.idAppareil(context)).put("w", t.first).put("h", t.second).put("dpi", d.densityDpi).put("zone", ZoneAbimee.fraction(context).toDouble()).toString())
                 Log.i(ETIQ, "terminal : relié au flux du chef $adr (" + t.first + "x" + t.second + ")")
                 lire(DataInputStream(s.getInputStream().buffered(65536)))
             } catch (e: Exception) {
