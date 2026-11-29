@@ -150,7 +150,7 @@ object RenduChef {
         private var vd: VirtualDisplay? = null
         private var pres: Presentation? = null
         private var vue: MurVue? = null
-        private val file = LinkedBlockingQueue<Trame>(10)
+        private val file = LinkedBlockingQueue<Trame>(20)
         private var config: Trame? = null
         @Volatile private var attendreCle = false
         @Volatile private var seqPret = 0
@@ -191,7 +191,7 @@ object RenduChef {
                 f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 f.setInteger(MediaFormat.KEY_BIT_RATE, debit)
                 f.setInteger(MediaFormat.KEY_FRAME_RATE, 30)
-                f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
                 try { f.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) } catch (x: Throwable) { }
                 try { f.setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline) } catch (x: Throwable) { }
                 if (Build.VERSION.SDK_INT >= 21) f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L)   // image répétée si rien ne change : le flux ne s'arrête jamais
@@ -233,7 +233,7 @@ object RenduChef {
                 etats[id] = if (rienAffiche > 0 || (latMoy > 800 && latNb >= 3)) "en retard" else "connectée"
                 if (rienAffiche == 2) relancer(1) else if (rienAffiche == 5) relancer(2)
                 Log.i(ETIQ, "chef : tablette " + nom + " (" + id + ") : relié, affiche " + affTerminal + " images, " + imagesEnvoyees + " images envoyées (" + cles + " clés), " + abandons + " abandonnées, " + (octets / 1024) + " Ko, débit " + (debit / 1000) + " kbit/s, touchers rejoués " + touchers + ", latence toucher->image " + (if (latMoy >= 0) latMoy.toString() + " ms (" + latNb + " mesures)" else "pas encore mesurée") + (if (rienAffiche > 0) ", ATTENTION : rien d'affiché depuis " + rienAffiche * 5 + " s" else ", état : bon"))
-                if (abandonsRecents > 0) { debit = Math.max(500_000, debit * 3 / 4); regler(); Log.i(ETIQ, "chef : réseau lent pour " + nom + ", qualité baissée (jamais abandonnée), débit réduit à " + (debit / 1000) + " kbit/s") }
+                if (abandonsRecents > 0) { debit = Math.max(300_000, debit * 3 / 4); regler(); Log.i(ETIQ, "chef : réseau lent pour " + nom + ", qualité baissée (jamais abandonnée), débit réduit à " + (debit / 1000) + " kbit/s") }
                 else if (debit < debitNominal) { debit = Math.min(debitNominal, debit * 11 / 10); regler() }
                 abandonsRecents = 0
                 ui.postDelayed(this, 5000)
@@ -241,6 +241,10 @@ object RenduChef {
         }
 
         private fun regler() { try { enc?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, debit) }) } catch (e: Throwable) { } }
+
+        @Volatile private var derniereDemandeCle = 0L
+        /** Image clé demandée au plus toutes les 1,5 s : sur un réseau lent, des clés à la chaîne saturent la liaison (une clé pèse 10 à 30 images). */
+        private fun demanderCleSiLibre() { val t = System.currentTimeMillis(); if (t - derniereDemandeCle >= 1500) { derniereDemandeCle = t; demanderCle() } }
 
         fun demanderCle() { try { enc?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) } catch (e: Throwable) { } }
 
@@ -269,7 +273,7 @@ object RenduChef {
                 2 -> { attendreCle = false; file.clear(); config?.let { file.offer(it) }; file.offer(t) }
                 3 -> {
                     if (attendreCle) return
-                    if (!file.offer(t)) { abandons++; abandonsRecents++; attendreCle = true; demanderCle() }
+                    if (!file.offer(t)) { abandons++; abandonsRecents++; attendreCle = true; demanderCleSiLibre() }
                 }
                 else -> file.offer(t)
             }

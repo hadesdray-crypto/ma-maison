@@ -31,6 +31,21 @@ object Posture {
     private var moyMag = 9.8; private var variation = 0.0
     private var dernierEnvoi = 0L
     private var dernierEtat = ""
+    private var candidate = ""; private var depuis = 0L
+    private var immPrec = false
+
+    /** Même classement, avec une marge autour des seuils pour ne pas basculer sans cesse quand la tablette est posée à la limite. */
+    fun classerAvecMarge(ax: Double, ay: Double, az: Double, avant: String): String {
+        val g = Math.sqrt(ax * ax + ay * ay + az * az)
+        if (g < 1.0) return if (avant == "inconnue") "penche" else avant
+        val c = Math.abs(az) / g
+        return when (avant) {
+            "plat" -> if (c > 0.85) "plat" else classer(ax, ay, az)
+            "vertical" -> if (c < 0.48) "vertical" else classer(ax, ay, az)
+            "penche" -> if (c > 0.93) "plat" else if (c < 0.35) "vertical" else "penche"
+            else -> classer(ax, ay, az)
+        }
+    }
 
     @Synchronized fun demarrer(c: Context) {
         if (ecoute != null) return
@@ -57,8 +72,13 @@ object Posture {
         val mag = Math.sqrt(x * x + y * y + z * z)
         variation = variation * 0.9 + Math.abs(mag - moyMag) * 0.1
         moyMag = moyMag * 0.9 + mag * 0.1
-        val nouvelle = classer(lx, ly, lz)
-        val imm = variation < 0.15
+        val brute = classerAvecMarge(lx, ly, lz, courante)
+        // une posture ne change qu'après 2 s de stabilité : plus de va-et-vient penchée / verticale à la limite
+        val t0 = System.currentTimeMillis()
+        if (brute != candidate) { candidate = brute; depuis = t0 }
+        val nouvelle = if (courante == "inconnue" || t0 - depuis >= 2000) brute else courante
+        val imm = if (immPrec) variation < 0.25 else variation < 0.12
+        immPrec = imm
         surDessus = lz > 0
         courante = nouvelle; immobile = imm
         val etat = nouvelle + (if (imm) "-immobile" else "-bouge")

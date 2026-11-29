@@ -20,6 +20,7 @@ import android.util.Log
 object Verrous {
     private const val ETIQ = "EntitiLiaison"
     private var wifi: WifiManager.WifiLock? = null
+    private var wifiFort: WifiManager.WifiLock? = null   // haute performance : reste actif écran éteint (la faible latence, elle, ne vaut qu'écran allumé)
     private var multi: WifiManager.MulticastLock? = null
     private var rappel: ConnectivityManager.NetworkCallback? = null
     private var ecran: BroadcastReceiver? = null
@@ -40,6 +41,10 @@ object Verrous {
                 wifi = wm.createWifiLock(mode, "entiti:liaison-wifi").apply { setReferenceCounted(false) }
             }
             if (wifi?.isHeld != true) wifi?.acquire()
+            if (Build.VERSION.SDK_INT >= 29) {
+                if (wifiFort == null) wifiFort = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "entiti:liaison-wifi-fort").apply { setReferenceCounted(false) }
+                if (wifiFort?.isHeld != true) wifiFort?.acquire()
+            }
             if (multi == null) multi = wm.createMulticastLock("entiti:liaison-multi").apply { setReferenceCounted(false) }
             if (multi?.isHeld != true) multi?.acquire()
         } catch (e: Throwable) { Log.i(ETIQ, "verrous Wi-Fi : $e") }
@@ -66,6 +71,8 @@ object Verrous {
     @Synchronized fun rendre(c: Context) {
         val a = c.applicationContext
         try { wifi?.let { if (it.isHeld) it.release() } } catch (e: Throwable) { }
+        try { wifiFort?.let { if (it.isHeld) it.release() } } catch (e: Throwable) { }
+        wifiFort = null
         try { multi?.let { if (it.isHeld) it.release() } } catch (e: Throwable) { }
         wifi = null; multi = null
         try { rappel?.let { (a.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it) } } catch (e: Throwable) { }
