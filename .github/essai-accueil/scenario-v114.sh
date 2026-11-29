@@ -45,14 +45,14 @@ py "tapx:Réseau" dormir:6 cap:s09-reseau retour dormir:2
 py "tapx:Applis" dormir:6 cap:s10-applis retour dormir:2
 py "tapx:Toutes les vidéos" dormir:12 cap:s11-toutes retour dormir:2
 # --- veille demandée à la main, puis fermée d'un toucher ---
-py "tapx:Réglages" dormir:3 "tapx:Régler la tablette de salon" dormir:3
+adb shell am start --activity-single-top -n fr.hadesdray.mamaison/.MainActivity --es ouvrir salon; sleep 3
 py "tapx:Voir la veille maintenant" dormir:4 cap:s12-veille
 adb shell input tap $((W/2)) $((H/2)); sleep 2; py cap:s13-apres-toucher
 # --- veille automatique après 25 secondes sans toucher ---
 sleep 45; py cap:s14-veille-auto
 adb shell input tap $((W/2)) $((H/2)); sleep 2
 # --- robot : un toucher = accueil d'Android ; Accueil renvoie vers Android ; l'icône Ma Maison efface le mode ---
-py retour dormir:2 retour dormir:2
+adb shell am start --activity-single-top -n fr.hadesdray.mamaison/.MainActivity --ez retourAccueil true; sleep 4; py cap:s14b-accueil
 RX=$(( W - 60*DENS/160 )); RY=$(( H - 70*DENS/160 ))
 adb shell input tap $RX $RY; sleep 4; echo "robot $RX $RY ($W x $H)" > robot.txt; py cap:s15-robot; focus > focus-robot.txt
 adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n fr.hadesdray.mamaison/.AiguillageAccueil; sleep 3; focus > focus-accueil-android.txt

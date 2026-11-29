@@ -229,6 +229,7 @@ class MainActivity : Activity() {
         setIntent(i)
         if (i.hasCategory(Intent.CATEGORY_LAUNCHER)) Salon.poserModeAndroid(this, false)
         // « Accueil » pressé : on revient à la première page
+        if (i.getStringExtra("ouvrir") == "salon") ouvrir("Tablette de salon", { ecranSalon() })
         if (i.getBooleanExtra("retourAccueil", false)) { veille?.cacher(); ouvrir("Accueil", ::accueil, racine = true) }
         if (i.getBooleanExtra("maj", false)) ui.postDelayed({ if (!isFinishing) miseAJour.proposerDisponible() }, 800)
     }
