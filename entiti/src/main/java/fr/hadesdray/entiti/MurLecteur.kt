@@ -54,6 +54,7 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
         lecteur.trackSelectionParameters = lecteur.trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
         if (texture != null) lecteur.setVideoTextureView(texture)
         lecteur.addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() { Log.i("MaisonMur", "video : première image affichée") }
             override fun onVideoSizeChanged(v: VideoSize) {
                 if (v.width > 0 && v.height > 0) {
                     largeur = (v.width * v.pixelWidthHeightRatio).toInt(); hauteur = v.height

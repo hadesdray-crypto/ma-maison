@@ -218,7 +218,7 @@ try:
     verifie("remis" in lb and "remis" in la, "les journaux notent la remise après la coupure : " + (la + lb)[-300:].replace("\n", " | "))
     ep(B, "--es", "murEssai", "liaison-rejeu"); lancer(A, murEssai="liaison-rejeu"); time.sleep(6)
     lb, la = llog(B), llog(A)
-    verifie(all(lb.count("écran : essai %d reçu du chef" % n) == 1 for n in range(101, 106)) and all(la.count("chef : essai %d reçu de" % n) == 1 for n in range(1, 6)), "doublons forcés (tout renvoyé une 2e fois) : toujours une seule livraison")
+    verifie(all(lb.count("écran : essai %d reçu du chef" % n) == 1 for n in range(101, 106)) and all(la.count("chef : essai %d reçu de" % n) == 1 for n in range(1, 6)), "doublons forcés (tout renvoyé une 2e fois) : toujours une seule livraison : B " + str([lb.count("écran : essai %d reçu du chef" % n) for n in range(101, 106)]) + " chef " + str([la.count("chef : essai %d reçu de" % n) for n in range(1, 6)]) + " | " + (la + lb)[-400:].replace("\n", " | "))
     ep(B, "--es", "murEssai", "liaison-etat"); lancer(A, murEssai="liaison-etat"); time.sleep(2)
     verifie("essai : état : 0 message(s) en attente" in llog(B) and "essai : état : 0 message(s) en attente" in llog(A), "tout est acquitté : plus rien en attente des deux côtés : " + (llog(A) + llog(B))[-240:].replace("\n", " | "))
     # 2h) médias sur tout le mur : vidéos mp4, webm, mkv (lues en même temps par le chef et B, sur l'horloge commune) ; photos jpg, png, gif, webp ; écran d'un PC
@@ -226,8 +226,8 @@ try:
     for nom in ("essai.mp4", "essai.webm", "essai.mkv"):
         for s_ in (A, B): adb(s_, "logcat", "-c")
         lancer(A, murEssai="video", url=base + nom)
-        verifie(attendre(lambda: "video taille 640x360" in mlog(A), 70), nom + " : le chef décode la vidéo (640x360)")
-        verifie(attendre(lambda: "video taille 640x360" in mlog(B), 70), nom + " : B décode la même vidéo (640x360)")
+        verifie(attendre(lambda: "video : première image affichée" in mlog(A), 70), nom + " : le chef affiche la première image de la vidéo")
+        verifie(attendre(lambda: "video : première image affichée" in mlog(B), 70), nom + " : B affiche la première image de la vidéo")
         time.sleep(18)
         capture(A, "m-" + nom + "-A"); capture(B, "m-" + nom + "-B")
         def ecarts(s_): return [int(x) for x in re.findall(r"ecart=(-?\d+) vitesse=[0-9.]+ etat=3 lecture=true", mlog(s_))]
