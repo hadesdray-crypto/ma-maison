@@ -21,7 +21,8 @@ adb shell "run-as fr.hadesdray.mamaison sh -c 'mkdir -p shared_prefs && cp /data
 # la version « 9.9.9 » proposée au départ est écartée par un « Plus tard »
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
-prefs '    <int name="salon_veille_s" value="25" />'
+prefs '    <int name="salon_veille_s" value="25" />
+    <int name="salon_heure_essai" value="12" />'
 adb logcat -c
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity; sleep 15
 py "tap:Plus tard" dormir:2 cap:s01-accueil-normal
@@ -66,7 +67,8 @@ adb shell am start -n fr.hadesdray.mamaison/.MainActivity; sleep 12; py "tap:Plu
 sleep 40; py cap:s17-nuit-noir
 adb shell input tap $((W/2)) $((H/2)); sleep 2; py cap:s18-nuit-toucher
 # --- désactivation ---
-prefs '    <boolean name="salon" value="true" />'
+prefs '    <boolean name="salon" value="true" />
+    <int name="salon_heure_essai" value="12" />'
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity; sleep 10; py "tap:Plus tard"
 py "tapx:Réglages" dormir:3 "tapx:Régler la tablette de salon" dormir:3 "tap:Tablette de salon : activée" dormir:3 cap:s19-desactive
 adb shell settings put system accelerometer_rotation 1
