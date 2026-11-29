@@ -7,8 +7,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
 
-const VERSION = 3;
+const VERSION = 4;
 const PORT = 8790;
 const DOSSIER = __dirname;
 const FICHIER_REGLAGES = path.join(DOSSIER, 'reglages.json');
@@ -268,6 +269,164 @@ function fichier(req, res, chemin) {
   });
 }
 
+// ---------- transfert d'un disque à l'autre (copie, vérification, puis effacement si l'utilisateur dit oui) ----------
+const transferts = new Map();
+
+function estRacine(chemin) {
+  const p = path.resolve(chemin);
+  return path.parse(p).root.toLowerCase() === p.toLowerCase();
+}
+function dedans(enfant, parent) {
+  const e = path.resolve(enfant).toLowerCase();
+  const p = path.resolve(parent).toLowerCase();
+  return e === p || e.startsWith(p.endsWith(path.sep) ? p : p + path.sep);
+}
+// Nom libre à destination : jamais d'écrasement, on ajoute « (2) », « (3) »…
+function nomLibre(dossier, nom) {
+  if (!fs.existsSync(path.join(dossier, nom))) return nom;
+  const ext = path.extname(nom);
+  const base = ext ? nom.slice(0, -ext.length) : nom;
+  for (let i = 2; i < 10000; i++) {
+    const n = base + ' (' + i + ')' + ext;
+    if (!fs.existsSync(path.join(dossier, n))) return n;
+  }
+  throw new Error('Trop de fichiers du même nom à destination');
+}
+function listerFichiers(dossier, base, sortie) {
+  for (const it of fs.readdirSync(dossier, { withFileTypes: true })) {
+    const c = path.join(dossier, it.name);
+    if (it.isDirectory()) listerFichiers(c, base, sortie);
+    else if (it.isFile()) sortie.push({ source: c, rel: path.relative(base, c), taille: fs.statSync(c).size });
+  }
+}
+function copierEtHacher(src, dst, t) {
+  return new Promise((ok, ko) => {
+    const h = crypto.createHash('sha256');
+    const entree = fs.createReadStream(src, { highWaterMark: 1024 * 1024 });
+    const sortie = fs.createWriteStream(dst, { flags: 'wx' });
+    let fini = false;
+    const fin = e => { if (fini) return; fini = true; entree.destroy(); sortie.destroy(); e ? ko(e) : ok(h.digest('hex')); };
+    entree.on('data', b => { h.update(b); t.copie += b.length; });
+    entree.on('error', fin);
+    sortie.on('error', fin);
+    sortie.on('close', () => fin(null));
+    entree.pipe(sortie);
+  });
+}
+function hacher(chemin) {
+  return new Promise((ok, ko) => {
+    const h = crypto.createHash('sha256');
+    const f = fs.createReadStream(chemin, { highWaterMark: 1024 * 1024 });
+    f.on('data', b => h.update(b));
+    f.on('error', ko);
+    f.on('end', () => ok(h.digest('hex')));
+  });
+}
+function retirerCopies(t) {
+  for (const f of t.faits) { try { fs.unlinkSync(f.copie); } catch (e) { /* rien */ } }
+  for (const d of t.dossiersCrees.slice().reverse()) { try { fs.rmdirSync(d); } catch (e) { /* pas vide : on laisse */ } }
+}
+async function lancerTransfert(t) {
+  try {
+    const fichiers = [];
+    if (t.estDossier) listerFichiers(t.source, t.source, fichiers);
+    else fichiers.push({ source: t.source, rel: '', taille: fs.statSync(t.source).size });
+    t.total = fichiers.reduce((a, f) => a + f.taille, 0);
+    const nom = nomLibre(t.dest, path.basename(t.source));
+    t.cible = path.join(t.dest, nom);
+    if (t.estDossier) { fs.mkdirSync(t.cible); t.dossiersCrees.push(t.cible); }
+    t.faits = [];
+    for (const f of fichiers) {
+      t.fichier = path.basename(f.source);
+      const dst = t.estDossier ? path.join(t.cible, f.rel) : t.cible;
+      const dossier = path.dirname(dst);
+      // sous-dossiers à recréer (du plus haut au plus bas)
+      const aCreer = [];
+      for (let d = dossier; !fs.existsSync(d); d = path.dirname(d)) aCreer.unshift(d);
+      for (const d of aCreer) { fs.mkdirSync(d); t.dossiersCrees.push(d); }
+      const empreinte = await copierEtHacher(f.source, dst, t);
+      t.faits.push({ source: f.source, copie: dst, taille: f.taille, empreinte });
+    }
+    t.etat = 'verification';
+    t.verifies = 0;
+    for (const f of t.faits) {
+      t.fichier = path.basename(f.source);
+      let st;
+      try { st = fs.statSync(f.copie); } catch (e) { throw new Error('La copie de « ' + path.basename(f.source) + ' » est introuvable après la copie'); }
+      if (st.size !== f.taille) throw new Error('La taille de « ' + path.basename(f.source) + ' » est différente après la copie (' + st.size + ' au lieu de ' + f.taille + ' octets)');
+      const e2 = await hacher(f.copie);
+      if (e2 !== f.empreinte) throw new Error('La copie de « ' + path.basename(f.source) + ' » est abîmée : l\'empreinte SHA-256 ne correspond pas à l\'original');
+      t.verifies++;
+    }
+    t.etat = 'verifie';
+    t.fichier = '';
+    ecrireJournal('transfert ' + t.id + ' vérifié : ' + t.faits.length + ' fichier(s), ' + t.total + ' octets');
+  } catch (e) {
+    t.etat = 'echec';
+    t.erreur = 'Rien n\'a été effacé. ' + (e && e.code === 'ENOSPC' ? 'Pas assez de place sur le disque de destination.' : (e && e.message) || 'Erreur inconnue');
+    retirerCopies(t);
+    ecrireJournal('transfert ' + t.id + ' échec : ' + (e && e.message));
+  }
+}
+
+function transfert(res, source, dest) {
+  if (!source || !dest) return json(res, 400, { erreur: 'Source ou destination manquante' });
+  source = path.resolve(source);
+  dest = path.resolve(dest);
+  if (!autorise(source) || !autorise(dest)) return json(res, 403, { erreur: 'Dossier non autorisé' });
+  if (estRacine(source)) return json(res, 403, { erreur: 'Un disque entier ne peut pas être déplacé' });
+  if (lettreDe(dest) === SYSTEME && estRacine(dest)) return json(res, 403, { erreur: 'Le disque de Windows ne peut pas servir de destination' });
+  if (dedans(dest, source)) return json(res, 400, { erreur: 'La destination ne peut pas être dans l\'élément à transférer' });
+  if (path.dirname(source).toLowerCase() === dest.toLowerCase()) return json(res, 400, { erreur: 'La destination est déjà le dossier de l\'élément' });
+  let st, sd;
+  try { st = fs.statSync(source); } catch (e) { return json(res, 404, { erreur: 'Élément introuvable' }); }
+  try { sd = fs.statSync(dest); } catch (e) { return json(res, 404, { erreur: 'Destination introuvable' }); }
+  if (!sd.isDirectory()) return json(res, 400, { erreur: 'La destination n\'est pas un dossier' });
+  if (!st.isFile() && !st.isDirectory()) return json(res, 400, { erreur: 'Élément non pris en charge' });
+  for (const t of transferts.values()) {
+    if (t.etat === 'copie' || t.etat === 'verification') return json(res, 409, { erreur: 'Un transfert est déjà en cours : attends qu\'il soit fini' });
+  }
+  const id = crypto.randomBytes(6).toString('hex');
+  const t = { id, source, dest, estDossier: st.isDirectory(), etat: 'copie', copie: 0, total: 0, fichier: '', erreur: '', faits: [], dossiersCrees: [], cible: '' };
+  transferts.set(id, t);
+  // on ne garde que les 20 dernières tâches
+  if (transferts.size > 20) transferts.delete(transferts.keys().next().value);
+  ecrireJournal('transfert ' + id + ' : ' + source + ' -> ' + dest);
+  setImmediate(() => lancerTransfert(t));
+  json(res, 200, { id });
+}
+
+function transfertEtat(res, id) {
+  const t = transferts.get(id || '');
+  if (!t) return json(res, 404, { erreur: 'Transfert inconnu (la passerelle a peut-être redémarré)' });
+  json(res, 200, { etat: t.etat, copie: t.copie, total: t.total, fichier: t.fichier, erreur: t.erreur, nom: path.basename(t.source), cible: t.cible });
+}
+
+function transfertEffacer(res, id) {
+  const t = transferts.get(id || '');
+  if (!t) return json(res, 404, { erreur: 'Transfert inconnu' });
+  if (t.etat !== 'verifie') return json(res, 409, { erreur: 'Rien n\'est effacé : le transfert n\'est pas vérifié' });
+  const rates = [];
+  for (const f of t.faits) {
+    try { fs.unlinkSync(f.source); } catch (e) { rates.push(path.basename(f.source)); }
+  }
+  if (t.estDossier) {
+    const nettoyer = d => {
+      for (const it of fs.readdirSync(d, { withFileTypes: true })) if (it.isDirectory()) nettoyer(path.join(d, it.name));
+      try { fs.rmdirSync(d); } catch (e) { /* pas vide : on laisse */ }
+    };
+    try { nettoyer(t.source); } catch (e) { /* rien */ }
+  }
+  if (rates.length) {
+    t.erreur = 'Certains originaux n\'ont pas pu être effacés : ' + rates.slice(0, 5).join(', ');
+    ecrireJournal('transfert ' + t.id + ' effacement partiel : ' + t.erreur);
+    return json(res, 500, { erreur: t.erreur });
+  }
+  t.etat = 'efface';
+  ecrireJournal('transfert ' + t.id + ' : originaux effacés');
+  json(res, 200, { etat: 'efface' });
+}
+
 const serveur = http.createServer((req, res) => {
   if (!adresseLocale(req.socket.remoteAddress)) { res.writeHead(403); return res.end(); }
   let u;
@@ -286,6 +445,12 @@ const serveur = http.createServer((req, res) => {
         return liste(res, q.get('chemin') || '', q.get('type') || '');
       case '/fichier':
         return fichier(req, res, q.get('chemin') || '');
+      case '/transfert':
+        return transfert(res, q.get('source') || '', q.get('dest') || '');
+      case '/transfert/etat':
+        return transfertEtat(res, q.get('id'));
+      case '/transfert/effacer':
+        return transfertEffacer(res, q.get('id'));
       case '/moteur':
         return json(res, 200, reglages().moteur || {});
       default:

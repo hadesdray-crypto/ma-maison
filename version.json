@@ -1,13 +1,13 @@
 {
-  "code": 18,
-  "nom": "1.14.0",
+  "code": 19,
+  "nom": "1.15.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Nouveau « mode tablette de salon » (Réglages > Tablette de salon) : Ma Maison peut devenir l'écran d'accueil de la tablette, en plein écran sans barres, grosses tuiles, écran allumé quand elle charge, sens de l'écran bloqué (paysage ou portrait).",
-    "Veille après 2 minutes sans toucher (réglable) : grosse horloge, date, température ou météo de la maison si elle est connue, et photos de la maison qui défilent ; un toucher ramène à l'accueil. La nuit, luminosité baissée et écran noir (de 0 h à 7 h par défaut, réglable).",
-    "Nouvelle tuile « Applis » : les applis installées en grosses icônes (Chrome, Telegram, YouPub…).",
-    "Petit robot vert toujours visible dans un coin : un toucher ouvre l'accueil d'Android et Ma Maison s'en souvient ; ouvrir l'icône Ma Maison revient à l'accueil de Ma Maison.",
-    "Sur téléphone et télé, rien ne change : Ma Maison n'est proposée comme accueil d'Android que si tu actives le mode salon."
+    "Nouveau bouton « Transférer » : dans Vidéos, Photos et Musique, appui long sur un fichier ou un dossier, puis « Transférer sur un autre disque ».",
+    "Tu choisis le disque de destination parmi les disques branchés, puis si tu veux un dossier dessus. Le PC copie en tâche de fond et tu vois l'avancement.",
+    "Le PC vérifie tout seul que la copie est parfaite (même taille, même empreinte SHA-256). Si un fichier du même nom existe déjà, rien n'est écrasé : « (2) » est ajouté au nom.",
+    "Quand c'est vérifié, l'appli dit « Transfert réussi et vérifié » puis demande « Effacer l'original sur l'autre disque ? » : Oui efface, Non ne touche à rien. Si la vérification échoue, rien n'est effacé et la copie ratée est retirée.",
+    "Il faut mettre à jour la passerelle du PC (version 4) ; sans ça, « Transférer » n'est pas proposé."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"

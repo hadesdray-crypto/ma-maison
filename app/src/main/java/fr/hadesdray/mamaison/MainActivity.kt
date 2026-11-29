@@ -35,6 +35,7 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.AbsListView
+import android.widget.ArrayAdapter
 import android.widget.BaseAdapter
 import android.widget.ListView
 import android.view.ViewGroup
@@ -1205,7 +1206,7 @@ class MainActivity : Activity() {
         fun montrer(k: Connu) {
             affiche = k
             c.removeAllViews()
-            remplirDossier(c, type, cle, k.texte, { ch -> passerelle.lienFichier(k.base, ch) }) { n, ch -> dossier(type, n, ch) }
+            remplirDossier(c, type, cle, k.texte, { ch -> passerelle.lienFichier(k.base, ch) }, { n, ch -> dossier(type, n, ch) }, { n, ch, d -> transferer(type, n, ch, d) })
         }
         // Dossier déjà ouvert : affiché tout de suite, puis revérifié en fond
         if (connu != null) montrer(connu) else attente(c, "Lecture du dossier…")
@@ -1255,7 +1256,7 @@ class MainActivity : Activity() {
     }
 
     /** Contenu d'un dossier : deux boutons fixes en haut, puis une liste qui ne fabrique que les lignes visibles. */
-    private fun remplirDossier(c: LinearLayout, type: String, cle: String, t: String, fabriqueLien: (String) -> String, sous: (String, String) -> Unit) {
+    private fun remplirDossier(c: LinearLayout, type: String, cle: String, t: String, fabriqueLien: (String) -> String, sous: (String, String) -> Unit, transfert: ((String, String, Boolean) -> Unit)? = null) {
         val o = try { JSONObject(t) } catch (e: Exception) { JSONObject() }
         val dossiers = o.optJSONArray("dossiers") ?: JSONArray()
         val fichiers = o.optJSONArray("fichiers") ?: JSONArray()
@@ -1282,7 +1283,10 @@ class MainActivity : Activity() {
             c.addView(haut, LinearLayout.LayoutParams(-1, -2))
         }
 
-        if (type == "videos") texte(c, "Appui long sur un film ou un dossier : indiquer l'âge conseillé (pastille de couleur).", 12f)
+        val peutTransferer = transfert != null && Passerelle.version >= 4
+        if (type == "videos") texte(c, "Appui long sur un film ou un dossier : indiquer l'âge conseillé (pastille de couleur)" + (if (peutTransferer) " ou le transférer sur un autre disque." else "."), 12f)
+        else if (peutTransferer) texte(c, "Appui long sur un fichier ou un dossier : le transférer sur un autre disque.", 12f)
+        if (transfert != null && Passerelle.version in 1..3) texte(c, "Pour transférer d'un disque à l'autre : mets à jour la passerelle du PC.", 12f)
 
         val liste = ListView(this)
         liste.divider = null
@@ -1354,8 +1358,16 @@ class MainActivity : Activity() {
                 if (type == "photos") ouvrir("Photo", { photo(liens, noms, f) }) else lire(liens, noms, f, type == "musique")
             }
         }
-        if (type == "videos") liste.setOnItemLongClickListener { _, _, i, _ ->
-            choisirAge(if (i < nd) nomsDossiers[i] else noms[i - nd]) { (liste.adapter as BaseAdapter).notifyDataSetChanged() }
+        if (type == "videos" || peutTransferer) liste.setOnItemLongClickListener { _, _, i, _ ->
+            val nomLigne = if (i < nd) nomsDossiers[i] else noms[i - nd]
+            val cheminLigne = if (i < nd) cheminsDossiers[i] else fichiers.getJSONObject(i - nd).optString("chemin")
+            val choix = ArrayList<Pair<String, () -> Unit>>()
+            if (peutTransferer) choix.add("Transférer sur un autre disque" to { transfert?.invoke(nomLigne, cheminLigne, i < nd) })
+            if (type == "videos") choix.add("Âge conseillé" to { choisirAge(nomLigne) { (liste.adapter as BaseAdapter).notifyDataSetChanged() } })
+            if (choix.size == 1) choix[0].second()
+            else AlertDialog.Builder(this).setTitle(nomLigne)
+                .setItems(choix.map { it.first }.toTypedArray()) { _, w -> choix[w].second() }
+                .setNegativeButton("Annuler", null).show()
             true
         }
         // On retrouve la liste là où on l'avait laissée
@@ -1367,6 +1379,200 @@ class MainActivity : Activity() {
             }
         })
         c.addView(liste, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    // ---------- transfert d'un disque à l'autre ----------
+
+    private fun lettreDe(chemin: String) = if (chemin.length >= 2 && chemin[1] == ':') chemin.substring(0, 2).uppercase() else ""
+
+    /** Étape 1 : choisir le disque de destination parmi les disques connectés (sauf celui de l'original). */
+    private fun transferer(type: String, nom: String, chemin: String, estDossier: Boolean) {
+        val attenteFenetre = AlertDialog.Builder(this).setTitle("Transférer « $nom »").setMessage("Recherche des disques connectés…")
+            .setNegativeButton("Annuler", null).show()
+        thread {
+            val p = passerelle.trouver()
+            val t = p?.let { Reseau.lire("$it/racines?type=$type", 25000) }
+            ui.post {
+                try { attenteFenetre.dismiss() } catch (e: Exception) { }
+                if (isFinishing) return@post
+                if (p == null || t == null) { message("Le PC de la maison ne répond pas."); return@post }
+                if (Passerelle.version < 4) { message("Mets à jour la passerelle du PC."); return@post }
+                val tab = try { JSONObject(t).optJSONArray("racines") } catch (e: Exception) { null } ?: JSONArray()
+                val source = lettreDe(chemin)
+                val disques = ArrayList<JSONObject>()
+                for (i in 0 until tab.length()) {
+                    val o = tab.getJSONObject(i)
+                    if (o.optBoolean("entier") && o.optBoolean("connecte", false) && o.optString("disque") != source) disques.add(o)
+                }
+                if (disques.isEmpty()) {
+                    message("Aucun autre disque n'est connecté en ce moment. Branche ou allume le disque de destination, puis réessaie.")
+                    return@post
+                }
+                val noms = disques.map { Supports.nomDisque(it.optString("disque"), it.optString("nomDisque")) }
+                AlertDialog.Builder(this).setTitle("Transférer « $nom » vers quel disque ?")
+                    .setItems(noms.toTypedArray()) { _, w ->
+                        choisirDestination(p, type, nom, chemin, estDossier, disques[w].optString("chemin"), noms[w])
+                    }
+                    .setNegativeButton("Annuler", null).show()
+            }
+        }
+    }
+
+    /** Étape 2 : choisir le sous-dossier de destination (ou la racine du disque), en descendant dossier par dossier. */
+    private fun choisirDestination(p: String, type: String, nom: String, source: String, estDossier: Boolean, racine: String, nomDisque: String) {
+        var courant = racine
+        val vue = LinearLayout(this)
+        vue.orientation = LinearLayout.VERTICAL
+        vue.setPadding(dp(20), dp(8), dp(20), dp(0))
+        val ou = TextView(this)
+        ou.textSize = 14f
+        ou.setPadding(0, dp(4), 0, dp(8))
+        vue.addView(ou)
+        val liste = ListView(this)
+        vue.addView(liste, LinearLayout.LayoutParams(-1, dp(280)))
+        var noms = listOf<String>()
+        var chemins = listOf<String>()
+        fun adapter() {
+            liste.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, noms.map { "▸  $it" })
+        }
+        lateinit var fenetre: AlertDialog
+        fun charger(ch: String) {
+            courant = ch
+            ou.text = "Destination : $ch\nTouche un dossier pour l'ouvrir, ou « Transférer ici »."
+            noms = listOf(); chemins = listOf(); adapter()
+            thread {
+                val t = Reseau.lire("$p/liste?type=$type&chemin=" + Reseau.encode(ch), 20000)
+                ui.post {
+                    if (isFinishing || courant != ch) return@post
+                    val d = (try { JSONObject(t ?: "").optJSONArray("dossiers") } catch (e: Exception) { null }) ?: JSONArray()
+                    noms = List(d.length()) { d.getJSONObject(it).optString("nom") }
+                    chemins = List(d.length()) { d.getJSONObject(it).optString("chemin") }
+                    if (t == null) ou.text = "Destination : $ch\nCe dossier ne répond pas."
+                    else if (noms.isEmpty()) ou.text = "Destination : $ch\nPas de sous-dossier ici : tu peux transférer ici."
+                    adapter()
+                }
+            }
+        }
+        liste.setOnItemClickListener { _, _, i, _ -> if (i < chemins.size) charger(chemins[i]) }
+        fenetre = AlertDialog.Builder(this).setTitle("Où mettre « $nom » sur $nomDisque ?").setView(vue)
+            .setPositiveButton("Transférer ici", null)
+            .setNeutralButton("Dossier du dessus", null)
+            .setNegativeButton("Annuler", null).show()
+        fenetre.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val dest = courant
+            fenetre.dismiss()
+            demarrerTransfert(p, nom, source, estDossier, dest)
+        }
+        fenetre.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            val sep = courant.trimEnd('\\', '/').lastIndexOf('\\')
+            val haut = if (sep > 1) courant.trimEnd('\\', '/').substring(0, sep) else racine
+            if (courant.trimEnd('\\', '/') == racine.trimEnd('\\', '/')) message("Tu es déjà à la racine du disque.") else charger(haut)
+        }
+        charger(racine)
+    }
+
+    /** Étape 3 : lancer la copie sur le PC, suivre l'avancement, puis proposer d'effacer l'original. */
+    private fun demarrerTransfert(p: String, nom: String, source: String, estDossier: Boolean, dest: String) {
+        val barre = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        barre.max = 100
+        val info = TextView(this)
+        info.text = "Démarrage…"
+        info.textSize = 16f
+        val boite = LinearLayout(this)
+        boite.orientation = LinearLayout.VERTICAL
+        boite.setPadding(dp(24), dp(16), dp(24), dp(8))
+        boite.addView(info)
+        boite.addView(barre, LinearLayout.LayoutParams(-1, -2))
+        val fenetre = AlertDialog.Builder(this).setTitle("Transfert de « $nom »").setView(boite).setCancelable(false)
+            .setNegativeButton("Masquer") { _, _ -> message("Le transfert continue sur le PC. Rien ne sera effacé sans ta réponse.") }
+            .show()
+        fun mo(o: Long) = (o / (1024 * 1024)).toString()
+        thread {
+            val dep = Reseau.lireAvecCode("$p/transfert?source=" + Reseau.encode(source) + "&dest=" + Reseau.encode(dest), 15000)
+            val id = try { JSONObject(dep.second).optString("id") } catch (e: Exception) { "" }
+            if (dep.first != 200 || id.isEmpty()) {
+                val raison = try { JSONObject(dep.second).optString("erreur") } catch (e: Exception) { "" }
+                ui.post {
+                    try { fenetre.dismiss() } catch (e: Exception) { }
+                    if (!isFinishing) AlertDialog.Builder(this).setTitle("Transfert impossible")
+                        .setMessage(if (dep.first == 0) "Le PC de la maison ne répond pas. Rien n'a été copié ni effacé." else (raison.ifEmpty { "La passerelle a refusé." } + "\nRien n'a été copié ni effacé."))
+                        .setPositiveButton("D'accord", null).show()
+                }
+                return@thread
+            }
+            var sansReponse = 0
+            while (true) {
+                val r = Reseau.lireAvecCode("$p/transfert/etat?id=$id", 10000)
+                val o = try { JSONObject(r.second) } catch (e: Exception) { null }
+                if (r.first != 200 || o == null) {
+                    sansReponse++
+                    if (sansReponse >= 8) {
+                        ui.post {
+                            try { fenetre.dismiss() } catch (e: Exception) { }
+                            if (!isFinishing) AlertDialog.Builder(this).setTitle("Le PC ne répond plus")
+                                .setMessage("Le suivi du transfert est perdu. Rien n'a été effacé. Vérifie le disque de destination avant de réessayer.")
+                                .setPositiveButton("D'accord", null).show()
+                        }
+                        return@thread
+                    }
+                    Thread.sleep(1500)
+                    continue
+                }
+                sansReponse = 0
+                val etat = o.optString("etat")
+                val copie = o.optLong("copie")
+                val total = o.optLong("total")
+                val fich = o.optString("fichier")
+                if (etat == "copie" || etat == "verification") {
+                    ui.post {
+                        if (etat == "copie") {
+                            barre.progress = if (total > 0) (copie * 100 / total).toInt() else 0
+                            info.text = "Copie en cours : " + mo(copie) + " Mo sur " + mo(total) + " Mo" + (if (fich.isNotEmpty()) "\nFichier : $fich" else "")
+                        } else {
+                            barre.progress = 100
+                            info.text = "Vérification de la copie (taille et empreinte SHA-256)" + (if (fich.isNotEmpty()) "\nFichier : $fich" else "")
+                        }
+                    }
+                    Thread.sleep(1000)
+                    continue
+                }
+                ui.post {
+                    try { fenetre.dismiss() } catch (e: Exception) { }
+                    if (isFinishing) return@post
+                    dossiersConnus.clear()
+                    if (etat == "verifie") {
+                        AlertDialog.Builder(this).setTitle("Transfert réussi et vérifié")
+                            .setMessage("« $nom » est bien copié sur l'autre disque : même taille, même empreinte SHA-256.\n\nEffacer l'original sur l'autre disque ?")
+                            .setCancelable(false)
+                            .setPositiveButton("Oui") { _, _ -> effacerOriginal(p, id, nom) }
+                            .setNegativeButton("Non") { _, _ -> message("L'original est gardé. La copie reste aussi sur le nouveau disque."); rafraichir() }
+                            .show()
+                    } else {
+                        val raison = o.optString("erreur").ifEmpty { "Le transfert a échoué." }
+                        AlertDialog.Builder(this).setTitle("Le transfert a échoué")
+                            .setMessage(raison + "\n\nLa copie ratée a été retirée. L'original est intact.")
+                            .setPositiveButton("D'accord") { _, _ -> rafraichir() }.show()
+                    }
+                }
+                return@thread
+            }
+        }
+    }
+
+    private fun effacerOriginal(p: String, id: String, nom: String) {
+        thread {
+            val r = Reseau.lireAvecCode("$p/transfert/effacer?id=$id", 120000)
+            val raison = try { JSONObject(r.second).optString("erreur") } catch (e: Exception) { "" }
+            ui.post {
+                if (isFinishing) return@post
+                dossiersConnus.clear()
+                if (r.first == 200) message("L'original de « $nom » est effacé.")
+                else AlertDialog.Builder(this).setTitle("Effacement incomplet")
+                    .setMessage(if (r.first == 0) "Le PC ne répond pas. L'original n'a pas été effacé." else raison.ifEmpty { "L'original n'a pas été effacé." })
+                    .setPositiveButton("D'accord", null).show()
+                rafraichir()
+            }
+        }
     }
 
     private fun ligne(parent: LinearLayout, titre: String, info: String, action: () -> Unit): LinearLayout {

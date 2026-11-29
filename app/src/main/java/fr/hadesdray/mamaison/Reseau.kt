@@ -22,6 +22,20 @@ object Reseau {
         null
     }
 
+    /** Comme lire, mais renvoie aussi le code et le texte d'une erreur (ex. refus de la passerelle). Code 0 : pas de réponse. */
+    fun lireAvecCode(adresse: String, delai: Int = 5000): Pair<Int, String> = try {
+        val c = URL(adresse).openConnection() as HttpURLConnection
+        c.connectTimeout = delai
+        c.readTimeout = delai
+        val code = c.responseCode
+        val flux = if (code in 200..299) c.inputStream else c.errorStream
+        val t = flux?.bufferedReader()?.readText() ?: ""
+        c.disconnect()
+        Pair(code, t)
+    } catch (e: Exception) {
+        Pair(0, "")
+    }
+
     /** Envoie du JSON ; renvoie le code de réponse (0 si pas de réponse). */
     fun envoyer(adresse: String, corps: String, entetes: Map<String, String> = emptyMap(), delai: Int = 8000): Int = try {
         val c = URL(adresse).openConnection() as HttpURLConnection

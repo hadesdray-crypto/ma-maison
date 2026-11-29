@@ -18,13 +18,20 @@ class Passerelle(private val ctx: Context) {
     companion object {
         const val PORT = 8790
         @Volatile var adresse: String? = null
+        /** Version de la passerelle du PC (la fonction « Transférer » demande 4 ou plus). */
+        @Volatile var version = 0
     }
 
     private val prefs = ctx.getSharedPreferences("maison", Context.MODE_PRIVATE)
 
     private fun repond(base: String, delai: Int): Boolean {
         val t = Reseau.lire("$base/ping", delai) ?: return false
-        return try { JSONObject(t).optString("nom") == "passerelle-maison" } catch (e: Exception) { false }
+        return try {
+            val o = JSONObject(t)
+            val bonne = o.optString("nom") == "passerelle-maison"
+            if (bonne) version = o.optInt("version", 0)
+            bonne
+        } catch (e: Exception) { false }
     }
 
     /** À appeler hors du fil de l'écran. */
