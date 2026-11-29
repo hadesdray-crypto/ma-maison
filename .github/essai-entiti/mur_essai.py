@@ -12,8 +12,14 @@ def adb(*a): return subprocess.run(["adb"] + list(a), capture_output=True, text=
 def capture(nom):
     with open(nom + ".png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 def focus():
-    for l in adb("shell", "dumpsys", "window").splitlines():
-        if "mCurrentFocus" in l: return l.strip()
+    # mCurrentFocus peut valoir null un instant pendant un changement de fenêtre : on réessaie, puis on lit l'activité au premier plan
+    for _ in range(8):
+        sortie = adb("shell", "dumpsys", "window")
+        for l in sortie.splitlines():
+            if "mCurrentFocus" in l and "null" not in l: return l.strip()
+        for l in sortie.splitlines():
+            if "mFocusedApp" in l and "ActivityRecord" in l: return l.strip()
+        time.sleep(0.7)
     return "?"
 def lancer(**extras):
     cmd = ["shell", "am", "start", "-n", PKG + "/.MainActivity"]

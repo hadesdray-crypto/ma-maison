@@ -17,8 +17,14 @@ def adb(s, *a): return subprocess.run(["adb", "-s", s] + list(a), capture_output
 def capture(s, nom):
     with open(nom + ".png", "wb") as f: f.write(subprocess.run(["adb", "-s", s, "exec-out", "screencap", "-p"], capture_output=True).stdout)
 def focus(s):
-    for l in adb(s, "shell", "dumpsys", "window").splitlines():
-        if "mCurrentFocus" in l: return l.strip()
+    # mCurrentFocus peut valoir null un instant pendant un changement de fenêtre : on réessaie, puis on lit l'activité au premier plan
+    for _ in range(8):
+        sortie = adb(s, "shell", "dumpsys", "window")
+        for l in sortie.splitlines():
+            if "mCurrentFocus" in l and "null" not in l: return l.strip()
+        for l in sortie.splitlines():
+            if "mFocusedApp" in l and "ActivityRecord" in l: return l.strip()
+        time.sleep(0.7)
     return "?"
 def prefs(s, extra):
     x = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<boolean name=\"mur_v12\" value=\"true\" />\n<string name=\"mur_role\">auto</string>\n" + extra + "\n</map>\n"
