@@ -10,6 +10,8 @@ adb install -r essai-precedent-x86_64.apk > maj-install-n1.txt 2>&1
 note "installee avant : code $(vc)"
 for P in RECORD_AUDIO POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$P || true; done
 adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow || true
+# Android 6 : réglage global « sources inconnues » (sur une vraie tablette, c'est l'utilisateur qui l'autorise une fois)
+adb shell settings put secure install_non_market_apps 1 || true
 mkdir -p srv; cp essai-x86_64.apk srv/entiti-essai.apk
 TAILLE=$(stat -c %s srv/entiti-essai.apk); SHA=$(sha256sum srv/entiti-essai.apk | cut -d' ' -f1)
 json() { cat > srv/entiti-version.json <<X

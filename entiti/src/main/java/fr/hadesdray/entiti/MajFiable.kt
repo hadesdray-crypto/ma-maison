@@ -284,6 +284,11 @@ class InstallerActivity : Activity() {
             try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + packageName))) } catch (e: Throwable) { }
             return
         }
+        if (Build.VERSION.SDK_INT < 26 && Settings.Secure.getInt(contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 0) {
+            info?.text = "Android bloque les applis hors Play Store : autorise « Sources inconnues » dans la page qui s'ouvre, puis reviens ici."
+            try { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } catch (e: Throwable) { }
+            return
+        }
         try {
             val i = Intent(Intent.ACTION_VIEW)
             if (Build.VERSION.SDK_INT >= 24) {

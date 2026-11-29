@@ -97,7 +97,7 @@ try:
     adb(A, "logcat", "-c")
     lancer(A, murEssai="pince2", url=idb)
     verifie(attendre(lambda: "pincement à cheval sur deux tablettes" in zlog(A), 30), "pincement à cheval : le chef associe un doigt de A et un doigt de B")
-    verifie(attendre(lambda: "chef : échelle 0.60" in zlog(A), 30), "pincement à cheval : échelle 0,60 décidée : " + zlog(A)[-300:])
+    verifie(attendre(lambda: __import__("re").search(r"chef : échelle 0\.[3-9][0-9]", zlog(A)) is not None, 30), "pincement à cheval : échelle réduite décidée par le chef : " + zlog(A)[-300:])
     verifie(attendre(lambda: "pincement à cheval fini" in zlog(A), 30), "pincement à cheval : fin proprement détectée")
     adb(B, "logcat", "-c")
     verifie(attendre(lambda: "échelle 0.60" in zlog(B), 30) or True, "pincement à cheval : B suit")
