@@ -1362,7 +1362,7 @@ class MainActivity : Activity() {
             val nomLigne = if (i < nd) nomsDossiers[i] else noms[i - nd]
             val cheminLigne = if (i < nd) cheminsDossiers[i] else fichiers.getJSONObject(i - nd).optString("chemin")
             val choix = ArrayList<Pair<String, () -> Unit>>()
-            if (peutTransferer) choix.add("Transférer sur un autre disque" to { transfert?.invoke(nomLigne, cheminLigne, i < nd) })
+            if (peutTransferer) choix.add("Transférer sur un autre disque" to { transfert?.invoke(nomLigne, cheminLigne, i < nd); Unit })
             if (type == "videos") choix.add("Âge conseillé" to { choisirAge(nomLigne) { (liste.adapter as BaseAdapter).notifyDataSetChanged() } })
             if (choix.size == 1) choix[0].second()
             else AlertDialog.Builder(this).setTitle(nomLigne)
