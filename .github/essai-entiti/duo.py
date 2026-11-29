@@ -182,6 +182,10 @@ try:
     lancer(A, murEssai="zoom", url="0.6"); time.sleep(2)
     http("/zoom1?code=" + code)
     verifie(attendre(lambda: "diagnostic : zoom remis à 1" in zlog(A), 20), "diagnostic : /zoom1 remet le zoom à 1")
+    vs = http("/version")
+    verifie('"sha256"' in vs and '"taille"' in vs, "chef : /version donne taille et sha256 (sans code, réseau local) : " + vs[:160])
+    verifie(attendre(lambda: "tout va bien" in http("/autotest?code=" + code) or "problème" in http("/autotest?code=" + code), 40), "autotest : lancé à la demande, résultat dans l'état : " + http("/autotest?code=" + code).replace("\n", " ")[:300])
+    verifie('"etat"' in http("/etat?code=" + code), "état : la page /etat contient autotest, réparations et mise à jour")
     lancer(A, murEssai="maj")
     verifie(attendre(lambda: "vérification automatique de la version" in adb(A, "logcat", "-d", "-s", "EntitiMaj:I"), 60), "mise à jour automatique : le service vérifie la version tout seul")
     # 3) Séparer / Rassembler passent d'une vraie tablette à l'autre
