@@ -1,0 +1,2 @@
+--------- beginning of main
+11-29 21:59:52.866  3999  3999 I MaisonSalon: robot touché ; autre accueil : ComponentInfo{com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}

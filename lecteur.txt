@@ -1,0 +1,35 @@
+--------- beginning of main
+11-29 22:05:09.196  8651  8651 I MaisonLecteur: etat=2 position=0 reserve=0
+11-29 22:05:10.340  8651  8651 I MaisonLecteur: sous-titres automatiques : i:g3
+11-29 22:05:11.191  8651  8651 I MaisonLecteur: etat=3 position=0 reserve=74698
+11-29 22:05:38.156  8651  8651 I MaisonLecteur: etat=2 position=53082 reserve=129938
+11-29 22:05:38.157  8651  8651 I MaisonLecteur: indication : +30 s   0:53
+11-29 22:05:38.901  8651  8651 I MaisonLecteur: etat=3 position=53104 reserve=129939
+11-29 22:05:39.397  8651  8651 I MaisonLecteur: etat=2 position=43598 reserve=43598
+11-29 22:05:39.399  8651  8651 I MaisonLecteur: indication : −10 s   0:43
+11-29 22:05:40.364  8651  8651 I MaisonLecteur: etat=3 position=43598 reserve=169877
+11-29 22:05:51.089  8651  8651 I MaisonLecteur: indication : Luminosité 41 %
+11-29 22:05:51.107  8651  8651 I MaisonLecteur: indication : Luminosité 43 %
+11-29 22:05:51.195  8651  8651 I MaisonLecteur: indication : Luminosité 44 %
+11-29 22:05:51.332  8651  8651 I MaisonLecteur: indication : Luminosité 48 %
+11-29 22:05:51.491  8651  8651 I MaisonLecteur: indication : Luminosité 56 %
+11-29 22:05:51.542  8651  8651 I MaisonLecteur: indication : Luminosité 64 %
+11-29 22:05:52.662  8651  8651 I MaisonLecteur: indication : Volume 33 %
+11-29 22:05:53.077  8651  8651 I MaisonLecteur: indication : Volume 40 %
+11-29 22:06:41.510  8651  8651 I MaisonLecteur: indication : Mise en veille dans 16 min
+11-29 22:07:07.679  8651  8651 I MaisonLecteur: indication : Minuterie annulée
+11-29 22:07:13.193  8651  8651 I MaisonLecteur: indication : Écran verrouillé
+11-29 22:07:24.945  8651  8651 I MaisonLecteur: indication : Écran déverrouillé
+11-29 22:07:34.049  8651  8651 I MaisonLecteur: etat=2 position=174806 reserve=299745
+11-29 22:07:34.049  8651  8651 I MaisonLecteur: indication : +30 s   2:54
+11-29 22:07:35.008  8651  8651 I MaisonLecteur: etat=3 position=174806 reserve=299746
+11-29 22:07:35.156  8651  8651 I MaisonLecteur: etat=2 position=204937 reserve=299745
+11-29 22:07:35.157  8651  8651 I MaisonLecteur: indication : +30 s   3:24
+11-29 22:07:35.722  8651  8651 I MaisonLecteur: etat=3 position=204937 reserve=299746
+11-29 22:07:47.222  8651  8651 I MaisonLecteur: reprise : 206589 ms
+11-29 22:07:47.240  8651  8651 I MaisonLecteur: etat=2 position=206589 reserve=206589
+11-29 22:07:48.623  8651  8651 I MaisonLecteur: sous-titres automatiques : i:g3
+11-29 22:07:49.874  8651  8651 I MaisonLecteur: etat=3 position=206611 reserve=300023
+11-29 22:08:21.905  8651  8651 I MaisonLecteur: sous-titres automatiques : none
+11-29 22:08:46.021  8651  8651 I MaisonLecteur: indication : +10 s   0:33
+11-29 22:08:56.858  8651  8651 I MaisonLecteur: indication : Minuterie annulée
