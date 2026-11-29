@@ -27,7 +27,7 @@ def focus(s):
         time.sleep(0.7)
     return "?"
 def prefs(s, extra):
-    x = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<boolean name=\"mur_v12\" value=\"true\" />\n<string name=\"mur_role\">auto</string>\n" + extra + "\n</map>\n"
+    x = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<boolean name=\"mur_v12\" value=\"true\" />\n<boolean name=\"mur_v151\" value=\"true\" />\n<string name=\"mur_role\">auto</string>\n" + extra + "\n</map>\n"
     open("duo-prefs.xml", "w").write(x)
     adb(s, "push", "duo-prefs.xml", "/data/local/tmp/entiti-prefs.xml")
     adb(s, "shell", "am", "force-stop", PKG)

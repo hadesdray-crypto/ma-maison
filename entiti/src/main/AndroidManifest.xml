@@ -70,7 +70,7 @@
         <!-- « Écran en plus » : plein écran noir qui attend le chef, relancé tout seul au démarrage de la tablette -->
         <activity
             android:name=".EcranPlusActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

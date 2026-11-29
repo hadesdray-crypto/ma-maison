@@ -11,6 +11,7 @@ cat > entiti-prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
     <boolean name="mur_v12" value="true" />
+    <boolean name="mur_v151" value="true" />
     <string name="passerelle_manuelle">10.0.2.2</string>
 $1
 </map>
