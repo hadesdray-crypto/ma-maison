@@ -19,6 +19,7 @@ adb shell am force-stop fr.hadesdray.mamaison
 adb shell "run-as fr.hadesdray.mamaison sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/v114-prefs.xml shared_prefs/maison.xml'"
 }
 # la version « 9.9.9 » proposée au départ est écartée par un « Plus tard »
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 prefs '    <int name="salon_veille_s" value="25" />'
 adb logcat -c
