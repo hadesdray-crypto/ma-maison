@@ -1,13 +1,13 @@
 {
-  "code": 17,
-  "nom": "1.13.0",
+  "code": 18,
+  "nom": "1.14.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Lecteur vidéo : boutons -30 s, -10 s, +10 s, +30 s, double toucher à gauche ou à droite pour sauter de 10 s, glisser à gauche pour la luminosité et à droite pour le volume.",
-    "Lecteur : la vidéo reprend là où tu l'avais arrêtée (avec « Recommencer »), l'épisode suivant démarre tout seul (réglable), minuterie de mise en veille, verrouillage de l'écran tactile, vitesse et format de l'image déjà dans Réglages.",
-    "Nouvelle tuile « Toutes les vidéos » : les vidéos de tous les supports (disques du PC, serveurs, partages Windows, téléphones) au même endroit, avec le nom du support, recherche, tri et filtre par support.",
-    "Réglages > Noms des supports : renomme chaque disque, serveur ou téléphone ; le nom est repris partout.",
-    "Mises à jour : Ma Maison vérifie toute seule, même fermée, sur téléphone, tablettes et télé ; un bandeau sur l'accueil et une notification te proposent la nouvelle version, avec la liste de ce qui change."
+    "Nouveau « mode tablette de salon » (Réglages > Tablette de salon) : Ma Maison peut devenir l'écran d'accueil de la tablette, en plein écran sans barres, grosses tuiles, écran allumé quand elle charge, sens de l'écran bloqué (paysage ou portrait).",
+    "Veille après 2 minutes sans toucher (réglable) : grosse horloge, date, température ou météo de la maison si elle est connue, et photos de la maison qui défilent ; un toucher ramène à l'accueil. La nuit, luminosité baissée et écran noir (de 0 h à 7 h par défaut, réglable).",
+    "Nouvelle tuile « Applis » : les applis installées en grosses icônes (Chrome, Telegram, YouPub…).",
+    "Petit robot vert toujours visible dans un coin : un toucher ouvre l'accueil d'Android et Ma Maison s'en souvient ; ouvrir l'icône Ma Maison revient à l'accueil de Ma Maison.",
+    "Sur téléphone et télé, rien ne change : Ma Maison n'est proposée comme accueil d'Android que si tu actives le mode salon."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"
