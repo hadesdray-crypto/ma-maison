@@ -115,6 +115,41 @@ jobs:
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git add -A && git commit -qm "Essai Entiti ${{ matrix.nom }}" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-entiti-${{ matrix.nom }}
 
+  duo:
+    needs: fabrication
+    if: ${{ !contains(github.event.head_commit.message, '[publier-seul]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fabrication-entiti
+          path: sortie
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Deux appareils virtuels reliés
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: pixel_c
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 1536
+          disable-animations: false
+          working-directory: sortie
+          script: sh ../.github/essai-entiti/duo.sh
+      - name: Ranger les résultats
+        if: always()
+        run: |
+          cd sortie && rm -f *.apk essai.mp4 Essai*
+          git init -q && git checkout -q -b resultat-entiti-duo
+          git config user.name essai && git config user.email essai@users.noreply.github.com
+          git add -A && git commit -qm "Essai Entiti duo" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-entiti-duo
+
   programme-pc:
     runs-on: windows-latest
     timeout-minutes: 20

@@ -570,8 +570,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                     if (!bouge) evenement("toucher", x, y, 0.0, 0.0)
                     else if (echant.size >= 2) {
                         val a = echant.first(); val c = echant.last()
-                        val dt = (c[2] - a[2]) / 1000.0
-                        if (dt > 0.005) {
+                        val dt = Math.max(0.03, (c[2] - a[2]) / 1000.0)   // messages groupés par un réseau lent : on ne perd pas le geste
+                        run {
                             val vx = (c[0] - a[0]) / dt; val vy = (c[1] - a[1]) / dt
                             if (Math.hypot(vx, vy) > 150) evenement("lancer", c[0], c[1], vx.coerceIn(-900.0, 900.0), vy.coerceIn(-900.0, 900.0))
                         }
