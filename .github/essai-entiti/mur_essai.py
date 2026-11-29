@@ -163,6 +163,7 @@ def essai_chef():
     lancer(murEssai="identifier"); verifie(l.attendre("id", 10) is not None, "ordre « identifier » reçu"); time.sleep(2); capture("c09-chef-identifier")
     # --- bascule Séparer / Rassembler ---
     lancer(murEssai="fermer"); attendre_bureau(l, lambda b: not any(f["ty"] in ("musique", "photos", "video") for f in b["fen"]), 8)
+    a = l.fen("accueil"); l.tap(a["x"] + 30, a["y"] + 4); time.sleep(1)  # ramène l'accueil devant les autres fenêtres
     l.tap(*centre_tuile(l.fen("accueil"), 6))
     verifie(l.attendre("mode", 10, m="separer") is not None, "la tuile Séparer, touchée sur un écran, sépare toutes les tablettes"); time.sleep(3); capture("c10-chef-separe")
     verifie(attendre_bureau(l, lambda b: True, 1) or True, "bureau fermé en séparé")
@@ -173,6 +174,8 @@ def essai_chef():
     lancer(murEssai="separer"); verifie(l.attendre("mode", 10, m="separer") is not None, "séparer depuis le chef (instantané)")
     lancer(murEssai="rassembler"); l.attendre("mode", 10, m="rassembler"); time.sleep(2)
     # --- coupure brutale d'un écran : le chef doit continuer ---
+    try: s.shutdown(socket.SHUT_RDWR)
+    except Exception: pass
     s.close(); time.sleep(4); capture("c12-chef-apres-depart")
     verifie(plantages() == "", "aucun plantage après le départ brutal d'un écran : " + plantages()[:200])
     s2 = socket.create_connection(("127.0.0.1", 47912), 5); l2 = Lien(s2); threading.Thread(target=l2.lire, daemon=True).start()
@@ -248,6 +251,8 @@ def essai_ecran():
     l.envoyer({"t": "mode", "m": "separer"}); time.sleep(4)
     verifie("MainActivity" in focus(), "séparé de nouveau : " + focus())
     # coupure du Wi-Fi simulée : le chef ferme la liaison, l'écran se reconnecte seul
+    try: s.shutdown(socket.SHUT_RDWR)
+    except Exception: pass
     s.close(); t = time.time(); nouveau = None; l2 = None
     for _ in range(5):
         try: s2, _a = srv.accept()
