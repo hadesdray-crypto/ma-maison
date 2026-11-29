@@ -1,0 +1,9 @@
+v114-prefs.xml: 1 file pushed, 0 skipped. 2.9 MB/s (181 bytes in 0.000s)
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+capture t01-accueil ['Install unknown apps', 'Your device and personal data are more vulnerable to attack by apps from unknown sources. You agree that you are solely responsible for any damage to your device or loss of data that may result from using these apps.', 'Ma Maison', 'Not allowed']
+INATTEIGNABLE à la télécommande : Réglages
+télécommande vers Réglages False
+capture t02-reglages ['Install unknown apps', 'Your device and personal data are more vulnerable to attack by apps from unknown sources. You agree that you are solely responsible for any damage to your device or loss of data that may result from using these apps.', 'Ma Maison', 'Allowed']
+INATTEIGNABLE à la télécommande : Régler la tablette de salon
+télécommande vers Régler la tablette de salon False
+capture t03-salon ['Install unknown apps', 'Your device and personal data are more vulnerable to attack by apps from unknown sources. You agree that you are solely responsible for any damage to your device or loss of data that may result from using these apps.', 'Ma Maison', 'Not allowed']
