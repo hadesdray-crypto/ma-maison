@@ -799,9 +799,18 @@ class MainActivity : Activity() {
         fun montrer(t: String) {
             affiche = t
             c.removeAllViews()
-            val tab = (try { JSONObject(t).optJSONArray("racines") } catch (e: Exception) { null }) ?: JSONArray()
+            val pcs = (try { JSONObject(t).optJSONArray("pcs") } catch (e: Exception) { null }) ?: JSONArray()
             if (type == "videos") bouton(c, "Toutes les vidéos de tous les supports") { ouvrir("Toutes les vidéos", { toutesVideos() }) }
-            if (tab.length() == 0) texte(c, "Aucun dossier ni disque trouvé sur le PC pour cette rubrique.")
+            if (pcs.length() == 0) texte(c, "Aucun PC trouvé sur le réseau.")
+            for (ip in 0 until pcs.length()) {
+            val pcO = pcs.getJSONObject(ip)
+            val baseP = pcO.optString("base")
+            val pcOk = pcO.optBoolean("connecte")
+            val nomPc = Passerelle.etiquette(pcO.optString("pc"))
+            val tab = pcO.optJSONArray("racines") ?: JSONArray()
+            entete(c, nomPc, if (pcOk) 1 else 0, if (pcOk) "connecté" else "non connecté")
+            if (!pcOk) texte(c, "Ce PC ne répond pas : allume-le, puis touche « Vérifier de nouveau ».", 13f)
+            else if (tab.length() == 0) texte(c, "Aucun dossier ni disque trouvé sur ce PC pour cette rubrique.")
             // Regroupement par disque, dans l'ordre d'arrivée
             val groupes = LinkedHashMap<String, ArrayList<JSONObject>>()
             for (i in 0 until tab.length()) {
@@ -841,7 +850,7 @@ class MainActivity : Activity() {
                     val ok = o.optBoolean("connecte", true)
                     val raison = o.optString("raison")
                     val tu = if (ok) tuile(nom, if (o.optBoolean("entier")) "Tous les dossiers du disque" else "Dossier") {
-                        ouvrir("$titre/$nom", { dossier(type, nom, chemin) })
+                        ouvrir("$titre/$nom", { dossier(type, nom, chemin, baseP) })
                     } else tuile(nom, "Non connecté" + (if (raison.isNotEmpty()) " — $raison" else "")) {
                         message("$nom : non connecté." + (if (raison.isNotEmpty()) "\n$raison." else "") + "\nBranche ou allume le disque, puis touche « Vérifier de nouveau ».")
                     }
@@ -850,20 +859,35 @@ class MainActivity : Activity() {
                 }
                 grille(c, tuiles)
             }
+            }
             sourcesReseau(c, type)
             bouton(c, "Vérifier de nouveau") { dossiersConnus.remove(cle); rafraichir() }
         }
         if (connu != null) montrer(connu.texte) else attente(c, "Connexion au PC et réveil des disques…")
         enFond({
-            val p = passerelle.trouver()
-            Pair(p, p?.let { Reseau.lire("$it/racines?type=$type", 25000) })
+            val liste = passerelle.toutes()
+            val res = arrayOfNulls<JSONObject>(liste.size)
+            val fils = liste.mapIndexed { i, pc ->
+                thread {
+                    val o = JSONObject().put("base", pc.base).put("pc", pc.nom).put("connecte", false)
+                    val tx = if (pc.connecte) Reseau.lire("${pc.base}/racines?type=$type", 25000) else null
+                    if (tx != null) {
+                        try { o.put("racines", JSONObject(tx).optJSONArray("racines") ?: JSONArray()); o.put("connecte", true) } catch (e: Exception) { }
+                    }
+                    res[i] = o
+                }
+            }
+            for (f in fils) f.join()
+            val a = JSONArray()
+            for (o in res) if (o != null) a.put(o)
+            Pair(liste.firstOrNull { it.connecte }?.base, if (liste.isEmpty()) null else JSONObject().put("pcs", a).toString())
         }) { (p, t) ->
-            if (p == null || t == null) {
+            if (t == null) {
                 c.removeAllViews()
                 pcIntrouvable(c)
                 return@enFond
             }
-            dossiersConnus[cle] = Connu(p, t)
+            dossiersConnus[cle] = Connu(p ?: "", t)
             if (t != affiche) montrer(t)
         }
     }
@@ -1198,21 +1222,21 @@ class MainActivity : Activity() {
         bouton(c, "Réessayer") { rafraichir() }
     }
 
-    private fun dossier(type: String, nom: String, chemin: String) {
+    private fun dossier(type: String, nom: String, chemin: String, baseTxt: String) {
         val c = page(nom, defilant = false)
-        val cle = "$type|$chemin"
+        val cle = "$baseTxt|$type|$chemin"
         val connu = dossiersConnus[cle]
         var affiche: Connu? = null
         fun montrer(k: Connu) {
             affiche = k
             c.removeAllViews()
-            remplirDossier(c, type, cle, k.texte, { ch -> passerelle.lienFichier(k.base, ch) }, { n, ch -> dossier(type, n, ch) }, { n, ch, d -> transferer(type, n, ch, d) })
+            remplirDossier(c, type, cle, k.texte, { ch -> passerelle.lienFichier(k.base, ch) }, { n, ch -> dossier(type, n, ch, k.base) }, { n, ch, d -> transferer(type, n, ch, d, k.base) }, k.base)
         }
         // Dossier déjà ouvert : affiché tout de suite, puis revérifié en fond
         if (connu != null) montrer(connu) else attente(c, "Lecture du dossier…")
         enFond({
-            val p = passerelle.trouver()
-            Pair(p, p?.let { Reseau.lire("$it/liste?type=$type&chemin=" + Reseau.encode(chemin), 15000) })
+            val p = baseTxt
+            Pair<String?, String?>(p, Reseau.lire("$p/liste?type=$type&chemin=" + Reseau.encode(chemin), 15000))
         }) { (p, t) ->
             if (p == null || t == null) {
                 c.removeAllViews()
@@ -1256,7 +1280,7 @@ class MainActivity : Activity() {
     }
 
     /** Contenu d'un dossier : deux boutons fixes en haut, puis une liste qui ne fabrique que les lignes visibles. */
-    private fun remplirDossier(c: LinearLayout, type: String, cle: String, t: String, fabriqueLien: (String) -> String, sous: (String, String) -> Unit, transfert: ((String, String, Boolean) -> Unit)? = null) {
+    private fun remplirDossier(c: LinearLayout, type: String, cle: String, t: String, fabriqueLien: (String) -> String, sous: (String, String) -> Unit, transfert: ((String, String, Boolean) -> Unit)? = null, baseCourante: String = "") {
         val o = try { JSONObject(t) } catch (e: Exception) { JSONObject() }
         val dossiers = o.optJSONArray("dossiers") ?: JSONArray()
         val fichiers = o.optJSONArray("fichiers") ?: JSONArray()
@@ -1283,10 +1307,10 @@ class MainActivity : Activity() {
             c.addView(haut, LinearLayout.LayoutParams(-1, -2))
         }
 
-        val peutTransferer = transfert != null && Passerelle.version >= 4
+        val peutTransferer = transfert != null && Passerelle.versionDe(baseCourante) >= 4
         if (type == "videos") texte(c, "Appui long sur un film ou un dossier : indiquer l'âge conseillé (pastille de couleur)" + (if (peutTransferer) " ou le transférer sur un autre disque." else "."), 12f)
         else if (peutTransferer) texte(c, "Appui long sur un fichier ou un dossier : le transférer sur un autre disque.", 12f)
-        if (transfert != null && Passerelle.version in 1..3) texte(c, "Pour transférer d'un disque à l'autre : mets à jour la passerelle du PC.", 12f)
+        if (transfert != null && Passerelle.versionDe(baseCourante) in 1..3) texte(c, "Pour transférer d'un disque à l'autre : mets à jour la passerelle du PC.", 12f)
 
         val liste = ListView(this)
         liste.divider = null
@@ -1386,17 +1410,17 @@ class MainActivity : Activity() {
     private fun lettreDe(chemin: String) = if (chemin.length >= 2 && chemin[1] == ':') chemin.substring(0, 2).uppercase() else ""
 
     /** Étape 1 : choisir le disque de destination parmi les disques connectés (sauf celui de l'original). */
-    private fun transferer(type: String, nom: String, chemin: String, estDossier: Boolean) {
+    private fun transferer(type: String, nom: String, chemin: String, estDossier: Boolean, baseTxt: String) {
         val attenteFenetre = AlertDialog.Builder(this).setTitle("Transférer « $nom »").setMessage("Recherche des disques connectés…")
             .setNegativeButton("Annuler", null).show()
         thread {
-            val p = passerelle.trouver()
-            val t = p?.let { Reseau.lire("$it/racines?type=$type", 25000) }
+            val p: String? = baseTxt
+            val t = Reseau.lire("$baseTxt/racines?type=$type", 25000)
             ui.post {
                 try { attenteFenetre.dismiss() } catch (e: Exception) { }
                 if (isFinishing) return@post
                 if (p == null || t == null) { message("Le PC de la maison ne répond pas."); return@post }
-                if (Passerelle.version < 4) { message("Mets à jour la passerelle du PC."); return@post }
+                if (Passerelle.versionDe(p) < 4) { message("Mets à jour la passerelle de ce PC."); return@post }
                 val tab = try { JSONObject(t).optJSONArray("racines") } catch (e: Exception) { null } ?: JSONArray()
                 val source = lettreDe(chemin)
                 val disques = ArrayList<JSONObject>()
@@ -1405,11 +1429,11 @@ class MainActivity : Activity() {
                     if (o.optBoolean("entier") && o.optBoolean("connecte", false) && o.optString("disque") != source) disques.add(o)
                 }
                 if (disques.isEmpty()) {
-                    message("Aucun autre disque n'est connecté en ce moment. Branche ou allume le disque de destination, puis réessaie.")
+                    message("Aucun autre disque de ce PC n'est connecté en ce moment. Le transfert se fait entre disques d'un même PC : choisis un disque du même PC (branche ou allume-le, puis réessaie).")
                     return@post
                 }
                 val noms = disques.map { Supports.nomDisque(it.optString("disque"), it.optString("nomDisque")) }
-                AlertDialog.Builder(this).setTitle("Transférer « $nom » vers quel disque ?")
+                AlertDialog.Builder(this).setTitle("Transférer « $nom » vers quel disque de ce PC ?")
                     .setItems(noms.toTypedArray()) { _, w ->
                         choisirDestination(p, type, nom, chemin, estDossier, disques[w].optString("chemin"), noms[w])
                     }
@@ -3533,7 +3557,7 @@ class MainActivity : Activity() {
         enFond({ passerelle.trouver() }) { p -> etat.text = if (p != null) "Connecté : " + p.removePrefix("http://") else "Introuvable sur ce réseau." }
         bouton(c, "Indiquer l'adresse du PC à la main") {
             saisir("Adresse du PC (ex. 192.168.1.41)", prefs.getString("passerelle_manuelle", "") ?: "") {
-                prefs.edit().putString("passerelle_manuelle", it.trim()).remove("passerelle").apply()
+                prefs.edit().putString("passerelle_manuelle", it.trim()).remove("passerelle").remove("passerelles").apply()
                 Passerelle.adresse = null
                 reglages()
             }
