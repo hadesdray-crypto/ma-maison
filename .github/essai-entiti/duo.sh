@@ -15,7 +15,7 @@ for i in $(seq 1 90); do [ "$(adb -s $B shell getprop sys.boot_completed | tr -d
 adb devices > duo-devices.txt
 for S in $A $B; do
   adb -s $S install -r essai-x86_64.apk > installation-$S.txt 2>&1 || true
-  adb -s $S shell pm grant $PKG android.permission.RECORD_AUDIO || true
+  for P in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION BLUETOOTH_SCAN BLUETOOTH_ADVERTISE BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb -s $S shell pm grant $PKG android.permission.$P || true; done
   adb -s $S shell settings put secure immersive_mode_confirmations confirmed
 done
 python3 ../.github/essai-entiti/duo.py > duo-sortie.txt 2>&1 || true
