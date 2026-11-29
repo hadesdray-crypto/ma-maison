@@ -207,7 +207,7 @@ jobs:
           mkdir -p /tmp/pub && cp entiti-arm64.apk entiti-arm32.apk entiti-version.json /tmp/pub/ && cp pc/entiti-pc.exe /tmp/pub/
           NOM=$(grep -o '"nom": *"[^"]*"' entiti-version.json | cut -d'"' -f4)
           git fetch -q origin main
-          git checkout -q -B publication origin/main
+          git checkout -q -f -B publication origin/main
           cp /tmp/pub/entiti-arm64.apk /tmp/pub/entiti-arm32.apk /tmp/pub/entiti-version.json .
           mkdir -p entiti-pc && cp /tmp/pub/entiti-pc.exe entiti-pc/entiti-pc.exe
           git add entiti-arm64.apk entiti-arm32.apk entiti-version.json entiti-pc/entiti-pc.exe
