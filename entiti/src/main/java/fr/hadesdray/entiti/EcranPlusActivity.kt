@@ -82,7 +82,23 @@ class EcranPlusActivity : Activity() {
         lm.gravity = android.view.Gravity.TOP or android.view.Gravity.END
         lm.setMargins((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
         h.addView(menu, lm)
+        Mur.surProposition = { proposerRole() }
         immersif()
+    }
+
+    private var proposition: AlertDialog? = null
+
+    /** Mode Robot : à son arrivée, la tablette choisit son rôle. */
+    private fun proposerRole() {
+        if (isFinishing) return
+        proposition?.dismiss()
+        val d = AlertDialog.Builder(this).setTitle("Cette tablette sert à quoi ?")
+            .setMessage("Mode Robot : cette tablette peut montrer l'environnement visuel du décor, ou devenir un morceau du robot.")
+            .setPositiveButton("Morceau du robot") { _, _ -> Mur.choisirRole("morceau") }
+            .setNegativeButton("Environnement visuel") { _, _ -> Mur.choisirRole("env") }
+            .setCancelable(false).create()
+        proposition = d
+        d.show(); ZoneAbimee.cadrer(this, d)
     }
 
     @Suppress("DEPRECATION")
@@ -99,6 +115,7 @@ class EcranPlusActivity : Activity() {
         val n = m?.plan?.count { it.connecte && !it.detache } ?: 0
         sb.append("Tablettes sur le mur : ").append(n).append("\n")
         sb.append("Vue : ").append(if ((m?.zoom ?: 1.0) < 0.999) "réduite à " + Math.round((m?.zoom ?: 1.0) * 100) + " %" else "normale (100 %)")
+        sb.append("\nPosture de cette tablette : ").append(Posture.nomFr(Posture.courante)).append(if (Posture.immobile) ", immobile" else "")
         val z = ZoneAbimee.fraction(this)
         if (z > 0f) sb.append("\nZone abîmée évitée sur cette tablette : ").append(Math.round(z * 100)).append(" % du bas")
         return sb.toString()
@@ -130,6 +147,21 @@ class EcranPlusActivity : Activity() {
             Log.i("EntitiGeste", "menu ≡ : demande du menu au chef")
             Mur.client?.envoyer(org.json.JSONObject().put("t", "menu"))
         }
+        val sc = Mur.moteur?.scene ?: "bureau"
+        fun scene(n: String) = Mur.client?.envoyer(org.json.JSONObject().put("t", "scene").put("s", n))
+        if (Scenes.permises.size > 1) bouton("Scène : bureau" + (if (sc == "bureau") " (actuelle)" else "")) { scene("bureau") }
+        if (Scenes.ok("hublot")) bouton("Scène : hublot" + (if (sc == "hublot") " (actuelle)" else "")) { scene("hublot") }
+        if (Scenes.ok("circuit")) bouton("Scène : circuit" + (if (sc == "circuit") " (actuelle)" else "")) { scene("circuit") }
+        if (Scenes.ok("robot")) bouton("Scène : robot" + (if (sc == "robot") " (actuelle)" else "")) { scene("robot") }
+        if (sc == "hublot") {
+            val th = Mur.moteur?.hub?.theme ?: "sous-marin"
+            bouton("Hublot : passer au décor " + (if (th == "espace") "sous-marin" else "spatial")) { Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "theme").put("v", if (th == "espace") "sous-marin" else "espace")) }
+            bouton("Hublot : spectateur plus loin (+10 cm)") { Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "dist").put("v", (Mur.moteur?.hub?.distance ?: 500.0) + 100.0)) }
+            bouton("Hublot : spectateur plus près (−10 cm)") { Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "dist").put("v", (Mur.moteur?.hub?.distance ?: 500.0) - 100.0)) }
+            val suit = Mur.moteur?.hub?.camId == Mur.moteur?.monId
+            bouton(if (suit) "Cette tablette ne suit plus ma tête" else "Cette tablette suit ma tête (caméra avant)") { Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "camera").put("on", !suit)) }
+        }
+        bouton("Recaler les tablettes par un trait (une minute)") { Mur.client?.envoyer(org.json.JSONObject().put("t", "recalage")) }
         bouton("Séparer les tablettes") { Mur.demander("separer") }
         bouton("Réglages d'Entiti") {
             Mur.suspendreReveil(180000)
@@ -165,6 +197,9 @@ class EcranPlusActivity : Activity() {
             }
             "menu-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "menu"))
             "ouvrir-menu" -> menuCache()
+            "camera-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "hub").put("a", "camera").put("on", true))
+            "scene-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "scene").put("s", i.getStringExtra("url") ?: "bureau"))
+            "role-client" -> Mur.choisirRole(i.getStringExtra("url") ?: "morceau")
         }
     }
 
@@ -186,6 +221,8 @@ class EcranPlusActivity : Activity() {
     }
 
     override fun onDestroy() {
+        Mur.surProposition = null
+        proposition?.dismiss()
         dialogue?.dismiss()
         super.onDestroy()
     }

@@ -238,20 +238,7 @@ class MurPlanVue(ctx: Context, private val chef: MurChef, private val surChoix: 
                 val e = chef.plan.firstOrNull { it.id == g } ?: return true
                 var nx = mx - dx; var ny = my - dy
                 // aimantation : les cadres extérieurs se touchent exactement quand on s'approche d'un autre écran
-                val m = chef.marge
-                val me = e.actif()
-                val bd = e.bordsMur(m)   // bords de la tablette déplacée, côté par côté (gauche, haut, droite, bas)
-                val demiL = (me[2] - me[0]) / 2; val demiH = (me[3] - me[1]) / 2
-                for (o in chef.plan) {
-                    if (o.id == e.id || o.detache || e.couche > 0) continue
-                    val oe = o.externe(m)
-                    if (Math.abs((nx - demiL - bd[0]) - oe[2]) < 9) nx = oe[2] + demiL + bd[0]
-                    if (Math.abs((nx + demiL + bd[2]) - oe[0]) < 9) nx = oe[0] - demiL - bd[2]
-                    if (Math.abs((ny - demiH - bd[1]) - oe[3]) < 9) ny = oe[3] + demiH + bd[1]
-                    if (Math.abs((ny + demiH + bd[3]) - oe[1]) < 9) ny = oe[1] - demiH - bd[3]
-                    if (Math.abs(ny - o.cy) < 6) ny = o.cy
-                    if (Math.abs(nx - o.cx) < 6) nx = o.cx
-                }
+                val aim = MurGeo.aimanterTablette(e, chef.plan, chef.marge, nx, ny); nx = aim[0]; ny = aim[1]
                 chef.deplacer(g, nx, ny)
                 invalidate()
                 val t = System.currentTimeMillis()

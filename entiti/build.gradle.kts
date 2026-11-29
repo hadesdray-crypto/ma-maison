@@ -11,8 +11,8 @@ android {
         applicationId = "fr.hadesdray.entiti"
         minSdk = 23
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.5.1"
+        versionCode = 9
+        versionName = "1.6.0"
     }
 
     // Même clé fixe que Ma Maison : indispensable pour que les mises à jour s'installent par-dessus
@@ -48,4 +48,6 @@ dependencies {
     // Lecteur vidéo et audio synchronisé du mur (même lecteur que Ma Maison)
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
     implementation("com.google.android.exoplayer:exoplayer-rtsp:2.19.1")
+    // Détection de visage du mode Hublot : modèle intégré à l'appli (fonctionne sans réseau)
+    implementation("com.google.mlkit:face-detection:16.1.7")
 }

@@ -46,6 +46,10 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
     private var hoteA = ""
     private val dessin = MurDessin(ctx, moteur)
     private val remettre = android.widget.TextView(ctx)
+    private var sceneVue: View? = null
+    private var sceneNom = "bureau"
+    private var tete: TeteCamera? = null
+    private var teteEchec = false
     private var actif = false
 
     init {
@@ -72,14 +76,38 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         override fun run() {
             if (!actif) return
             try { suivre() } catch (e: Throwable) { }
+            try { majScene() } catch (e: Throwable) { Log.i("EntitiScene", "scène : " + e) }
             remettre.visibility = if (moteur.zoom < 0.999) View.VISIBLE else View.GONE
             ui.postDelayed(this, 200)
         }
     }
 
+    /** Met la vue en accord avec la scène du mur (bureau, hublot, circuit, robot) et avec la caméra de suivi de tête. */
+    private fun majScene() {
+        val n = moteur.scene
+        if (n != sceneNom) {
+            Log.i("EntitiScene", "cette tablette montre la scène : " + n)
+            sceneVue?.let { removeView(it) }
+            sceneVue = when (n) { "hublot" -> HublotVue(context, moteur); "circuit" -> CircuitVue(context, moteur); "robot" -> RobotVue(context, moteur); else -> null }
+            sceneVue?.let { addView(it, indexOfChild(dessin) + 1, LayoutParams(-1, -1)) }
+            dessin.visibility = if (sceneVue == null) View.VISIBLE else View.INVISIBLE
+            cadre.visibility = if (sceneVue == null) View.VISIBLE else View.INVISIBLE
+            sceneNom = n
+        }
+        val voulue = n == "hublot" && moteur.hub.camId == moteur.monId && moteur.hub.camId.isNotEmpty()
+        if (voulue && tete == null && !teteEchec) {
+            val a = context as? android.app.Activity
+            if (a != null && TeteCamera.droitCamera(a)) {
+                val t = TeteCamera(context, moteur)
+                if (t.demarrer()) tete = t else teteEchec = true
+            }
+        } else if (!voulue) { tete?.arreter(); tete = null; teteEchec = false }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         actif = true
+        moteur.surScene2 = { try { majScene() } catch (e: Throwable) { } }
         moteur.surScene = { reconcilier() }
         moteur.surGeom = { geometrie(); dessin.invalidate() }
         moteur.surPlan = { geometrie(); dessin.invalidate() }
@@ -91,7 +119,8 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
     override fun onDetachedFromWindow() {
         actif = false
         ui.removeCallbacks(tic)
-        moteur.surScene = null; moteur.surGeom = null; moteur.surPlan = null
+        moteur.surScene = null; moteur.surGeom = null; moteur.surPlan = null; moteur.surScene2 = null
+        tete?.arreter(); tete = null
         libererVideo(); libererMusique(); libererAppli()
         dessin.viderPhotos()
         super.onDetachedFromWindow()
@@ -440,11 +469,28 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
             recouvrements(cv, moi)
             effets(cv, niv)
             bulles(cv, niv)
+            if (zm < 0.999) rectanglesTablettes(cv, moi, zm)
         } catch (ex: Throwable) { Log.i("MaisonMur", "dessin : " + ex) }
         cv.restore()
         identification(cv)
         val anime = b.fond || b.parType("appli") != null || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null || moteur.effets.isNotEmpty() || moteur.plan.any { it.detache && it.connecte }
         postInvalidateDelayed(Math.max(tempsDessin * 3, if (anime) (when (niv) { 0 -> 40L; 1 -> 66L; 2 -> 100L; else -> 150L }) else 120L))
+    }
+
+    /** Vue réduite : le contour de chaque tablette (nom compris) se voit, pour pouvoir le glisser et recaler le mur. */
+    private fun rectanglesTablettes(cv: Canvas, moi: EcranMur, zm: Double) {
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = (2.0 / (moi.pxParMm * zm)).toFloat()
+        for (e in moteur.plan) {
+            if (e.detache) continue
+            val a = e.actif()
+            p.color = if (e.id == moi.id) Color.argb(220, 242, 181, 68) else Color.argb(170, 111, 207, 151)
+            cv.drawRect(a[0].toFloat(), a[1].toFloat(), a[2].toFloat(), a[3].toFloat(), p)
+            texte.textSize = Math.max(6f, ((a[3] - a[1]) * 0.07).toFloat())
+            texte.color = p.color
+            cv.drawText(e.nom, ((a[0] + a[2]) / 2).toFloat(), (a[1] + (a[3] - a[1]) * 0.1).toFloat(), texte)
+        }
+        p.style = Paint.Style.FILL
     }
 
     private fun attente(cv: Canvas) {
@@ -923,7 +969,9 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         val t = System.currentTimeMillis()
         if (k == "m") { if (t - dernierMouvement < 20) return true; dernierMouvement = t }
         val a = versMurZoome(moi, e.x.toDouble(), e.y.toDouble())
-        Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]).put("ts", e.eventTime))
+        val ph = MurGeo.versMur(moi, e.x.toDouble(), e.y.toDouble())
+        Mur.envoyerPointeur(JSONObject().put("t", "toucher").put("k", k).put("x", a[0]).put("y", a[1]).put("ts", e.eventTime)
+            .put("px", ph[0]).put("py", ph[1]).put("lx", ph[0] - moi.cx).put("ly", ph[1] - moi.cy))
         return true
     }
 }

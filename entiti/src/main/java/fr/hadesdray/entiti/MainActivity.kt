@@ -210,6 +210,10 @@ class MainActivity : Activity() {
             "flux" -> ch.ouvrirFlux(u, "PC d'essai")
             "nav" -> ch.ouvrirNav(u.ifEmpty { "photos" })
             "zoom" -> ch.fixerZoom(u.toDoubleOrNull() ?: 1.0, 0.0, 0.0)
+            "pince2", "trait", "glisser-rect", "peche", "tap-circuit" -> ch.essaiGestes(a, u)
+            "scene" -> ch.fixerScene(u)
+            "theme" -> ch.hubClient(ch.monId, org.json.JSONObject().put("a", "theme").put("v", u))
+            "hub-prof" -> ch.hubClient(ch.monId, org.json.JSONObject().put("a", "prof").put("v", u.toDoubleOrNull() ?: 0.0))
             // essais : ouvrir une appli (url = paquet, hote = tablette, par défaut le chef), liste des applis, fenêtre posée à un endroit du mur
             "appli" -> ch.lancerAppli(i.getStringExtra("hote") ?: ch.monId, u, i.getStringExtra("nom") ?: "Appli d'essai")
             "applis" -> ch.ouvrirApplis(i.getStringExtra("hote") ?: ch.monId)
@@ -408,6 +412,18 @@ class MainActivity : Activity() {
         c.addView(liste)
         texte(c, "Une nouvelle tablette apparaît en bulle sur le grand écran : touche-la ou glisse-la vers le bord où tu la veux. Le plan, les bords et la santé sont dans « Réglages du mur ».", 14f)
         bouton(c, "Identifier : un grand numéro sur chaque écran") { ch.identifier() }
+
+        if (Scenes.permises.size > 1) texte(c, "Scène du mur", 18f, cAccent)
+        if (Scenes.permises.size > 1) texte(c, "Scène actuelle : " + ch.moteur.scene + ". Le chef (sans place sur le mur) pilote ; les autres tablettes montrent la scène.", 14f)
+        if (Scenes.ok("hublot") || Scenes.ok("circuit") || Scenes.ok("robot")) bouton(c, "Bureau (fenêtres, vidéos, applis)") { ch.fixerScene("bureau"); accueil() }
+        if (Scenes.ok("hublot")) bouton(c, "Hublot : une fenêtre sur un décor en profondeur") { ch.fixerScene("hublot"); accueil() }
+        if (Scenes.ok("hublot")) bouton(c, "Hublot : décor sous-marin") { ch.hubClient(ch.monId, org.json.JSONObject().put("a", "theme").put("v", "sous-marin")); ch.fixerScene("hublot"); accueil() }
+        if (Scenes.ok("hublot")) bouton(c, "Hublot : décor spatial (Voie lactée ESO)") { ch.hubClient(ch.monId, org.json.JSONObject().put("a", "theme").put("v", "espace")); ch.fixerScene("hublot"); accueil() }
+        if (Scenes.ok("hublot")) bouton(c, "Hublot : spectateur plus loin (+10 cm)") { ch.hubClient(ch.monId, org.json.JSONObject().put("a", "dist").put("v", ch.moteur.hub.distance + 100.0)) }
+        if (Scenes.ok("hublot")) bouton(c, "Hublot : spectateur plus près (−10 cm)") { ch.hubClient(ch.monId, org.json.JSONObject().put("a", "dist").put("v", ch.moteur.hub.distance - 100.0)) }
+        if (Scenes.ok("circuit")) bouton(c, "Circuit : le chef est le cerveau, les tablettes sont reliées") { ch.fixerScene("circuit"); accueil() }
+        if (Scenes.ok("robot")) bouton(c, "Robot : un personnage, des tablettes qui s'y clipsent") { ch.fixerScene("robot"); accueil() }
+        bouton(c, "Recaler les tablettes par un trait (une minute)") { ch.recalerParTrait() }
 
         texte(c, "Le bureau partagé", 18f, cAccent)
         bouton(c, "Ouvrir les vidéos du PC sur le mur") { murMasque = -1; ch.ouvrirNav("videos") }

@@ -40,6 +40,12 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
     @Volatile var zoomAy = 0.0
     /** Tant que le doigt pince ici, les réponses du chef n'écrasent pas le zoom local (retour visuel immédiat). */
     @Volatile var zoomLocalJusqua = 0L
+    /** Scène montrée sur tout le mur : « bureau » (fenêtres), « hublot », « circuit » ou « robot ». Décidée par le chef. */
+    @Volatile var scene = "bureau"
+    val hub = HublotEtat()
+    val cir = CircuitEtat()
+    val rob = RobotEtat()
+    var surScene2: (() -> Unit)? = null
     fun zoomMin(): Double = VueMur.smin(plan)
     fun zoomCentre(): DoubleArray = VueMur.centre(boite(), zoom, zoomMin(), zoomAx, zoomAy)
 
@@ -97,6 +103,15 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
                 surGeom?.invoke()
             }
             "vue" -> if (estChef || System.currentTimeMillis() >= zoomLocalJusqua) { Log.i("EntitiZoom", "vue reçue du chef : échelle " + String.format("%.2f", o.optDouble("s"))); zoom = o.optDouble("s", 1.0).coerceIn(0.03, 1.0); zoomAx = o.optDouble("ax"); zoomAy = o.optDouble("ay"); surGeom?.invoke() }
+            "scene" -> {
+                val n = o.optString("s", "bureau")
+                Log.i("EntitiScene", "scène : " + n)
+                scene = n; hub.depuisJson(o.optJSONObject("hub")); cir.depuisJson(o.optJSONObject("cir")); rob.depuisJson(o.optJSONObject("rob"))
+                surScene2?.invoke()
+            }
+            "hub" -> { hub.recevoir(o, this); surGeom?.invoke() }
+            "cir" -> { cir.recevoir(o, this); surGeom?.invoke() }
+            "rob" -> { rob.recevoir(o, this); surGeom?.invoke() }
             "qualite" -> { qualiteEffets = o.optInt("niv", 0).coerceIn(0, 3); Log.i("MaisonMur", "qualite des effets : niveau " + qualiteEffets) }
             "bureau" -> {
                 if (o.optBoolean("vide", false) || o.optJSONObject("b") == null) {

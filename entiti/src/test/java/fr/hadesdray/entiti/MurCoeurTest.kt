@@ -122,3 +122,49 @@ class ZoomAimanteTest {
         org.junit.Assert.assertEquals(0f, ZoneAbimee.parDefaut(null), 0f)
     }
 }
+
+class HublotGeoTest {
+    private val pa = doubleArrayOf(-100.0, -60.0, 0.0); private val pb = doubleArrayOf(100.0, -60.0, 0.0); private val pc = doubleArrayOf(-100.0, 60.0, 0.0)
+
+    @org.junit.Test fun oeilCentreProjetteSymetrique() {
+        val m = HublotGeo.kooima(pa, pb, pc, doubleArrayOf(0.0, 0.0, 400.0), 50.0, 5000.0)
+        // un point juste derrière le centre de l'écran tombe au centre
+        val c = HublotGeo.appliquer(m, 0.0, 0.0, -300.0)
+        org.junit.Assert.assertEquals(0.0, c[0] / c[2], 1e-6); org.junit.Assert.assertEquals(0.0, c[1] / c[2], 1e-6)
+        // les bords de l'écran dans son plan tombent exactement sur les bords de l'image
+        val g = HublotGeo.appliquer(m, -100.0, -60.0, 0.0); val d = HublotGeo.appliquer(m, 100.0, 60.0, 0.0)
+        org.junit.Assert.assertEquals(-1.0, g[0] / g[2], 1e-5); org.junit.Assert.assertEquals(-1.0, g[1] / g[2], 1e-5)
+        org.junit.Assert.assertEquals(1.0, d[0] / d[2], 1e-5); org.junit.Assert.assertEquals(1.0, d[1] / d[2], 1e-5)
+    }
+
+    @org.junit.Test fun oeilDecaleFaitBougerLeDecorDansLeSensInverse() {
+        val m0 = HublotGeo.kooima(pa, pb, pc, doubleArrayOf(0.0, 0.0, 400.0), 50.0, 5000.0)
+        val m1 = HublotGeo.kooima(pa, pb, pc, doubleArrayOf(100.0, 0.0, 400.0), 50.0, 5000.0)
+        val a = HublotGeo.appliquer(m0, 0.0, 0.0, -600.0); val b = HublotGeo.appliquer(m1, 0.0, 0.0, -600.0)
+        org.junit.Assert.assertTrue("le décor lointain glisse vers la gauche quand l'œil va à droite", b[0] / b[2] < a[0] / a[2] - 0.05)
+        // les points du plan de l'écran ne bougent pas (c'est la fenêtre)
+        val e0 = HublotGeo.appliquer(m0, 50.0, 20.0, 0.0); val e1 = HublotGeo.appliquer(m1, 50.0, 20.0, 0.0)
+        org.junit.Assert.assertEquals(e0[0] / e0[2], e1[0] / e1[2], 1e-5)
+    }
+
+    @org.junit.Test fun orthoCouvreLEcran() {
+        val m = HublotGeo.ortho(pa, pb, pc)
+        val g = HublotGeo.appliquer(m, -100.0, -60.0, 0.0); val d = HublotGeo.appliquer(m, 100.0, 60.0, 0.0)
+        org.junit.Assert.assertEquals(-1.0, g[0], 1e-5); org.junit.Assert.assertEquals(1.0, d[1], 1e-5)
+    }
+
+    @org.junit.Test fun visageProcheEtLoin() {
+        val proche = HublotGeo.oeilDepuisVisage(0.0, 0.0, 0.5, 60.0, 0.0, 0.0)
+        val loin = HublotGeo.oeilDepuisVisage(0.0, 0.0, 0.1, 60.0, 0.0, 0.0)
+        org.junit.Assert.assertTrue(proche[2] < loin[2])
+    }
+
+    @org.junit.Test fun postureDeLAccelerometre() {
+        org.junit.Assert.assertEquals("plat", Posture.classer(0.1, 0.2, 9.8))
+        org.junit.Assert.assertEquals("plat", Posture.classer(0.1, 0.2, -9.8))
+        org.junit.Assert.assertEquals("vertical", Posture.classer(0.2, 9.8, 0.5))
+        org.junit.Assert.assertEquals("penche", Posture.classer(0.0, 6.9, 6.9))
+        org.junit.Assert.assertEquals("sol", Posture.role("plat", true))
+        org.junit.Assert.assertEquals("fenetre", Posture.role("vertical", false))
+    }
+}

@@ -203,6 +203,25 @@ object MurGeo {
         return c
     }
 
+    /** Aimantation d'une tablette qu'on déplace en (nx, ny) : cadres extérieurs bord contre bord, alignement sur les voisines. */
+    fun aimanterTablette(e: EcranMur, plan: List<EcranMur>, m: Double, nx0: Double, ny0: Double): DoubleArray {
+        var nx = nx0; var ny = ny0
+        val me = e.actif()
+        val bd = e.bordsMur(m)
+        val demiL = (me[2] - me[0]) / 2; val demiH = (me[3] - me[1]) / 2
+        for (o in plan) {
+            if (o.id == e.id || o.detache || e.couche > 0) continue
+            val oe = o.externe(m)
+            if (Math.abs((nx - demiL - bd[0]) - oe[2]) < 9) nx = oe[2] + demiL + bd[0]
+            if (Math.abs((nx + demiL + bd[2]) - oe[0]) < 9) nx = oe[0] - demiL - bd[2]
+            if (Math.abs((ny - demiH - bd[1]) - oe[3]) < 9) ny = oe[3] + demiH + bd[1]
+            if (Math.abs((ny + demiH + bd[3]) - oe[1]) < 9) ny = oe[1] - demiH - bd[3]
+            if (Math.abs(ny - o.cy) < 6) ny = o.cy
+            if (Math.abs(nx - o.cx) < 6) nx = o.cx
+        }
+        return doubleArrayOf(nx, ny)
+    }
+
     /** Position où une bulle attend : près du bord droit du grand écran, les unes sous les autres. */
     fun placeBulle(boite: DoubleArray, rang: Int, rayon: Double): DoubleArray {
         val x = boite[2] - rayon - 14

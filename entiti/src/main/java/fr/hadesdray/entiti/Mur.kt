@@ -73,10 +73,26 @@ object Mur {
     @Synchronized fun demarrer(c: Context) {
         val app = c.applicationContext
         migrer(app)
-        if (role(app).isNotEmpty()) Reunion.demarrer(app)
+        if (role(app).isNotEmpty()) { Reunion.demarrer(app); Posture.demarrer(app) }
+    }
+
+    /** Mode Robot : une nouvelle tablette choisit « Environnement visuel » ou « Morceau du robot » (la page ouverte pose la question). */
+    @Volatile var surProposition: (() -> Unit)? = null
+    fun proposerRole() { ui.post { try { surProposition?.invoke() } catch (e: Throwable) { } } }
+    fun choisirRole(r: String) {
+        val ch = chef
+        if (ch != null) ch.roleRobot(ch.monId, r) else client?.envoyer(JSONObject().put("t", "role").put("r", r))
+    }
+
+    /** La posture de cette tablette est transmise au chef (ou notée par lui si c'est lui). */
+    fun annoncerPosture(o: JSONObject) {
+        val ch = chef
+        if (ch != null) { ui.post { ch.posture(ch.monId, o) }; return }
+        client?.envoyer(o)
     }
 
     @Synchronized fun arreter() {
+        Posture.arreter()
         Reunion.arreter()
         chef = null; client = null; moteur = null
     }
@@ -315,6 +331,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode).put("cid", monId).put("b", e.detache))
         l.envoyer(messagePlan())
         l.envoyer(JSONObject().put("t", "vue").put("s", moteur.zoom).put("ax", moteur.zoomAx).put("ay", moteur.zoomAy))
+        if (moteur.scene != "bureau") l.envoyer(messageScene())
+        if (moteur.scene == "robot" && moteur.rob.role(id).isEmpty()) l.envoyer(JSONObject().put("t", "rob").put("a", "propose").put("id", id))
         bureau?.let { b ->
             l.envoyer(JSONObject().put("t", "bureau").put("b", b.versJson()))
             if (b.fond && journal.isNotEmpty()) {
@@ -346,6 +364,12 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
             "toucher" -> { o.put("src", l.id); pointeur(o) }
             "zoom" -> { Log.i("EntitiZoom", "zoom demandé par " + l.id + (if (o.optBoolean("f")) " (final)" else "")); fixerZoom(o.optDouble("s", 1.0), o.optDouble("ax"), o.optDouble("ay")) }
             "menu" -> menuSur(l.id)
+            "recalage" -> recalerParTrait()
+            "posture" -> posture(l.id, o)
+            "scene" -> fixerScene(o.optString("s"))
+            "hub" -> hubClient(l.id, o)
+            "cir" -> if (o.optString("a") == "resultat") circuitResultat(l.id, o)
+            "role" -> roleRobot(l.id, o.optString("r"))
             "appli" -> appliMessage(l.id, o)
             "demande" -> fixerMode(o.optString("m"))
             "sante" -> { o.put("_t", moteur.maintenant()); sante[l.id] = o }
@@ -639,8 +663,395 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         moteur.recevoir(m); srv.diffuser(m)
     }
 
+
+    // ----- gestes à cheval sur plusieurs tablettes : pincement à deux tablettes, recalage par un trait, rectangles glissés en vue réduite -----
+
+    private class Doigt(var px: Double, var py: Double, val t0: Long, val fond: Boolean)
+    private class Trait(val src: String, val x: Double, val y: Double, val vx: Double, val vy: Double, val t: Long)
+    private val doigts = HashMap<String, Doigt>()
+    private val ignores = HashSet<String>()
+    private var pinceA = ""
+    private var pinceB = ""
+    private var pinceD0 = 1.0
+    private var pinceS0 = 1.0
+    private var pinceAx = 0.0
+    private var pinceAy = 0.0
+    private var pinceDernier = 0L
+    @Volatile var recalageJusqua = 0L
+    private var dernierTrait: Trait? = null
+    private val traitPts = ArrayList<DoubleArray>()
+    private var tabG: EcranMur? = null
+    private var tabSrc = ""
+    private var tabMoved = false
+    private var tabL0x = 0.0
+    private var tabL0y = 0.0
+    private var tabC0x = 0.0
+    private var tabC0y = 0.0
+    private var tabEnvoi = 0L
+
+
+
+    // ----- scènes : hublot, circuit, robot (tout le mur montre la même scène, le chef décide) -----
+
+    private fun messageScene(): JSONObject = JSONObject().put("t", "scene").put("s", moteur.scene)
+        .put("hub", moteur.hub.versJson()).put("cir", moteur.cir.versJson()).put("rob", moteur.rob.versJson())
+
+    fun fixerScene(sc: String) {
+        if (!Scenes.ok(sc)) return
+        Log.i("EntitiScene", "chef : scène " + sc)
+        Journal.ajouter("Scène du mur : " + sc)
+        glisse = null; bulleG = null; appliG = null
+        moteur.scene = sc
+        if (sc == "circuit") { for (e in plan) if (!moteur.cir.roles.containsKey(e.id)) moteur.cir.roles[e.id] = "travail" }
+        tous(messageScene())
+        if (sc == "circuit") lancerTravail()
+        if (sc == "robot") for (e in plan) if (e.connecte && e.id != monId && moteur.rob.role(e.id).isEmpty()) srv.envoyerA(e.id, JSONObject().put("t", "rob").put("a", "propose").put("id", e.id))
+        surChangement?.invoke()
+    }
+
+    private fun diffHub() { val m = JSONObject(moteur.hub.versJson().toString()).put("t", "hub").put("a", "etat"); tous(m) }
+    private fun diffCir() { val m = JSONObject(moteur.cir.versJson().toString()).put("t", "cir").put("a", "etat"); tous(m) }
+    private fun diffRob() { val m = JSONObject(moteur.rob.versJson().toString()).put("t", "rob").put("a", "etat"); tous(m) }
+
+    /** Réglages du Hublot demandés par une tablette (ou le chef) : profondeur, distance du spectateur, thème, tablette-caméra, position de la tête. */
+    fun hubClient(id: String, o: JSONObject) {
+        val h = moteur.hub
+        when (o.optString("a")) {
+            "tete" -> { srv.diffuser(o); moteur.recevoir(o) }
+            "prof" -> { h.profondeur = o.optDouble("v", h.profondeur).coerceIn(-1.0, 1.0); diffHub() }
+            "dist" -> { h.distance = o.optDouble("v", h.distance).coerceIn(200.0, 1500.0); Log.i("EntitiScene", "hublot : spectateur à " + Math.round(h.distance) + " mm"); diffHub() }
+            "theme" -> { h.theme = if (o.optString("v") == "espace") "espace" else "sous-marin"; diffHub() }
+            "camera" -> { h.camId = if (o.optBoolean("on", true)) id else ""; Log.i("EntitiScene", "hublot : caméra de suivi = " + h.camId); diffHub() }
+        }
+    }
+
+    private var hubY0 = 0.0
+    private var hubP0 = 0.0
+    private var hubEnvoi = 0L
+    private var hubDep = doubleArrayOf(0.0, 0.0, 0.0)
+    private var cirTrait: Trait? = null
+
+    /** Un toucher pendant une scène : hublot (glissement vertical, herbe, pêche), circuit (rôles, liens), robot (regard). */
+    private fun toucherScene(k: String, src: String, x: Double, y: Double, o: JSONObject) {
+        val now = moteur.maintenant()
+        val role = roleDe(src)
+        val plat = role == "sol" || role == "sol-mobile"
+        when (moteur.scene) {
+            "hublot" -> {
+                val h = moteur.hub
+                if (!plat) {
+                    // à la verticale : glisser vers le bas descend, vers le haut remonte
+                    if (k == "d") { hubY0 = y; hubP0 = h.profondeur }
+                    else if (k == "m" && now - hubEnvoi > 60) { hubEnvoi = now; h.profondeur = (hubP0 + (y - hubY0) / 300.0).coerceIn(-1.0, 1.0); diffHub() }
+                    else if (k == "u") { Log.i("EntitiScene", "hublot : profondeur " + String.format("%.2f", h.profondeur)); diffHub() }
+                } else if (h.theme == "sous-marin" && h.profondeur < 0.0) pecher(k, x, y, now)
+                else if (k == "d") {
+                    tous(JSONObject().put("t", "hub").put("a", "tap").put("x", x).put("y", y).put("ti", now))
+                    Log.i("EntitiScene", "hublot : toucher sur l'herbe")
+                }
+            }
+            "circuit" -> {
+                val c = moteur.cir
+                val tab = plan.firstOrNull { !it.detache && x >= it.actif()[0] && x <= it.actif()[2] && y >= it.actif()[1] && y <= it.actif()[3] }
+                val tnow = System.currentTimeMillis()
+                when (k) {
+                    "d" -> {
+                        val tr = cirTrait
+                        if (tr != null && tab != null && tr.src != src && tnow - tr.t < 1600) {
+                            val a = plan.firstOrNull { it.id == tr.src }
+                            if (a != null && a.id != tab.id) {
+                                val ex = c.liens.indexOfFirst { (it[0] == a.id && it[1] == tab.id) || (it[0] == tab.id && it[1] == a.id) }
+                                if (ex >= 0) c.liens.removeAt(ex) else c.liens.add(arrayOf(a.id, tab.id))
+                                Log.i("EntitiScene", "circuit : lien " + a.nom + " - " + tab.nom + (if (ex >= 0) " retiré" else " tracé"))
+                                Journal.ajouter("Circuit : lien " + a.nom + " - " + tab.nom + (if (ex >= 0) " retiré" else " tracé"))
+                                cirTrait = null; diffCir()
+                            }
+                        }
+                        hubDep = doubleArrayOf(x, y, tnow.toDouble())
+                    }
+                    "u" -> {
+                        val long = Math.hypot(x - hubDep[0], y - hubDep[1]) > 25.0
+                        if (long) cirTrait = Trait(src, x, y, 0.0, 0.0, tnow)
+                        else if (tab != null) {
+                            // un simple toucher change le rôle de la tablette : travail, mémoire, son
+                            val suivant = when (c.role(tab.id)) { "travail" -> "memoire"; "memoire" -> "son"; else -> "travail" }
+                            c.roles[tab.id] = suivant
+                            Log.i("EntitiScene", "circuit : " + tab.nom + " devient " + suivant)
+                            c.impulsion = tnow
+                            diffCir()
+                            if (suivant == "travail") lancerTravail()
+                        } else { c.impulsion = tnow; diffCir() }
+                    }
+                }
+            }
+            "robot" -> if (k == "d" || k == "m") {
+                if (now - hubEnvoi > 80) { hubEnvoi = now; tous(JSONObject().put("t", "rob").put("a", "regard").put("x", x).put("y", y)) }
+            }
+        }
+    }
+
+    private fun pecher(k: String, x: Double, y: Double, now: Long) {
+        val h = moteur.hub
+        if (k == "d") { hubDep = doubleArrayOf(x, y, now.toDouble()); return }
+        if (k != "u") return
+        val d = Math.hypot(x - hubDep[0], y - hubDep[1])
+        if (d > 40.0) {
+            // lancer : le flotteur part du doigt et file dans le sens du geste
+            val bx = box()
+            h.pecheX0 = hubDep[0]; h.pecheY0 = hubDep[1]
+            h.pecheX1 = (hubDep[0] + (x - hubDep[0]) * 1.8).coerceIn(bx[0] + 10, bx[2] - 10); h.pecheY1 = (hubDep[1] + (y - hubDep[1]) * 1.8).coerceIn(bx[1] + 10, bx[3] - 10)
+            h.pecheT0 = now; h.pecheT1 = 0L
+            h.pecheGraine = System.nanoTime() and 0xFFFFFFL
+            h.pecheEspece = (Math.floorMod(h.pecheGraine / 7, HublotEtat.ESPECES.size.toLong())).toInt()
+            h.pecheEtat = "lance"
+            Log.i("EntitiScene", "pêche : lancer, touche dans " + HublotEtat.delaiTouche(h.pecheGraine) + " ms, prise : " + HublotEtat.ESPECES[h.pecheEspece])
+            diffHub(); return
+        }
+        // toucher : ferrer (au bon moment) ou relancer
+        when (h.pecheEtat) {
+            "lance" -> {
+                val tb = h.pecheT0 + HublotEtat.delaiTouche(h.pecheGraine)
+                h.pecheT1 = now
+                if (now >= tb && now <= tb + HublotEtat.FENETRE_FERRAGE) { h.pecheEtat = "prise"; Log.i("EntitiScene", "pêche : ferrage réussi, " + HublotEtat.ESPECES[h.pecheEspece]) }
+                else { h.pecheEtat = "rate"; Log.i("EntitiScene", "pêche : ferrage raté (" + (if (now < tb) "trop tôt" else "trop tard") + ")") }
+                diffHub()
+            }
+            "prise", "rate" -> { h.pecheEtat = "repos"; diffHub() }
+        }
+    }
+
+    /** Travail partagé du circuit : chaque tablette « travail » compte les nombres premiers d'une tranche ; le chef totalise. */
+    fun lancerTravail() {
+        val c = moteur.cir
+        val ids = ArrayList<String>()
+        ids.add(monId)
+        for (e in plan) if (e.connecte && !e.detache && e.id != monId && c.role(e.id) == "travail") ids.add(e.id)
+        if (c.role(monId) != "travail" && !c.roles.containsKey(monId)) c.roles[monId] = "travail"
+        c.travaux.clear(); c.totalPremiers = 0; c.tacheT0 = moteur.maintenant()
+        val total = 400000L
+        val part = total / ids.size
+        for ((i, id) in ids.withIndex()) {
+            val m = JSONObject().put("t", "cir").put("a", "tache").put("id", id).put("a0", i * part).put("b0", if (i == ids.size - 1) total else (i + 1) * part)
+            if (id == monId) moteur.recevoir(m) else srv.envoyerA(id, m)
+        }
+        c.memoire["travail"] = ids.size.toString() + " tablette(s) au calcul"
+        Log.i("EntitiCircuit", "travail partagé lancé sur " + ids.size + " tablette(s)")
+        diffCir()
+    }
+
+    fun circuitResultat(id: String, o: JSONObject) {
+        val c = moteur.cir
+        c.travaux[id] = o.optLong("n")
+        c.totalPremiers = c.travaux.values.sum()
+        c.memoire["premiers"] = c.totalPremiers.toString()
+        c.impulsion = moteur.maintenant()
+        Log.i("EntitiCircuit", "résultat de " + id + " : " + o.optLong("n") + ", total " + c.totalPremiers + " (" + c.travaux.size + " tablette(s))")
+        diffCir()
+    }
+
+    fun roleRobot(id: String, r: String) {
+        if (r != "env" && r != "morceau") return
+        moteur.rob.roles[id] = r
+        Log.i("EntitiScene", "robot : " + (plan.firstOrNull { it.id == id }?.nom ?: id) + " = " + (if (r == "env") "environnement visuel" else "morceau du robot"))
+        Journal.ajouter("Robot : " + (plan.firstOrNull { it.id == id }?.nom ?: id) + (if (r == "env") " montre l'environnement visuel" else " est un morceau du robot"))
+        diffRob()
+    }
+
+    /** Essais automatiques : gestes simulés à cheval sur deux tablettes (sans doigts réels) pour vérifier la logique du chef. */
+    fun essaiGestes(genre: String, autre: String) {
+        val ta = plan.firstOrNull { it.id == monId && !it.detache } ?: plan.firstOrNull { !it.detache && it.id != autre }
+        val tb = plan.firstOrNull { it.id == autre && !it.detache }
+        if (ta == null || tb == null) { Log.i("EntitiGeste", "essai " + genre + " : tablettes introuvables"); return }
+        val aA = ta.actif(); val aB = tb.actif()
+        fun ev(src: String, k: String, x: Double, y: Double, lx: Double = 0.0, ly: Double = 0.0) =
+            ui.post { pointeur(JSONObject().put("t", "toucher").put("k", k).put("x", x).put("y", y).put("px", x).put("py", y).put("lx", lx).put("ly", ly).put("src", src).put("ts", 0L)) }
+        fun apres(ms: Long, f: () -> Unit) { ui.postDelayed({ f() }, ms) }
+        when (genre) {
+            "pince2" -> {
+                val xa = aA[0] + 6; val ya = aA[1] + 6; val xb = aB[0] + 6; val yb = aB[1] + 6
+                ev(monId, "d", xa, ya)
+                apres(300) { ev(autre, "d", xb, yb) }
+                for (i in 1..6) apres(600L + i * 100L) { ev(autre, "m", xb + (xa - xb) * 0.4 * i / 6, yb + (ya - yb) * 0.4 * i / 6) }
+                apres(1500) { ev(autre, "u", xb, yb) }
+                apres(1700) { ev(monId, "u", xa, ya) }
+            }
+            "trait" -> {
+                recalerParTrait()
+                val y = (aA[1] + aA[3]) / 2
+                // un trait qui sort de A par la droite, puis arrive 10 mm plus bas sur le bord gauche de B (qui doit être recalée)
+                for (i in 0..4) apres(i * 40L) { ev(monId, if (i == 0) "d" else "m", aA[2] - 60 + i * 12.0, y) }
+                apres(240) { ev(monId, "u", aA[2] - 10, y) }
+                apres(400) { ev(autre, "d", aB[0] + 9, y + 10) }
+                apres(600) { ev(autre, "u", aB[0] + 9, y + 10) }
+            }
+            "peche" -> {
+                // lancer (geste long) puis ferrage au bon moment : tout part de la tablette « autre » (posée à plat)
+                val x0 = aB[0] + 40; val y0 = (aB[1] + aB[3]) / 2
+                ev(autre, "d", x0, y0)
+                apres(150) { ev(autre, "u", x0 + 70, y0) }
+                apres(400) {
+                    val d = HublotEtat.delaiTouche(moteur.hub.pecheGraine)
+                    apres(d - 150L + 300L) { ev(autre, "d", x0 + 120, y0); ev(autre, "u", x0 + 120, y0) }
+                }
+            }
+            "tap-circuit" -> { val x = (aB[0] + aB[2]) / 2; val y = (aB[1] + aB[3]) / 2; ev(autre, "d", x, y); apres(120) { ev(autre, "u", x, y) } }
+            "glisser-rect" -> {
+                val bx = aB[0] + 6; val by = aB[1] + 6
+                // un doigt sur A pose et glisse le rectangle de B (vue réduite)
+                ev(monId, "d", bx, by, 0.0, 0.0)
+                for (i in 1..5) apres(i * 80L) { ev(monId, "m", bx, by, i * 6.0, 0.0) }
+                apres(600) { ev(monId, "u", bx, by, 30.0, 0.0) }
+            }
+        }
+    }
+
+    private fun annulerGestesSimples() {
+        ui.removeCallbacks(appuiLong)
+        glisse = null; bulleG = null; appliG = null; saisie = false; gestePts.clear(); relaisJusqua = 0L
+    }
+
+    /** Postures (accéléromètre) de toutes les tablettes : à plat et immobile = sol, vertical = fenêtre. */
+    val postures = ConcurrentHashMap<String, JSONObject>()
+    fun posture(id: String, o: JSONObject) {
+        val avant = postures[id]?.optString("p")
+        postures[id] = o
+        if (avant != o.optString("p")) {
+            Log.i("EntitiGeste", "posture de " + (plan.firstOrNull { it.id == id }?.nom ?: id) + " : " + o.optString("p") + (if (o.optBoolean("i")) " (immobile)" else "") + " -> " + Posture.role(o.optString("p"), o.optBoolean("i")))
+            surPosture?.invoke(id)
+        }
+    }
+    fun roleDe(id: String): String = postures[id]?.let { Posture.role(it.optString("p"), it.optBoolean("i")) } ?: "inconnu"
+    var surPosture: ((String) -> Unit)? = null
+
+    /** Active le recalage par un trait pour une minute : tracer un trait du doigt d'une tablette à l'autre recale la deuxième. */
+    fun recalerParTrait() {
+        recalageJusqua = System.currentTimeMillis() + 60000
+        dernierTrait = null
+        Journal.ajouter("Recalage par un trait : trace un trait d'une tablette à l'autre (une minute)")
+        Log.i("EntitiGeste", "recalage par un trait activé")
+    }
+
+    /** Renvoie vrai si le geste est pris en charge ici (il ne passe plus par le bureau). */
+    private fun multiTablettes(k: String, src: String, x: Double, y: Double, ph: DoubleArray, lx: Double, ly: Double, b: Bureau, now: Long): Boolean {
+        if (k == "c") return false
+        if (src in ignores) { if (k == "u") { ignores.remove(src); doigts.remove(src) }; return true }
+        // pincement à cheval : les deux doigts sont suivis jusqu'à ce que l'un se lève
+        if (pinceA.isNotEmpty() && (src == pinceA || src == pinceB)) {
+            if (k == "m") { doigts[src]?.let { it.px = ph[0]; it.py = ph[1] }; majPincementDouble(now) }
+            else if (k == "u") finPincementDouble(src)
+            return true
+        }
+        val tnow = System.currentTimeMillis()
+        // recalage par un trait (mode actif, vue normale)
+        if (tnow < recalageJusqua && moteur.zoom >= 0.999) {
+            when (k) {
+                "d" -> {
+                    val tr = dernierTrait
+                    val e = plan.firstOrNull { it.id == src && !it.detache }
+                    traitPts.clear(); traitPts.add(doubleArrayOf(ph[0], ph[1], tnow.toDouble()))
+                    if (tr != null && tr.src != src && e != null && tnow - tr.t < 1500) {
+                        val dt = (tnow - tr.t) / 1000.0
+                        val ex = tr.x + tr.vx * dt; val ey = tr.y + tr.vy * dt
+                        val dx = ex - ph[0]; val dy = ey - ph[1]
+                        e.cx += dx; e.cy += dy
+                        Journal.ajouter("Recalage : " + e.nom + " déplacée de " + Math.round(dx) + " mm, " + Math.round(dy) + " mm")
+                        Log.i("EntitiGeste", "recalage par un trait : " + e.nom + " déplacée de " + Math.round(dx) + ", " + Math.round(dy) + " mm")
+                        dernierTrait = null; recalageJusqua = 0L
+                        ignores.add(src)
+                        fx("vague", e.cx, e.cy)
+                        diffuserPlan()
+                        return true
+                    }
+                }
+                "m" -> { traitPts.add(doubleArrayOf(ph[0], ph[1], tnow.toDouble())); if (traitPts.size > 6) traitPts.removeAt(0) }
+                "u" -> {
+                    if (traitPts.size >= 2) {
+                        val a = traitPts.first(); val c = traitPts.last()
+                        val dt = Math.max(0.03, (c[2] - a[2]) / 1000.0)
+                        dernierTrait = Trait(src, c[0], c[1], (c[0] - a[0]) / dt, (c[1] - a[1]) / dt, tnow)
+                    }
+                }
+            }
+        }
+        // rectangles des tablettes glissés en vue réduite
+        if (tabG != null && src == tabSrc) {
+            val e = tabG!!
+            when (k) {
+                "m" -> {
+                    val dx = lx - tabL0x; val dy = ly - tabL0y
+                    if (!tabMoved && Math.hypot(dx, dy) < 8.0) return false
+                    tabMoved = true
+                    val s = Math.max(0.05, moteur.zoom)
+                    val aim = MurGeo.aimanterTablette(e, plan, marge, tabC0x + dx / s, tabC0y + dy / s)
+                    e.cx = aim[0]; e.cy = aim[1]
+                    if (now - tabEnvoi > 80) { tabEnvoi = now; diffuserPlan() }
+                    return true
+                }
+                "u" -> {
+                    val fait = tabMoved
+                    tabG = null; tabMoved = false
+                    if (fait) {
+                        Journal.ajouter("Recalage : rectangle de " + e.nom + " glissé dans la vue réduite")
+                        Log.i("EntitiGeste", "recalage : rectangle de " + e.nom + " glissé")
+                        diffuserPlan()
+                        return true
+                    }
+                    return false
+                }
+            }
+            return false
+        }
+        when (k) {
+            "m" -> doigts[src]?.let { it.px = ph[0]; it.py = ph[1] }
+            "u" -> doigts.remove(src)
+            "d" -> {
+                val fond = b.toucher(x, y) == null && plan.none { it.detache && it.connecte && Math.hypot(x - it.cx, y - it.cy) <= it.rayonBulle() * 1.4 + 4 }
+                doigts[src] = Doigt(ph[0], ph[1], now, fond)
+                if (fond && pinceA.isEmpty()) {
+                    val autre = doigts.entries.firstOrNull { it.key != src && it.value.fond && now - it.value.t0 < 3000 && it.value.t0 <= now }
+                    if (autre != null) { debutPincementDouble(autre.key, src); return true }
+                }
+                // vue réduite : un doigt posé dans un rectangle de tablette (autre que celle touchée) peut le glisser
+                if (fond && moteur.zoom < 0.999) {
+                    val e = plan.firstOrNull { !it.detache && it.id != src && x >= it.actif()[0] && x <= it.actif()[2] && y >= it.actif()[1] && y <= it.actif()[3] }
+                    if (e != null) { tabG = e; tabSrc = src; tabMoved = false; tabL0x = lx; tabL0y = ly; tabC0x = e.cx; tabC0y = e.cy }
+                }
+            }
+        }
+        return false
+    }
+
+    private fun debutPincementDouble(a: String, b: String) {
+        annulerGestesSimples()
+        val da = doigts[a] ?: return; val db = doigts[b] ?: return
+        pinceA = a; pinceB = b
+        pinceD0 = Math.max(1.0, Math.hypot(da.px - db.px, da.py - db.py))
+        pinceS0 = moteur.zoom
+        val ta = plan.firstOrNull { it.id == a }?.actif()
+        pinceAx = if (ta != null) (ta[0] + ta[2]) / 2 else 0.0; pinceAy = if (ta != null) (ta[1] + ta[3]) / 2 else 0.0
+        Log.i("EntitiZoom", "pincement à cheval sur deux tablettes (un doigt sur chacune), échelle " + String.format("%.2f", pinceS0) + ", écart " + Math.round(pinceD0) + " mm")
+        Journal.ajouter("Pincement à cheval sur deux tablettes")
+    }
+
+    private fun majPincementDouble(now: Long) {
+        if (now - pinceDernier < 40) return
+        pinceDernier = now
+        val da = doigts[pinceA] ?: return; val db = doigts[pinceB] ?: return
+        val d = Math.max(1.0, Math.hypot(da.px - db.px, da.py - db.py))
+        fixerZoom(pinceS0 * d / pinceD0, pinceAx, pinceAy)
+    }
+
+    private fun finPincementDouble(quiLeve: String) {
+        val autre = if (quiLeve == pinceA) pinceB else pinceA
+        Log.i("EntitiZoom", "pincement à cheval fini, échelle " + String.format("%.2f", moteur.zoom))
+        doigts.remove(quiLeve)
+        if (doigts.containsKey(autre)) ignores.add(autre)
+        pinceA = ""; pinceB = ""
+    }
+
     /** Un toucher : « d » (appui), « m » (déplacement), « u » (relâché), en mm dans le repère du mur. */
     fun pointeur(o: JSONObject) {
+        if (moteur.scene != "bureau" && o.optString("k") != "c") { toucherScene(o.optString("k"), o.optString("src", monId), o.optDouble("x"), o.optDouble("y"), o); return }
         val b = bureau ?: return
         val x = o.optDouble("x"); val y = o.optDouble("y")
         val now = moteur.maintenant()
@@ -654,6 +1065,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
             glisse = null; bulleG = null; appliG = null; saisie = false; gestePts.clear(); relaisJusqua = 0L
             return
         }
+        if (multiTablettes(o.optString("k"), src, x, y, doubleArrayOf(o.optDouble("px", x), o.optDouble("py", y)), o.optDouble("lx", 0.0), o.optDouble("ly", 0.0), b, now)) return
         // zoom arrière : l'extérieur du mur est noir et inerte
         if (moteur.zoom < 0.999 && !VueMur.dansLeMur(box(), x, y) && glisse == null && bulleG == null && appliG == null && o.optString("k") == "d") return
         when (o.optString("k")) {
@@ -935,6 +1347,16 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 val hote = f.hote
                 fermerFenetre(f)
                 lancerAppli(hote, e.chemin, e.nom)
+                // l'appli choisie se fixe, entière, sur la tablette touchée
+                val t = plan.firstOrNull { it.id == srcCourant && !it.detache }
+                val nf = bureau?.parType("appli")
+                if (t != null && nf != null) {
+                    fixerZoom(1.0, 0.0, 0.0)
+                    poserEntier(nf, t)
+                    bureau?.surLeDessus(nf)
+                    Log.i("EntitiZoom", "appli « " + e.nom + " » fixée sur " + t.nom)
+                    diffuserBureau()
+                }
             }
         }
     }
