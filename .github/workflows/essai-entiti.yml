@@ -204,7 +204,16 @@ jobs:
           json.dump(o, open('entiti-version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
           PY
           git config user.name fabrication && git config user.email fabrication@users.noreply.github.com
-          cp pc/entiti-pc.exe entiti-pc/entiti-pc.exe
+          mkdir -p /tmp/pub && cp entiti-arm64.apk entiti-arm32.apk entiti-version.json /tmp/pub/ && cp pc/entiti-pc.exe /tmp/pub/
+          NOM=$(grep -o '"nom": *"[^"]*"' entiti-version.json | cut -d'"' -f4)
+          git fetch -q origin main
+          git checkout -q -B publication origin/main
+          cp /tmp/pub/entiti-arm64.apk /tmp/pub/entiti-arm32.apk /tmp/pub/entiti-version.json .
+          mkdir -p entiti-pc && cp /tmp/pub/entiti-pc.exe entiti-pc/entiti-pc.exe
           git add entiti-arm64.apk entiti-arm32.apk entiti-version.json entiti-pc/entiti-pc.exe
-          git commit -qm "Entiti $(grep -o '"nom": *"[^"]*"' entiti-version.json | cut -d'"' -f4) : fichiers d'installation"
-          git push origin HEAD:main
+          git commit -qm "Entiti $NOM : fichiers d'installation"
+          for essai in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5; git fetch -q origin main; git rebase -q origin/main
+          done
+          exit 1
