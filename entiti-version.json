@@ -3,9 +3,11 @@
   "nom": "1.5.1",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
-    "Pincement et double toucher sur TOUTES les tablettes (chef ou écran en plus) : le contenu suit les doigts tout de suite.",
-    "Double toucher sur une fenêtre : elle se pose entière sur la tablette touchée. Double toucher sur le fond : retour à la vue normale.",
-    "Même un mur d'une seule tablette peut se rétrécir de moitié. Journal « EntitiZoom » pour diagnostiquer."
+    "Écrans en plus : pincement, double toucher et bouton ≡ répondent tout de suite ; le menu ≡ donne l'état du chef, « Remettre la vue normale », le menu Ma Maison sur la tablette, les réglages.",
+    "Zoom partagé : l'échelle est la même partout, retour exact à 100 % (bouton « Remettre », double toucher sur le fond, menu ≡).",
+    "Chef sans place sur le mur par défaut avec « Toujours chef » (le mur se répartit sur les autres tablettes).",
+    "Zone abîmée par tablette : bande du bas évitée (moitié basse par défaut sur le Galaxy Note 9), aucun bouton ni fenêtre dedans.",
+    "Journal Android « EntitiZoom » et « EntitiGeste » pour diagnostiquer."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk"

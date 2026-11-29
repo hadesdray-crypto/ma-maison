@@ -501,7 +501,7 @@ object AppliHote {
                 if (i != null) try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Throwable) { }
                 versChef(JSONObject().put("t", "appli").put("a", "ici").put("fen", fen))
             }
-            .setNegativeButton("Non, la laisser dans le mur", null).show()
+            .setNegativeButton("Non, la laisser dans le mur", null).create().also { it.show(); ZoneAbimee.cadrer(a, it) }
     }
 }
 
@@ -514,7 +514,7 @@ object AppliGuide {
         ui.post {
             val a = PremierPlan.activite
             if (a == null || a.isFinishing) { AppliHote.app?.let { Toast.makeText(it, titre + " : " + texte.substringBefore("\n"), Toast.LENGTH_LONG).show() }; return@post }
-            AlertDialog.Builder(a).setTitle(titre).setMessage(texte).setPositiveButton("OK", null).show()
+            AlertDialog.Builder(a).setTitle(titre).setMessage(texte).setPositiveButton("OK", null).create().also { it.show(); ZoneAbimee.cadrer(a, it) }
         }
     }
 
@@ -532,7 +532,7 @@ object AppliGuide {
                 .setPositiveButton("Ouvrir les réglages") { _, _ ->
                     try { a.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Throwable) { Toast.makeText(a, "Réglage indisponible sur cette tablette.", Toast.LENGTH_LONG).show() }
                 }
-                .setNegativeButton("Plus tard", null).show()
+                .setNegativeButton("Plus tard", null).create().also { it.show(); ZoneAbimee.cadrer(a, it) }
         }
     }
 }

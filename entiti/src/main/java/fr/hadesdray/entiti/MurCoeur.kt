@@ -636,5 +636,8 @@ object VueMur {
     fun versMur(b: DoubleArray, s: Double, c: DoubleArray, qx: Double, qy: Double): DoubleArray =
         doubleArrayOf((b[0] + b[2]) / 2 + (qx - c[0]) / s, (b[1] + b[3]) / 2 + (qy - c[1]) / s)
 
+    /** Presque à l'échelle 1 : on revient exactement à 1 (le mur est alors identique partout). */
+    fun aimanter(s: Double): Double = if (s >= 0.93) 1.0 else s
+
     fun dansLeMur(b: DoubleArray, x: Double, y: Double) = x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]
 }

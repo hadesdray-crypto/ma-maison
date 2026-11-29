@@ -56,6 +56,12 @@ object Mur {
     /** Rôles : « auto » (la tablette trouve les autres et le chef est choisi tout seul), « chef » ou « ecran » (forcés), « » (hors du mur). */
     fun migrer(c: Context) {
         val p = prefs(c)
+        // 1.5.1 : une tablette déjà « Toujours chef » commande sans place sur le mur (une seule fois ; réglable ensuite)
+        if (!p.getBoolean("mur_v151", false)) {
+            val e0 = p.edit().putBoolean("mur_v151", true)
+            if (p.getString("mur_role", "") == "chef" && !p.contains("mur_chef_sans_place")) e0.putBoolean("mur_chef_sans_place", true)
+            e0.apply()
+        }
         if (p.getBoolean("mur_v12", false)) return
         val r = p.getString("mur_role", "") ?: ""
         val e = p.edit().putBoolean("mur_v12", true)
@@ -338,7 +344,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     private fun message(l: LiaisonMur, o: JSONObject) {
         when (o.optString("t")) {
             "toucher" -> { o.put("src", l.id); pointeur(o) }
-            "zoom" -> fixerZoom(o.optDouble("s", 1.0), o.optDouble("ax"), o.optDouble("ay"))
+            "zoom" -> { Log.i("EntitiZoom", "zoom demandé par " + l.id + (if (o.optBoolean("f")) " (final)" else "")); fixerZoom(o.optDouble("s", 1.0), o.optDouble("ax"), o.optDouble("ay")) }
+            "menu" -> menuSur(l.id)
             "appli" -> appliMessage(l.id, o)
             "demande" -> fixerMode(o.optString("m"))
             "sante" -> { o.put("_t", moteur.maintenant()); sante[l.id] = o }
@@ -409,7 +416,36 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         val f = Fenetre(b.suivant++, type, g[0], g[1], g[2], g[3], b.zMax() + 1)
         f.titre = titreDe(type)
         b.fenetres.add(f)
+        // ce qui s'ouvre reste entièrement visible : centré sur une tablette, loin des bords et des jointures
+        if (type == "accueil" || type == "nav" || type == "applis" || type == "aide" || type == "horloge") tabletteCentrale()?.let { poserEntier(f, it) }
         return f
+    }
+
+    /** La tablette connectée la plus proche du centre du mur. */
+    fun tabletteCentrale(): EcranMur? {
+        val bx = box(); val cx = (bx[0] + bx[2]) / 2; val cy = (bx[1] + bx[3]) / 2
+        return plan.filter { !it.detache && it.connecte }.minByOrNull { Math.hypot(it.cx - cx, it.cy - cy) }
+    }
+
+    /** Pose la fenêtre entière au centre d'une tablette (part de la tablette occupée au plus), sans jamais toucher les bords ni les jointures. */
+    fun poserEntier(f: Fenetre, t: EcranMur, part: Double = 0.84) {
+        val a = t.actif()
+        val aw = a[2] - a[0]; val ah = a[3] - a[1]
+        val k = Math.min(1.0, Math.min(aw * part / Math.max(1.0, f.w), ah * part / Math.max(1.0, f.h)))
+        f.w = f.w * k; f.h = f.h * k
+        f.x = (a[0] + a[2]) / 2 - f.w / 2; f.y = (a[1] + a[3]) / 2 - f.h / 2
+    }
+
+    /** Demande « menu » depuis le bouton ≡ d'une tablette : l'accueil Ma Maison vient entier sur cette tablette. */
+    fun menuSur(id: String) {
+        val b = bureau ?: return
+        val t = plan.firstOrNull { it.id == id && !it.detache } ?: tabletteCentrale() ?: return
+        val f = creer("accueil")
+        poserEntier(f, t)
+        b.surLeDessus(f)
+        Log.i("EntitiGeste", "menu ≡ de " + t.nom + " : l'accueil vient sur cette tablette")
+        fixerZoom(1.0, 0.0, 0.0)
+        diffuserBureau()
     }
 
     private fun fermerFenetre(f: Fenetre) {
@@ -597,7 +633,8 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     /** Zoom partagé : le chef garde l'échelle et l'ancre, tout le monde les reçoit. */
     fun fixerZoom(s: Double, ax: Double, ay: Double) {
         val mn = moteur.zoomMin()
-        val v = (if (s.isNaN()) 1.0 else s).coerceIn(mn, 1.0)
+        val v = VueMur.aimanter((if (s.isNaN()) 1.0 else s).coerceIn(mn, 1.0))
+        Log.i("EntitiZoom", "chef : échelle " + String.format("%.2f", v) + " diffusée à tous (minimum " + String.format("%.2f", mn) + ")")
         val m = JSONObject().put("t", "vue").put("s", v).put("ax", if (ax.isNaN()) 0.0 else ax).put("ay", if (ay.isNaN()) 0.0 else ay)
         moteur.recevoir(m); srv.diffuser(m)
     }

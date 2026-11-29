@@ -10,6 +10,7 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -46,7 +47,7 @@ class EcranPlusActivity : Activity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-        val h = FrameLayout(this)
+        val h = CadreZone(this)
         h.setBackgroundColor(0xFF000000.toInt())
         setContentView(h)
         hote = h
@@ -90,20 +91,81 @@ class EcranPlusActivity : Activity() {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
     }
 
+    private fun etatChef(): String {
+        val m = Mur.moteur
+        val sb = StringBuilder()
+        val nom = m?.nomChef ?: ""
+        sb.append("Chef : ").append(if (nom.isEmpty()) "inconnu" else nom).append(if (m?.lie == true) " (relié)" else " (liaison en cours)").append("\n")
+        val n = m?.plan?.count { it.connecte && !it.detache } ?: 0
+        sb.append("Tablettes sur le mur : ").append(n).append("\n")
+        sb.append("Vue : ").append(if ((m?.zoom ?: 1.0) < 0.999) "réduite à " + Math.round((m?.zoom ?: 1.0) * 100) + " %" else "normale (100 %)")
+        val z = ZoneAbimee.fraction(this)
+        if (z > 0f) sb.append("\nZone abîmée évitée sur cette tablette : ").append(Math.round(z * 100)).append(" % du bas")
+        return sb.toString()
+    }
+
     private fun menuCache() {
         if (isFinishing) return
         dialogue?.dismiss()
-        dialogue = AlertDialog.Builder(this)
-            .setTitle("Écran en plus")
-            .setMessage("Séparer : chaque tablette redevient indépendante (Ma Maison complète).\nRéglages d'Entiti : ouvre la page des réglages sur cette tablette.\nQuitter ce mode : cette tablette ne fait plus partie du mur.")
-            .setPositiveButton("Séparer") { _, _ -> Mur.demander("separer") }
-            .setNeutralButton("Quitter ce mode") { _, _ -> Mur.quitterRole(applicationContext); finish() }
-            .setNegativeButton("Réglages d'Entiti") { _, _ ->
-                Mur.suspendreReveil(180000)
-                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-                finish()
+        val d = resources.displayMetrics.density
+        val col = android.widget.LinearLayout(this)
+        col.orientation = android.widget.LinearLayout.VERTICAL
+        col.setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+        val etat = android.widget.TextView(this)
+        etat.text = etatChef(); etat.textSize = 15f
+        col.addView(etat)
+        var dlg: AlertDialog? = null
+        fun bouton(t: String, a: () -> Unit) {
+            val b = android.widget.Button(this)
+            b.text = t; b.isAllCaps = false
+            b.setOnClickListener { dlg?.dismiss(); a() }
+            col.addView(b, android.widget.LinearLayout.LayoutParams(-1, -2))
+        }
+        bouton("Remettre la vue normale (zoom à 100 %)") {
+            Log.i("EntitiZoom", "menu ≡ : retour à l'échelle 1 partout")
+            val m = Mur.moteur; m?.zoom = 1.0; m?.zoomLocalJusqua = 0L; m?.surGeom?.invoke()
+            Mur.client?.envoyer(org.json.JSONObject().put("t", "zoom").put("s", 1.0).put("ax", 0.0).put("ay", 0.0).put("f", true))
+        }
+        bouton("Ouvrir le menu Ma Maison sur cette tablette") {
+            Log.i("EntitiGeste", "menu ≡ : demande du menu au chef")
+            Mur.client?.envoyer(org.json.JSONObject().put("t", "menu"))
+        }
+        bouton("Séparer les tablettes") { Mur.demander("separer") }
+        bouton("Réglages d'Entiti") {
+            Mur.suspendreReveil(180000)
+            startActivity(Intent(this, ReglagesActivity::class.java))
+        }
+        bouton("Page d'Entiti de cette tablette") {
+            Mur.suspendreReveil(180000)
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+        }
+        bouton("Quitter ce mode (cette tablette sort du mur)") { Mur.quitterRole(applicationContext); finish() }
+        val defil = android.widget.ScrollView(this)
+        defil.addView(col)
+        dlg = AlertDialog.Builder(this).setTitle("Entiti").setView(defil).setNegativeButton("Fermer", null).create()
+        dialogue = dlg
+        dlg.show()
+        ZoneAbimee.cadrer(this, dlg)
+    }
+
+    /** Essais automatiques (adb) : le même chemin que le pincement et le bouton ≡ d'un écran en plus. */
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        val a = i.getStringExtra("murEssai") ?: return
+        i.removeExtra("murEssai")
+        val m = Mur.moteur ?: return
+        when (a) {
+            "zoom-client" -> {
+                val v = VueMur.aimanter((i.getStringExtra("url")?.toDoubleOrNull() ?: 1.0).coerceIn(m.zoomMin(), 1.0))
+                Log.i("EntitiZoom", "essai : pincement simulé sur l'écran en plus, échelle " + String.format("%.2f", v))
+                m.zoom = v; m.zoomLocalJusqua = 0L; m.surGeom?.invoke()
+                Mur.client?.envoyer(org.json.JSONObject().put("t", "zoom").put("s", v).put("ax", 0.0).put("ay", 0.0).put("f", true))
             }
-            .show()
+            "menu-client" -> Mur.client?.envoyer(org.json.JSONObject().put("t", "menu"))
+            "ouvrir-menu" -> menuCache()
+        }
     }
 
     override fun onResume() {

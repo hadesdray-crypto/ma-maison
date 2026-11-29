@@ -45,6 +45,7 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
     private var lecteurA: AppliLecteur? = null
     private var hoteA = ""
     private val dessin = MurDessin(ctx, moteur)
+    private val remettre = android.widget.TextView(ctx)
     private var actif = false
 
     init {
@@ -59,14 +60,13 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         remettre.visibility = View.GONE
         remettre.setOnClickListener {
             Log.i("EntitiZoom", "bouton Remettre : échelle 1 partout")
-            moteur.zoom = 1.0; moteur.surGeom?.invoke()
+            moteur.zoom = 1.0; moteur.zoomLocalJusqua = 0L; moteur.surGeom?.invoke()
             val ch = Mur.chef
             if (ch != null) ch.fixerZoom(1.0, 0.0, 0.0) else Mur.client?.envoyer(JSONObject().put("t", "zoom").put("s", 1.0).put("ax", 0.0).put("ay", 0.0))
         }
-        val lpr = LayoutParams(-2, -2); lpr.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; lpr.bottomMargin = 40
+        val lpr = LayoutParams(-2, -2); lpr.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; lpr.bottomMargin = 40 + (ctx.resources.displayMetrics.heightPixels - ZoneAbimee.hauteurUtile(ctx, ctx.resources.displayMetrics.heightPixels))
         addView(remettre, lpr)
     }
-    private val remettre = android.widget.TextView(ctx)
 
     private val tic = object : Runnable {
         override fun run() {
@@ -387,7 +387,20 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
 
     // ---------- dessin ----------
 
+    private var tempsDessin = 0L
+
     override fun onDraw(cv: Canvas) {
+        val t0 = android.os.SystemClock.uptimeMillis()
+        dessiner(cv)
+        val bande = ZoneAbimee.fraction(context)
+        if (bande > 0f) { p.style = Paint.Style.FILL; p.color = Color.BLACK; cv.drawRect(0f, height * (1f - bande), width.toFloat(), height.toFloat(), p) }
+        // dessin trop lent (petite tablette) : on espace les images pour que le toucher réponde toujours tout de suite
+        val d = android.os.SystemClock.uptimeMillis() - t0
+        tempsDessin = (tempsDessin * 3 + d) / 4
+        if (tempsDessin > 45 && moteur.qualiteEffets < 2) { Log.i("EntitiGeste", "dessin lent (" + tempsDessin + " ms) : effets allégés"); moteur.qualiteEffets = 2 }
+    }
+
+    private fun dessiner(cv: Canvas) {
         val moi = moteur.moi()
         val b = moteur.bureau
         if (moi == null || b == null) { attente(cv); return }
@@ -431,7 +444,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         cv.restore()
         identification(cv)
         val anime = b.fond || b.parType("appli") != null || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null || moteur.effets.isNotEmpty() || moteur.plan.any { it.detache && it.connecte }
-        postInvalidateDelayed(if (anime) (when (niv) { 0 -> 40L; 1 -> 66L; 2 -> 100L; else -> 150L }) else 120L)
+        postInvalidateDelayed(Math.max(tempsDessin * 3, if (anime) (when (niv) { 0 -> 40L; 1 -> 66L; 2 -> 100L; else -> 150L }) else 120L))
     }
 
     private fun attente(cv: Canvas) {
@@ -843,8 +856,23 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         return VueMur.versMur(moteur.boite(), moteur.zoom, moteur.zoomCentre(), a[0], a[1])
     }
 
+    private var bandeCours = false
+    private var dernierDoigts = 0
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        val moi = moteur.moi() ?: return true
+        val moi = moteur.moi()
+        val am = e.actionMasked
+        if (am == MotionEvent.ACTION_DOWN || am == MotionEvent.ACTION_POINTER_DOWN || am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL || am == MotionEvent.ACTION_POINTER_UP) {
+            Log.i("EntitiGeste", "doigt : " + MotionEvent.actionToString(am) + ", " + e.pointerCount + " doigt(s) sur " + (moi?.nom ?: "tablette absente du plan") + " (" + (if (moteur.estChef) "chef" else "écran en plus") + ")")
+        }
+        if (moi == null) return true
+        // zone abîmée : un doigt qui commence dans la bande basse est ignoré en entier
+        if (am == MotionEvent.ACTION_DOWN) {
+            val f = ZoneAbimee.fraction(context)
+            bandeCours = f > 0f && e.y > height * (1f - f)
+            if (bandeCours) Log.i("EntitiGeste", "doigt ignoré : zone abîmée")
+        }
+        if (bandeCours) { if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) bandeCours = false; return true }
         // pincement à deux doigts : zoom du mur ; le premier doigt est annulé sans rien déclencher
         if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2) {
             if (!pincement) {
@@ -865,7 +893,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                     dernierZoom = t
                     val a = MurGeo.versMur(moi, e.getX(0).toDouble(), e.getY(0).toDouble()); val b = MurGeo.versMur(moi, e.getX(1).toDouble(), e.getY(1).toDouble())
                     val d = Math.max(1.0, Math.hypot(a[0] - b[0], a[1] - b[1]))
-                    val ns = (pEchelle0 * d / pDist0).coerceIn(moteur.zoomMin(), 1.0)
+                    val ns = VueMur.aimanter((pEchelle0 * d / pDist0).coerceIn(moteur.zoomMin(), 1.0))
                     // retour immédiat : le contenu suit les doigts tout de suite, avant la réponse du chef
                     moteur.zoom = ns; moteur.zoomAx = pAx; moteur.zoomAy = pAy
                     moteur.surGeom?.invoke()
@@ -875,7 +903,15 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                     if (ch != null) ch.fixerZoom(ns, pAx, pAy) else Mur.client?.envoyer(m)
                 }
             }
-            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { pincement = false; Log.i("EntitiZoom", "pincement fini, échelle " + moteur.zoom) }
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                pincement = false
+                // fin du geste : la valeur finale part en message sûr, et les réponses du chef reprennent la main (tout le monde au même point)
+                moteur.zoomLocalJusqua = 0L
+                Log.i("EntitiZoom", "pincement fini, échelle " + String.format("%.2f", moteur.zoom) + " (envoi final au chef)")
+                val m = JSONObject().put("t", "zoom").put("s", moteur.zoom).put("ax", pAx).put("ay", pAy).put("f", true)
+                val ch = Mur.chef
+                if (ch != null) ch.fixerZoom(moteur.zoom, pAx, pAy) else Mur.client?.envoyer(m)
+            }
             return true
         }
         val k = when (e.actionMasked) {

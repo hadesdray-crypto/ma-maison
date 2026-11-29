@@ -62,7 +62,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Mur.migrer(applicationContext)
-        hote = FrameLayout(this)
+        hote = CadreZone(this)
         hote.setBackgroundColor(cFond)
         setContentView(hote)
         window.statusBarColor = cFond
@@ -252,7 +252,7 @@ class MainActivity : Activity() {
         c.addView(e)
         AlertDialog.Builder(this).setTitle(titre).setView(c)
             .setPositiveButton("Valider") { _, _ -> ok(e.text.toString()) }
-            .setNegativeButton("Annuler", null).show()
+            .setNegativeButton("Annuler", null).create().also { it.show(); ZoneAbimee.cadrer(this, it) }
     }
 
     /** Petit « ? » : signaler une erreur à l'endroit exact (adresse du signalement à compléter plus tard). */
@@ -270,7 +270,7 @@ class MainActivity : Activity() {
                 i.putExtra(Intent.EXTRA_TEXT, e.text.toString())
                 try { startActivity(i) } catch (x: Exception) { msg("Aucune appli de courrier sur cet appareil.") }
             }
-            .setNegativeButton("Annuler", null).show()
+            .setNegativeButton("Annuler", null).create().also { it.show(); ZoneAbimee.cadrer(this, it) }
     }
 
     private fun maMaisonInstallee(): Boolean = packageManager.getLaunchIntentForPackage("fr.hadesdray.mamaison") != null
@@ -451,7 +451,7 @@ class MainActivity : Activity() {
                 val pq = l[i].activityInfo.packageName
                 if (ch.bureau != null && ch.mode == "rassembler") { murMasque = -1; majMurCouche(); ch.lancerAppli(ch.monId, pq, l[i].loadLabel(pm).toString()) }
                 else try { startActivity(pm.getLaunchIntentForPackage(pq)) } catch (e: Throwable) { msg("Impossible de lancer cette appli.") }
-            }.setNegativeButton("Annuler", null).show()
+            }.setNegativeButton("Annuler", null).create().also { it.show(); ZoneAbimee.cadrer(this, it) }
         }
         bouton(c, "Fermer les vidéos, photos et musiques") { ch.fermerMedias() }
         bouton(c, "Bureau neuf (remet tout en place)") { murMasque = -1; ch.reinitialiserBureau() }

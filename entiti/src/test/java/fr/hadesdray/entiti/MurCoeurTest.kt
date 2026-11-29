@@ -110,3 +110,15 @@ class MurCoeurTest {
         ok(n.x >= box[0] - n.w && n.y <= box[3], "une fenetre ne sort jamais entierement du mur")
     }
 }
+
+class ZoomAimanteTest {
+    @org.junit.Test fun presqueUnRevientAUn() {
+        org.junit.Assert.assertEquals(1.0, VueMur.aimanter(0.95), 0.0)
+        org.junit.Assert.assertEquals(0.6, VueMur.aimanter(0.6), 0.0)
+    }
+    @org.junit.Test fun noteNeufEvitePartieBasse() {
+        org.junit.Assert.assertEquals(0.5f, ZoneAbimee.parDefaut("SM-N960F"), 0f)
+        org.junit.Assert.assertEquals(0f, ZoneAbimee.parDefaut("Nexus 7"), 0f)
+        org.junit.Assert.assertEquals(0f, ZoneAbimee.parDefaut(null), 0f)
+    }
+}

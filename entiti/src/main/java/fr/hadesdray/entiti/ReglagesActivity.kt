@@ -123,7 +123,7 @@ class ReglagesActivity : Activity() {
                 i.putExtra(Intent.EXTRA_TEXT, e.text.toString())
                 try { startActivity(i) } catch (x: Exception) { msg("Aucune appli de courrier sur cet appareil.") }
             }
-            .setNegativeButton("Annuler", null).show()
+            .setNegativeButton("Annuler", null).create().also { it.show(); ZoneAbimee.cadrer(this, it) }
     }
 
     private fun construire() {
@@ -152,7 +152,7 @@ class ReglagesActivity : Activity() {
         c.setPadding(dp(12), dp(4), dp(12), dp(24))
         defil.addView(c)
         racine.addView(defil, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(racine)
+        setContentView(CadreZone(this).also { it.setBackgroundColor(cFond); it.addView(racine, FrameLayout.LayoutParams(-1, -1)) })
 
         // ----- chef -----
         texte(c, "Chef actuel", 18f, cAccent)
@@ -161,9 +161,22 @@ class ReglagesActivity : Activity() {
         bouton(c, "Chef automatique : la tablette la plus puissante") { Mur.definirRole(this, "auto"); Reunion.imposerChef(""); msg("Le chef est de nouveau choisi tout seul.") }
 
         val sansPlace = prefs.getBoolean("mur_chef_sans_place", false)
-        bouton(c, "Toujours chef : cette tablette commande le mur à coup sûr (mémorisé)") { Mur.definirRole(this, "chef"); msg("Cette tablette est toujours le chef.") }
+        bouton(c, "Toujours chef : cette tablette commande le mur à coup sûr, sans y avoir de place (mémorisé)") {
+            // « Toujours chef » : la tablette commande sans afficher le mur (le mur se répartit sur les autres) ; réglable juste en dessous
+            if (Mur.role(this) != "chef") prefs.edit().putBoolean("mur_chef_sans_place", true).apply()
+            Mur.definirRole(this, "chef"); Mur.chef?.majTailleChef(); construire()
+            msg("Cette tablette est toujours le chef, sans place sur le mur.")
+        }
         bouton(c, if (sansPlace) "Chef sans place sur le mur (écran cassé ou éteint) : oui (toucher pour changer)" else "Chef sans place sur le mur : non (toucher pour changer)") {
             prefs.edit().putBoolean("mur_chef_sans_place", !sansPlace).apply(); Mur.chef?.majTailleChef(); construire()
+        }
+
+        // ----- zone abîmée de cette tablette -----
+        texte(c, "Zone abîmée de cette tablette", 18f, cAccent)
+        val zf = ZoneAbimee.fraction(this)
+        texte(c, "Bande du bas de l'écran à éviter (écran qui tremble) : aucun bouton, texte ni fenêtre n'y est placé. Actuellement : " + Math.round(zf * 100) + " % du bas.", 14f)
+        for (v in listOf(0, 25, 40, 50, 60, 70)) {
+            bouton(c, if (v == 0) "Aucune zone abîmée" else "Éviter " + v + " % du bas") { ZoneAbimee.definir(this, v / 100f); msg("Zone abîmée : " + v + " % du bas. Rouvre la page pour la voir appliquée."); construire() }
         }
 
         // ----- plan -----
