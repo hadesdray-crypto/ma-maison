@@ -141,7 +141,7 @@ class HublotGeoTest {
         val m0 = HublotGeo.kooima(pa, pb, pc, doubleArrayOf(0.0, 0.0, 400.0), 50.0, 5000.0)
         val m1 = HublotGeo.kooima(pa, pb, pc, doubleArrayOf(100.0, 0.0, 400.0), 50.0, 5000.0)
         val a = HublotGeo.appliquer(m0, 0.0, 0.0, -600.0); val b = HublotGeo.appliquer(m1, 0.0, 0.0, -600.0)
-        org.junit.Assert.assertTrue("le décor lointain glisse vers la gauche quand l'œil va à droite", b[0] / b[2] < a[0] / a[2] - 0.05)
+        org.junit.Assert.assertTrue("le décor lointain suit l'œil (parallaxe) quand il va à droite", b[0] / b[2] > a[0] / a[2] + 0.05)
         // les points du plan de l'écran ne bougent pas (c'est la fenêtre)
         val e0 = HublotGeo.appliquer(m0, 50.0, 20.0, 0.0); val e1 = HublotGeo.appliquer(m1, 50.0, 20.0, 0.0)
         org.junit.Assert.assertEquals(e0[0] / e0[2], e1[0] / e1[2], 1e-5)
