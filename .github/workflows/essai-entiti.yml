@@ -55,6 +55,12 @@ jobs:
             arch: x86_64
             profil: pixel_c
             apk: essai-x86_64.apk
+          - nom: tresancien
+            api: 23
+            cible: google_apis
+            arch: x86_64
+            profil: Nexus 7
+            apk: essai-x86_64.apk
           - nom: ancien
             api: 25
             cible: google_apis
@@ -73,7 +79,9 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i testsrc=duration=20:size=640x360:rate=25 -f lavfi -i sine=duration=20 -c:v libx264 -preset veryfast -c:a aac -shortest sortie/essai.mp4 || true
           sh .github/essai-accueil/fabriquer_videos.sh "$PWD/sortie"
           sh .github/essai-accueil/faux_pc.sh "$PWD/sortie" "$PWD/passerelle"
-                    nohup node passerelle/passerelle.js > sortie/faux-pc.log 2>&1 &
+                    pip install pillow >/dev/null 2>&1 || true
+          ENTITI_FAUX=1 nohup python3 entiti-pc/entiti_pc.py > sortie/entiti-pc.log 2>&1 &
+          nohup node passerelle/passerelle.js > sortie/faux-pc.log 2>&1 &
           for i in 1 2 3 4 5 6 7 8 9 10; do curl -s http://127.0.0.1:8790/ping && break; sleep 2; done
           curl -s "http://127.0.0.1:8790/racines?type=videos" || true
       - name: Activer KVM
@@ -107,9 +115,29 @@ jobs:
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git add -A && git commit -qm "Essai Entiti ${{ matrix.nom }}" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-entiti-${{ matrix.nom }}
 
+  programme-pc:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: "Fabrication du programme Entiti PC"
+        shell: bash
+        run: |
+          pip install pillow pyinstaller
+          pyinstaller --onefile --name entiti-pc entiti-pc/entiti_pc.py
+          mkdir sortie && cp dist/entiti-pc.exe sortie/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programme-pc
+          path: sortie
+          retention-days: 3
+
   publication:
-    needs: [fabrication, essai]
-    if: ${{ always() && needs.fabrication.result == 'success' && (needs.essai.result == 'success' || needs.essai.result == 'skipped') && (contains(github.event.head_commit.message, '[publier]') || contains(github.event.head_commit.message, '[publier-seul]')) }}
+    needs: [fabrication, essai, programme-pc]
+    if: ${{ always() && needs.fabrication.result == 'success' && needs.programme-pc.result == 'success' && (needs.essai.result == 'success' || needs.essai.result == 'skipped') && (contains(github.event.head_commit.message, '[publier]') || contains(github.event.head_commit.message, '[publier-seul]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -120,11 +148,16 @@ jobs:
         with:
           name: fabrication-entiti
           path: sortie
+      - uses: actions/download-artifact@v4
+        with:
+          name: programme-pc
+          path: pc
       - name: Mise à jour publiée sur la branche principale
         run: |
           cp sortie/entiti-arm64.apk entiti-arm64.apk
           cp sortie/entiti-arm32.apk entiti-arm32.apk
           git config user.name fabrication && git config user.email fabrication@users.noreply.github.com
-          git add entiti-arm64.apk entiti-arm32.apk
+          cp pc/entiti-pc.exe entiti-pc/entiti-pc.exe
+          git add entiti-arm64.apk entiti-arm32.apk entiti-pc/entiti-pc.exe
           git commit -qm "Entiti $(grep -o '"nom": *"[^"]*"' entiti-version.json | cut -d'"' -f4) : fichiers d'installation"
           git push origin HEAD:main

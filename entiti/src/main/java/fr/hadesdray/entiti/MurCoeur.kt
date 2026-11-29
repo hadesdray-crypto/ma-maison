@@ -353,6 +353,8 @@ object SpectreSimule {
 
 class Entree(val nom: String, val dossier: Boolean, val chemin: String, val lien: String)
 
+fun Bureau.parType2(type: String, url: String): Fenetre? = fenetres.firstOrNull { it.type == type && it.url == url }
+
 class Fenetre(var id: Int, var type: String, var x: Double, var y: Double, var w: Double, var h: Double, var z: Int) {
     var titre = ""
     var url = ""
@@ -492,7 +494,7 @@ object MurBureau {
         return when (type) {
             "accueil" -> doubleArrayOf(b[0] + bw * 0.04, b[1] + bh * 0.08, Math.max(150.0, bw * 0.42), Math.max(100.0, bh * 0.62))
             "nav" -> doubleArrayOf(b[0] + bw * 0.08, b[1] + bh * 0.06, Math.max(150.0, bw * 0.5), Math.max(110.0, bh * 0.86))
-            "video", "photos" -> doubleArrayOf(b[0], b[1], bw, bh)
+            "video", "photos", "flux" -> doubleArrayOf(b[0], b[1], bw, bh)
             "musique" -> doubleArrayOf(b[0], b[1] + bh * 0.5, bw, bh * 0.5)
             "horloge" -> doubleArrayOf(b[0] + bw - Math.max(90.0, bw * 0.2) - 6, b[1] + 6, Math.max(90.0, bw * 0.2), 50.0)
             else -> doubleArrayOf(b[0] + bw * 0.25, b[1] + bh * 0.15, Math.max(140.0, bw * 0.5), Math.max(90.0, bh * 0.6))

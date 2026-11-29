@@ -179,6 +179,7 @@ class MainActivity : Activity() {
             "fermer" -> ch.fermerMedias()
             "separer", "rassembler" -> ch.fixerMode(a)
             "identifier" -> ch.identifier()
+            "flux" -> ch.ouvrirFlux(u, "PC d'essai")
             "nav" -> ch.ouvrirNav(u.ifEmpty { "photos" })
         }
     }
@@ -388,6 +389,20 @@ class MainActivity : Activity() {
         bouton(c, "Ouvrir les photos du PC sur le mur") { murMasque = -1; ch.ouvrirNav("photos") }
         bouton(c, "Ouvrir la musique du PC sur le mur") { murMasque = -1; ch.ouvrirNav("musique") }
         bouton(c, "Écosystème : poissons vivants en fond du bureau") { ch.basculerFond() }
+        bouton(c, "Écrans des PC et caméras sur le mur (programme « Entiti PC »)") {
+            msg("Recherche des PC sur le réseau…")
+            Thread {
+                val l = FluxPcRecherche.chercher(this)
+                runOnUiThread {
+                    if (l.isEmpty()) msg("Aucun PC trouvé. Lance « Entiti PC » sur l'ordinateur, ou ajoute son adresse juste en dessous.")
+                    else { murMasque = -1; for (t in l) ch.ouvrirFlux(t.url, t.nom); msg(l.size.toString() + " écran(s) ouvert(s) sur le mur.") }
+                }
+            }.start()
+        }
+        bouton(c, "Ajouter l'adresse d'un PC ou d'une caméra du réseau") {
+            val p = getSharedPreferences("entiti", MODE_PRIVATE)
+            saisir("Adresses (une par PC ou caméra, séparées par un espace)", p.getString("flux_manuels", "") ?: "") { p.edit().putString("flux_manuels", it.trim()).apply() }
+        }
         bouton(c, "Fermer les vidéos, photos et musiques") { ch.fermerMedias() }
         bouton(c, "Bureau neuf (remet tout en place)") { murMasque = -1; ch.reinitialiserBureau() }
         val sonTous = prefs.getBoolean("mur_son_tous", false)

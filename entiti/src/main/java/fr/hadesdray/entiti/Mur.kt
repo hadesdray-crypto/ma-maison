@@ -282,7 +282,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
     }
 
     private fun titreDe(type: String) = when (type) {
-        "accueil" -> "Ma Maison"; "nav" -> "Fichiers du PC"; "video" -> "Vidéo"; "photos" -> "Photos"; "musique" -> "Musique"
+        "accueil" -> "Ma Maison"; "nav" -> "Fichiers du PC"; "video" -> "Vidéo"; "photos" -> "Photos"; "musique" -> "Musique"; "flux" -> "Écran distant"
         "horloge" -> "Horloge"; else -> "Aide"
     }
 
@@ -327,6 +327,17 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
         bureau!!.fenetres.removeAll { it.type == "musique" }
         val f = creer("musique")
         f.titre = "Musique : $nom"; f.url = url; f.pos0 = 0L; f.t0 = moteur.maintenant() + 2500; f.lecture = true; f.sonTous = sonTous
+        diffuserBureau()
+    }
+
+    /** Écran d'un PC (ou caméra, flux d'images sur le réseau) : une fenêtre de plus ; chaque tablette lit le flux elle-même. */
+    fun ouvrirFlux(url: String, nom: String) {
+        val b = bureau ?: return
+        b.parType2("flux", url)?.let { b.surLeDessus(it); diffuserBureau(); return }
+        val g = MurBureau.gabarit("flux", box())
+        val f = Fenetre(b.suivant++, "flux", g[0], g[1], g[2], g[3], b.zMax() + 1)
+        f.titre = nom; f.url = url; f.remplir = false
+        b.fenetres.add(f)
         diffuserBureau()
     }
 
@@ -392,7 +403,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
     private var dernierEnvoi = 0L
     private val echant = ArrayList<DoubleArray>()
 
-    private fun deplacable(f: Fenetre) = f.type == "video" || f.type == "photos" || f.type == "musique" || f.type == "aide" || f.type == "horloge"
+    private fun deplacable(f: Fenetre) = f.type == "video" || f.type == "photos" || f.type == "musique" || f.type == "aide" || f.type == "horloge" || f.type == "flux"
 
     private fun envoyerGeom(f: Fenetre) {
         val m = JSONObject().put("t", "fen").put("l", JSONArray().put(f.geometrieJson()))

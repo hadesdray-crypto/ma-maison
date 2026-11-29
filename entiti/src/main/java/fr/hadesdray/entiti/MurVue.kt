@@ -110,6 +110,7 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
                 }
             }
             dessin.initPhotos(b?.parType("photos"))
+            dessin.initFlux(b)
         } catch (e: Throwable) { Log.i("MaisonMur", "lecteur : " + e) }
         geometrie()
         dessin.invalidate()
@@ -188,6 +189,30 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
     private val cPanneau = Color.parseColor("#E61E2533")
     private val cBarre = Color.parseColor("#2A3550")
     private val cOr = Color.parseColor("#F2B544")
+
+    // écrans de PC / caméras (flux d'images lu directement par chaque tablette)
+    private val flux = HashMap<String, FluxPc>()
+
+    fun initFlux(b: Bureau?) {
+        val voulus = b?.fenetres?.filter { it.type == "flux" }?.map { it.url }?.toSet() ?: emptySet()
+        for (u in voulus) if (!flux.containsKey(u)) flux[u] = FluxPc(u) { postInvalidate() }
+        val sortis = flux.keys.filter { it !in voulus }
+        for (u in sortis) { flux.remove(u)?.arreter() }
+    }
+
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); for (f in flux.values) f.arreter(); flux.clear() }
+
+    private fun fluxPc(cv: Canvas, f: Fenetre, c: DoubleArray) {
+        val fl = flux[f.url]
+        val bm = fl?.image
+        if (bm == null) { ecrire(cv, if (fl?.enLigne == true) "Image en route…" else "Connexion à l'écran distant…", ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat(), 6f, Color.WHITE, Paint.Align.CENTER); return }
+        val q = MurGeo.contenu(c, bm.width.toDouble() / bm.height, f.remplir)
+        cv.save()
+        cv.clipRect(RectF(c[0].toFloat(), c[1].toFloat(), c[2].toFloat(), c[3].toFloat()))
+        p.isFilterBitmap = true; p.alpha = 255
+        cv.drawBitmap(bm, null, RectF(q[0].toFloat(), q[1].toFloat(), q[2].toFloat(), q[3].toFloat()), p)
+        cv.restore()
+    }
 
     fun initPhotos(f: Fenetre?) {
         val l = f?.urls ?: emptyList()
@@ -273,7 +298,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         } catch (ex: Throwable) { Log.i("MaisonMur", "dessin : " + ex) }
         cv.restore()
         identification(cv)
-        postInvalidateDelayed(if (b.fond || b.parType("photos") != null || b.parType("musique") != null) 40L else 120L)
+        postInvalidateDelayed(if (b.fond || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null) 40L else 120L)
     }
 
     private fun attente(cv: Canvas) {
@@ -382,7 +407,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         val barre = MurBureau.BARRE.toFloat()
         p.style = Paint.Style.FILL
         if (f.type != "video") {
-            p.color = if (f.type == "photos" || f.type == "musique") Color.BLACK else cPanneau
+            p.color = if (f.type == "photos" || f.type == "musique" || f.type == "flux") Color.BLACK else cPanneau
             r.set(x, y, x + w, y + h)
             cv.drawRoundRect(r, 3f, 3f, p)
         } else {
@@ -398,6 +423,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
             "accueil" -> accueil(cv, f)
             "nav" -> navigateur(cv, f)
             "photos" -> photos(cv, f, c)
+            "flux" -> fluxPc(cv, f, c)
             "musique" -> musique(cv, f, c)
             "horloge" -> {
                 val d = java.util.Date()

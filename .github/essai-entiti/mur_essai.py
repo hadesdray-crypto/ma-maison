@@ -160,10 +160,14 @@ def essai_chef():
     lancer(murEssai="musique", url="http://10.0.2.2:8790/fichier?chemin=/tmp/pc/musique/Chanson%201.mp3")
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "musique" for f in b["fen"]), 15), "fenêtre musique")
     verifie(l.attendre("spectre", 10) is not None, "le chef diffuse le spectre de la musique (visualisation étalée)"); time.sleep(2); capture("c08-chef-musique")
+    lancer(murEssai="flux", url="http://10.0.2.2:47914/flux")
+    verifie(attendre_bureau(l, lambda b: any(f["ty"] == "flux" for f in b["fen"]), 15), "fenêtre « écran d'un PC » (programme Entiti PC)")
+    time.sleep(6); capture("c08b-chef-ecran-pc")
     lancer(murEssai="identifier"); verifie(l.attendre("id", 10) is not None, "ordre « identifier » reçu"); time.sleep(2); capture("c09-chef-identifier")
     # --- bascule Séparer / Rassembler ---
     lancer(murEssai="fermer"); attendre_bureau(l, lambda b: not any(f["ty"] in ("musique", "photos", "video") for f in b["fen"]), 8)
-    a = l.fen("accueil"); l.tap(a["x"] + 30, a["y"] + 4); time.sleep(1)  # ramène l'accueil devant les autres fenêtres
+    nv = l.fen("nav")
+    if nv: l.tap(nv["x"] + nv["w"] - 5, nv["y"] + 5); attendre_bureau(l, lambda b: not any(f["ty"] == "nav" for f in b["fen"]), 8)  # la croix ferme le navigateur qui masque l'accueil
     l.tap(*centre_tuile(l.fen("accueil"), 6))
     verifie(l.attendre("mode", 10, m="separer") is not None, "la tuile Séparer, touchée sur un écran, sépare toutes les tablettes"); time.sleep(3); capture("c10-chef-separe")
     verifie(attendre_bureau(l, lambda b: True, 1) or True, "bureau fermé en séparé")
