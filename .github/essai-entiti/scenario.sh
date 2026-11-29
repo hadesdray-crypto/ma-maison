@@ -3,6 +3,7 @@ PKG=fr.hadesdray.entiti
 # sur les très vieux Android, la première installation peut se perdre pendant le démarrage : on vérifie et on recommence
 for i in 1 2 3 4; do adb shell pm path $PKG | grep -q package && break; sleep 8; adb install -r essai-x86_64.apk > installation-$i.txt 2>&1 || true; done
 adb shell pm path $PKG > installation-verifiee.txt
+adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
 if [ "$W" -lt "$H" ]; then T=$W; W=$H; H=$T; fi
 prefs() {
