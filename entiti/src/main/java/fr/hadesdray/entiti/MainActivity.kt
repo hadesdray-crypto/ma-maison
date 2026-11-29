@@ -85,6 +85,11 @@ class MainActivity : Activity() {
         essaiMur(i)
     }
 
+    override fun onPause() {
+        PremierPlan.pause(this)
+        super.onPause()
+    }
+
     override fun onDestroy() {
         Mur.surRole = null
         super.onDestroy()
@@ -101,6 +106,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        PremierPlan.reprise(this)
         if (::hote.isInitialized) appliquerEcran()
         // ouvrir Entiti ici l'ouvre sur toutes les tablettes (réveil à distance)
         ui.postDelayed({ if (!isFinishing) Mur.annoncerOuverture(applicationContext) }, 2500)
@@ -202,6 +208,10 @@ class MainActivity : Activity() {
             "integrer" -> ch.integrerEcran(u)
             "flux" -> ch.ouvrirFlux(u, "PC d'essai")
             "nav" -> ch.ouvrirNav(u.ifEmpty { "photos" })
+            // essais : ouvrir une appli (url = paquet, hote = tablette, par défaut le chef), liste des applis, fenêtre posée à un endroit du mur
+            "appli" -> ch.lancerAppli(i.getStringExtra("hote") ?: ch.monId, u, i.getStringExtra("nom") ?: "Appli d'essai")
+            "applis" -> ch.ouvrirApplis(i.getStringExtra("hote") ?: ch.monId)
+            "poser-appli" -> ch.poserAppliEssai(i.getStringExtra("x")?.toDoubleOrNull() ?: 0.0, i.getStringExtra("y")?.toDoubleOrNull() ?: 0.0, i.getStringExtra("w")?.toDoubleOrNull() ?: 0.0)
         }
     }
 
@@ -430,13 +440,15 @@ class MainActivity : Activity() {
             }
         }
         if (srcs.isNotEmpty()) bouton(c, "Vider la liste des sources") { prefs.edit().remove("mur_sources").apply(); accueil() }
-        bouton(c, "Lancer une appli installée sur cette tablette") {
+        bouton(c, "Lancer une appli de cette tablette dans une fenêtre du mur") {
             val pm = packageManager
             val l = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                 .filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString().lowercase() }
             val noms = l.map { it.loadLabel(pm).toString() }.toTypedArray()
             android.app.AlertDialog.Builder(this).setTitle("Quelle appli ?").setItems(noms) { _, i ->
-                try { startActivity(pm.getLaunchIntentForPackage(l[i].activityInfo.packageName)) } catch (e: Throwable) { msg("Impossible de lancer cette appli.") }
+                val pq = l[i].activityInfo.packageName
+                if (ch.bureau != null && ch.mode == "rassembler") { murMasque = -1; majMurCouche(); ch.lancerAppli(ch.monId, pq, l[i].loadLabel(pm).toString()) }
+                else try { startActivity(pm.getLaunchIntentForPackage(pq)) } catch (e: Throwable) { msg("Impossible de lancer cette appli.") }
             }.setNegativeButton("Annuler", null).show()
         }
         bouton(c, "Fermer les vidéos, photos et musiques") { ch.fermerMedias() }

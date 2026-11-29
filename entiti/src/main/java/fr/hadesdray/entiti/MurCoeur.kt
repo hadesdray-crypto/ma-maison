@@ -459,6 +459,11 @@ class Fenetre(var id: Int, var type: String, var x: Double, var y: Double, var w
     var entrees: List<Entree> = emptyList()
     var attente = false
     var info = ""
+    /** Fenêtre d'appli : tablette qui fait tourner l'appli, paquet, taille de l'image reçue. « applis » : tablette dont on liste les applis. */
+    var hote = ""
+    var pkg = ""
+    var vw = 0
+    var vh = 0
 
     val redimensionnable: Boolean get() = type != "horloge"
     /** Zone sous la barre de titre. */
@@ -470,6 +475,7 @@ class Fenetre(var id: Int, var type: String, var x: Double, var y: Double, var w
         val o = JSONObject().put("id", id).put("ty", type).put("x", x).put("y", y).put("w", w).put("h", h).put("z", z)
             .put("ti", titre).put("u", url).put("p0", pos0).put("t0", t0).put("l", lecture).put("iv", iv).put("r", remplir).put("st", sonTous)
             .put("ru", rubrique).put("ch", chemin).put("pg", page).put("at", attente).put("in", info)
+            .put("ho", hote).put("pk", pkg).put("vw", vw).put("vh", vh)
         val a = JSONArray(); for (u in urls) a.put(u); o.put("us", a)
         val e = JSONArray()
         for (n in entrees.take(300)) e.put(JSONObject().put("n", n.nom).put("d", n.dossier).put("c", n.chemin).put("l", n.lien))
@@ -483,6 +489,7 @@ class Fenetre(var id: Int, var type: String, var x: Double, var y: Double, var w
             f.titre = o.optString("ti"); f.url = o.optString("u"); f.pos0 = o.optLong("p0"); f.t0 = o.optLong("t0"); f.lecture = o.optBoolean("l", true)
             f.iv = o.optLong("iv", 10000L); f.remplir = o.optBoolean("r"); f.sonTous = o.optBoolean("st"); f.rubrique = o.optString("ru")
             f.chemin = o.optString("ch"); f.page = o.optInt("pg"); f.attente = o.optBoolean("at"); f.info = o.optString("in")
+            f.hote = o.optString("ho"); f.pkg = o.optString("pk"); f.vw = o.optInt("vw"); f.vh = o.optInt("vh")
             val a = o.optJSONArray("us")
             f.urls = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }
             val e = o.optJSONArray("en")
@@ -534,7 +541,7 @@ object MurBureau {
     const val POIGNEE = 14.0
     const val RANGEE = 12.0
     const val ENTETE = 12.0
-    val TUILES = listOf("Vidéos", "Photos", "Musique", "Écosystème", "Horloge", "Ma Maison complète", "Séparer", "Identifier", "Aide")
+    val TUILES = listOf("Vidéos", "Photos", "Musique", "Écosystème", "Horloge", "Ma Maison complète", "Séparer", "Identifier", "Aide", "Applis")
 
     fun zone(f: Fenetre, px: Double, py: Double): String {
         if (py < f.y + BARRE) {
@@ -553,7 +560,8 @@ object MurBureau {
     /** Rectangle de la tuile n de la fenêtre d'accueil (3 colonnes, 3 rangées). */
     fun rectTuile(f: Fenetre, n: Int): DoubleArray {
         val c = f.corps(); val marge = 6.0
-        val tw = (c[2] - c[0] - marge * 4) / 3; val th = (c[3] - c[1] - marge * 4) / 3
+        val rangs = (TUILES.size + 2) / 3
+        val tw = (c[2] - c[0] - marge * 4) / 3; val th = (c[3] - c[1] - marge * (rangs + 1)) / rangs
         val col = n % 3; val ran = n / 3
         val x = c[0] + marge + col * (tw + marge); val y = c[1] + marge + ran * (th + marge)
         return doubleArrayOf(x, y, x + tw, y + th)
@@ -581,7 +589,7 @@ object MurBureau {
         val bw = b[2] - b[0]; val bh = b[3] - b[1]
         return when (type) {
             "accueil" -> doubleArrayOf(b[0] + bw * 0.04, b[1] + bh * 0.08, Math.max(150.0, bw * 0.42), Math.max(100.0, bh * 0.62))
-            "nav" -> doubleArrayOf(b[0] + bw * 0.08, b[1] + bh * 0.06, Math.max(150.0, bw * 0.5), Math.max(110.0, bh * 0.86))
+            "nav", "applis" -> doubleArrayOf(b[0] + bw * 0.08, b[1] + bh * 0.06, Math.max(150.0, bw * 0.5), Math.max(110.0, bh * 0.86))
             "video", "photos", "flux" -> doubleArrayOf(b[0], b[1], bw, bh)
             "musique" -> doubleArrayOf(b[0], b[1] + bh * 0.5, bw, bh * 0.5)
             "horloge" -> doubleArrayOf(b[0] + bw - Math.max(90.0, bw * 0.2) - 6, b[1] + 6, Math.max(90.0, bw * 0.2), 50.0)

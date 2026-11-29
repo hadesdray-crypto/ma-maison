@@ -131,6 +131,7 @@ class MurServeur(private val ctx: Context) {
 
     private fun servir(s: Socket) {
         val l = LiaisonMur(s)
+        var transfere = false
         try {
             s.tcpNoDelay = true
             s.soTimeout = 20000
@@ -148,13 +149,15 @@ class MurServeur(private val ctx: Context) {
                         liaisons.put(id, l)?.let { if (it !== l) it.fermer() }
                         surArrivee(l, o)
                     }
+                    // une tablette demande le flux vidéo de l'appli : la connexion est confiée à l'hôte d'appli (flux binaire)
+                    "flux" -> { transfere = true; AppliHote.prendre(s); return }
                     "p" -> l.envoyer(JSONObject().put("t", "r").put("t0", o.optLong("t0")).put("tc", MurProto.maintenant()))
                     else -> if (l.id.isNotEmpty()) surMessage(l, o)
                 }
             }
         } catch (e: Exception) {
         } finally {
-            l.fermer()
+            if (!transfere) l.fermer()
             if (l.id.isNotEmpty() && liaisons.remove(l.id, l)) surDepart(l)
         }
     }
