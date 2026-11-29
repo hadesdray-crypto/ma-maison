@@ -141,7 +141,7 @@ class MurPlanVue(ctx: Context, private val chef: MurChef, private val surChoix: 
 
     private fun calculer() {
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
-        for (e in chef.plan) { val a = e.externe(chef.marge); x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[2]); y1 = Math.max(y1, a[3]) }
+        for (e in chef.plan) { if (e.detache) continue; val a = e.externe(chef.marge); x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[2]); y1 = Math.max(y1, a[3]) }
         val w = Math.max(60.0, x1 - x0); val h = Math.max(40.0, y1 - y0)
         // marge de manœuvre pour pouvoir déplacer : la zone est élargie
         val ew = w * 1.6; val eh = h * 1.7
@@ -158,6 +158,17 @@ class MurPlanVue(ctx: Context, private val chef: MurChef, private val surChoix: 
         cv.drawColor(Color.parseColor("#0E121B"))
         p.style = Paint.Style.FILL
         for ((i, e) in chef.plan.withIndex()) {
+            if (e.detache) {
+                // bulle en attente : un rond d'eau au bord du plan
+                val cx = px(e.cx); val cy = py(e.cy); val rr = (e.rayonBulle() * echelle).toFloat()
+                p.color = if (e.id == choisi) Color.parseColor("#F2B544") else Color.parseColor("#6FA8FF")
+                p.alpha = 150
+                cv.drawCircle(cx, cy, rr, p)
+                p.alpha = 255
+                txt.color = Color.WHITE; txt.textSize = 22f
+                cv.drawText((i + 1).toString() + " " + e.nom, cx, cy + 8f, txt)
+                continue
+            }
             val ex = e.externe(chef.marge); val ac = e.actif()
             val sel = e.id == choisi
             r.set(px(ex[0]), py(ex[1]), px(ex[2]), py(ex[3]))
@@ -183,12 +194,16 @@ class MurPlanVue(ctx: Context, private val chef: MurChef, private val surChoix: 
             cv.drawText((i + 1).toString(), cx, cy + txt.textSize * 0.15f, txt)
             txt.textSize = 22f
             txt.color = if (e.connecte) Color.parseColor("#6FCF97") else Color.parseColor("#EB5757")
-            cv.drawText(e.nom + (if (e.connecte) "" else " (absent)"), cx, r.bottom - 8f, txt)
+            cv.drawText(e.nom + (if (e.connecte) "" else " (absent)") + (if (e.couche > 0) " (dessus)" else ""), cx, r.bottom - 8f, txt)
         }
     }
 
     private fun touche(x: Float, y: Float): EcranMur? {
         for (e in chef.plan.reversed()) {
+            if (e.detache) {
+                if (Math.hypot((x - px(e.cx)).toDouble(), (y - py(e.cy)).toDouble()) <= e.rayonBulle() * echelle) return e
+                continue
+            }
             val a = e.externe(chef.marge)
             if (x >= px(a[0]) && x <= px(a[2]) && y >= py(a[1]) && y <= py(a[3])) return e
         }
@@ -202,7 +217,7 @@ class MurPlanVue(ctx: Context, private val chef: MurChef, private val surChoix: 
             MotionEvent.ACTION_DOWN -> {
                 val e = touche(ev.x, ev.y)
                 choisi = e?.id; surChoix(choisi)
-                if (e != null) { glisse = e.id; dx = mx - e.cx; dy = my - e.cy }
+                if (e != null && !e.detache) { glisse = e.id; dx = mx - e.cx; dy = my - e.cy }
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
@@ -212,14 +227,15 @@ class MurPlanVue(ctx: Context, private val chef: MurChef, private val surChoix: 
                 // aimantation : les cadres extérieurs se touchent exactement quand on s'approche d'un autre écran
                 val m = chef.marge
                 val me = e.actif()
-                val demiW = (me[2] - me[0]) / 2 + m; val demiH = (me[3] - me[1]) / 2 + m
+                val bd = e.bordsMur(m)   // bords de la tablette déplacée, côté par côté (gauche, haut, droite, bas)
+                val demiL = (me[2] - me[0]) / 2; val demiH = (me[3] - me[1]) / 2
                 for (o in chef.plan) {
-                    if (o.id == e.id) continue
+                    if (o.id == e.id || o.detache || e.couche > 0) continue
                     val oe = o.externe(m)
-                    if (Math.abs((nx - demiW) - oe[2]) < 9) nx = oe[2] + demiW
-                    if (Math.abs((nx + demiW) - oe[0]) < 9) nx = oe[0] - demiW
-                    if (Math.abs((ny - demiH) - oe[3]) < 9) ny = oe[3] + demiH
-                    if (Math.abs((ny + demiH) - oe[1]) < 9) ny = oe[1] - demiH
+                    if (Math.abs((nx - demiL - bd[0]) - oe[2]) < 9) nx = oe[2] + demiL + bd[0]
+                    if (Math.abs((nx + demiL + bd[2]) - oe[0]) < 9) nx = oe[0] - demiL - bd[2]
+                    if (Math.abs((ny - demiH - bd[1]) - oe[3]) < 9) ny = oe[3] + demiH + bd[1]
+                    if (Math.abs((ny + demiH + bd[3]) - oe[1]) < 9) ny = oe[1] - demiH - bd[3]
                     if (Math.abs(ny - o.cy) < 6) ny = o.cy
                     if (Math.abs(nx - o.cx) < 6) nx = o.cx
                 }

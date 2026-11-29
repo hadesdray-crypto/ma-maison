@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Shader
@@ -282,11 +283,13 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         cv.scale(e, e)
         cv.translate(-moi.cx.toFloat(), -moi.cy.toFloat())
         val box = moteur.boite()
+        val niv = moteur.qualiteEffets
+        Sante.image()
         try {
             // fond : écosystème vivant (la vidéo, si elle est là, reste visible à travers son rectangle)
             cv.save()
             trou?.let { cv.clipRect(RectF(it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()), Region.Op.DIFFERENCE) }
-            fond(cv, box, b.fond)
+            fond(cv, box, b.fond && niv < 2)
             cv.restore()
             for (f in b.fenetres.sortedBy { it.z }) {
                 cv.save()
@@ -295,10 +298,14 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                 fenetre(cv, f, b, box)
                 cv.restore()
             }
+            recouvrements(cv, moi)
+            effets(cv, niv)
+            bulles(cv, niv)
         } catch (ex: Throwable) { Log.i("MaisonMur", "dessin : " + ex) }
         cv.restore()
         identification(cv)
-        postInvalidateDelayed(if (b.fond || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null) 40L else 120L)
+        val anime = b.fond || b.parType("flux") != null || b.parType("photos") != null || b.parType("musique") != null || moteur.effets.isNotEmpty() || moteur.plan.any { it.detache && it.connecte }
+        postInvalidateDelayed(if (anime) (when (niv) { 0 -> 40L; 1 -> 66L; 2 -> 100L; else -> 150L }) else 120L)
     }
 
     private fun attente(cv: Canvas) {
@@ -327,6 +334,120 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         texte.color = Color.WHITE
         texte.textSize = Math.min(width, height) * 0.06f
         cv.drawText(moi.nom, width / 2f, height * 0.93f, texte)
+    }
+
+    // ----- bulles d'eau, vagues, tablettes superposées -----
+
+    /** Une tablette sans bord posée par-dessus celle-ci la cache : la partie recouverte reste noire (rien à y montrer). */
+    private fun recouvrements(cv: Canvas, moi: EcranMur) {
+        val a = moi.actif()
+        p.style = Paint.Style.FILL; p.color = Color.BLACK
+        for (o in moteur.plan) {
+            if (o.id == moi.id || o.detache || o.couche <= moi.couche) continue
+            val q = o.actif()
+            val x0 = Math.max(a[0], q[0]); val y0 = Math.max(a[1], q[1]); val x1 = Math.min(a[2], q[2]); val y1 = Math.min(a[3], q[3])
+            if (x1 > x0 && y1 > y0) cv.drawRect(x0.toFloat(), y0.toFloat(), x1.toFloat(), y1.toFloat(), p)
+        }
+    }
+
+    private fun effets(cv: Canvas, niv: Int) {
+        val now = moteur.maintenant()
+        val it = moteur.effets.iterator()
+        while (it.hasNext()) {
+            val f = it.next()
+            val age = (now - f.t0) / 1000.0
+            if (age < 0) continue
+            if (age > 4.0) { it.remove(); continue }
+            if (f.genre == "vague") vague(cv, f, age, niv) else if (f.genre == "detache") detache(cv, f, age)
+        }
+    }
+
+    /** Vague d'intégration : une lueur à l'endroit de la fusion, puis des ronds qui traversent tout le mur. */
+    private fun vague(cv: Canvas, f: Effet, age: Double, niv: Int) {
+        val dur = 3.6
+        if (age > dur) return
+        val x = f.x.toFloat(); val y = f.y.toFloat()
+        val k = (age / dur).toFloat()
+        if (age < 0.8) {
+            val a = ((1 - age / 0.8) * 160).toInt().coerceIn(0, 255)
+            val rr = 40f + (age * 70).toFloat()
+            p.style = Paint.Style.FILL
+            p.shader = RadialGradient(x, y, rr, intArrayOf(Color.argb(a, 210, 248, 255), Color.argb(0, 210, 248, 255)), null, Shader.TileMode.CLAMP)
+            cv.drawCircle(x, y, rr, p)
+            p.shader = null
+        }
+        p.style = Paint.Style.STROKE
+        val rayon = (age * 190.0).toFloat()
+        for (i in 0 until (if (niv >= 1) 1 else 3)) {
+            val r = rayon - i * 22f
+            if (r <= 0f) continue
+            p.color = Color.argb(((1 - k) * (230 - i * 60)).toInt().coerceIn(0, 255), 190, 240, 255)
+            p.strokeWidth = 7f - i * 2f
+            cv.drawCircle(x, y, r, p)
+        }
+        p.style = Paint.Style.FILL
+    }
+
+    /** Détachement doux : la bulle s'étire, un goulot se forme, puis elle se sépare en deux gouttes qui s'arrondissent. */
+    private fun detache(cv: Canvas, f: Effet, age: Double) {
+        val dur = 1.8
+        if (age > dur) return
+        val k = (age / dur).toFloat()
+        val x = f.x.toFloat(); val y = f.y.toFloat()
+        val dx = if (f.vx != 0.0 || f.vy != 0.0) f.vx.toFloat() else 1f; val dy = f.vy.toFloat()
+        val n = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(0.001f)
+        val ux = dx / n; val uy = dy / n
+        val r = 16f
+        val ecart = k * 46f
+        val a = ((1 - k) * 170).toInt().coerceIn(0, 255)
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(a, 170, 225, 255)
+        val r1 = r * (1f - 0.3f * k); val r2 = r * (0.7f + 0.2f * k)
+        cv.drawCircle(x, y, r1, p)
+        cv.drawCircle(x + ux * ecart, y + uy * ecart, r2, p)
+        if (k < 0.75f) {   // le goulot entre les deux gouttes s'amincit
+            val e = r * 0.9f * (1f - k / 0.75f)
+            chemin.reset()
+            chemin.moveTo(x - uy * e, y + ux * e)
+            chemin.lineTo(x + ux * ecart - uy * e * 0.5f, y + uy * ecart + ux * e * 0.5f)
+            chemin.lineTo(x + ux * ecart + uy * e * 0.5f, y + uy * ecart - ux * e * 0.5f)
+            chemin.lineTo(x + uy * e, y - ux * e)
+            chemin.close()
+            cv.drawPath(chemin, p)
+        }
+    }
+
+    /** Les tablettes qui attendent : des bulles d'eau, plus étirées quand la tablette est loin du chef. */
+    private fun bulles(cv: Canvas, niv: Int) {
+        val t = moteur.maintenant()
+        val bx = moteur.boite()
+        for (e in moteur.plan) {
+            if (!e.detache || !e.connecte) continue
+            val rb = e.rayonBulle().toFloat()
+            val ph = (e.id.hashCode() % 100) / 15.0
+            val cx = (e.cx + Math.sin(t / 900.0 + ph) * 2.0).toFloat(); val cy = (e.cy + Math.cos(t / 1100.0 + ph) * 2.5).toFloat()
+            val loin = (100 - e.proximite).coerceIn(0, 100) / 100f
+            val s = 1f + loin * 0.8f
+            val ang = Math.toDegrees(Math.atan2((bx[1] + bx[3]) / 2 - cy, (bx[0] + bx[2]) / 2 - cx)).toFloat()
+            cv.save()
+            cv.translate(cx, cy); cv.rotate(ang); cv.scale(s, 1f / Math.sqrt(s.toDouble()).toFloat())
+            p.style = Paint.Style.FILL
+            if (niv >= 1) { p.color = Color.argb(110, 160, 225, 255); cv.drawCircle(0f, 0f, rb, p) }
+            else {
+                p.shader = RadialGradient(0f, 0f, rb, intArrayOf(Color.argb(25, 170, 230, 255), Color.argb(80, 150, 220, 255), Color.argb(170, 215, 245, 255)), floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP)
+                cv.drawCircle(0f, 0f, rb, p)
+                p.shader = null
+                p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = Color.argb(200, 235, 252, 255)
+                cv.drawCircle(0f, 0f, rb, p)
+                p.color = Color.argb(190, 255, 255, 255); p.strokeWidth = 1.6f
+                r.set(-rb * 0.62f, -rb * 0.62f, rb * 0.62f, rb * 0.62f)
+                cv.drawArc(r, 200f, 60f, false, p)
+                p.style = Paint.Style.FILL
+            }
+            cv.restore()
+            ecrire(cv, e.nom, cx, cy + 1.5f, 5.2f, Color.WHITE, Paint.Align.CENTER, rb * 1.7f)
+            ecrire(cv, "glisse-moi dans le mur", cx, cy + rb + 7f, 4.2f, Color.argb(200, 230, 250, 255), Paint.Align.CENTER)
+        }
     }
 
     // ----- fond vivant -----

@@ -167,7 +167,8 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
                 private val surMessage: (JSONObject) -> Unit,
                 private val surEtat: (Boolean) -> Unit,
                 private val horloge: EstimHorloge,
-                private val fournisseur: () -> Pair<String, Int>?) {
+                private val fournisseur: () -> Pair<String, Int>?,
+                private val rapport: () -> JSONObject = { JSONObject() }) {
     @Volatile private var actif = false
     @Volatile private var liaison: LiaisonMur? = null
     @Volatile var adresseCourante: Pair<String, Int>? = null
@@ -175,6 +176,9 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
     private val prefs = ctx.getSharedPreferences("entiti", Context.MODE_PRIVATE)
 
     val connecte: Boolean get() = liaison?.vivant == true
+    /** Dernier aller-retour avec le chef, en millisecondes. */
+    @Volatile var rtt = 0L
+        private set
 
     fun envoyer(o: JSONObject) { liaison?.envoyer(o) }
 
@@ -216,11 +220,18 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
                     }
                 }, "mur-ping").apply { isDaemon = true }
                 pingeur.start()
+                // santé de la tablette remontée au chef toutes les 3 secondes
+                Thread({
+                    while (actif && l.vivant) {
+                        try { l.envoyer(rapport().put("t", "sante")) } catch (e: Throwable) { }
+                        dormir(3000)
+                    }
+                }, "mur-sante").apply { isDaemon = true }.start()
                 val lecteur = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                 while (actif && l.vivant) {
                     val ligne = lecteur.readLine() ?: break
                     val o = try { JSONObject(ligne) } catch (e: Exception) { continue }
-                    if (o.optString("t") == "r") horloge.ajouter(o.optLong("t0"), o.optLong("tc"), MurProto.maintenant())
+                    if (o.optString("t") == "r") { val t1 = MurProto.maintenant(); rtt = t1 - o.optLong("t0"); horloge.ajouter(o.optLong("t0"), o.optLong("tc"), t1) }
                     else try { surMessage(o) } catch (e: Throwable) { }
                 }
             } catch (e: Exception) {

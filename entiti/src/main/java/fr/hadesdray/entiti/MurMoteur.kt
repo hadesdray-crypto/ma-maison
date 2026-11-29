@@ -12,6 +12,8 @@ import org.json.JSONObject
  * Le chef tient l'état unique du bureau ; chaque tablette le dessine localement (pas de flux vidéo d'écran).
  * Tout est modifié sur le fil de l'écran ; les messages arrivent de n'importe quel fil par recevoir().
  */
+class Effet(val genre: String, val x: Double, val y: Double, val t0: Long, val vx: Double = 0.0, val vy: Double = 0.0)
+
 class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Boolean) {
     private val ui = Handler(Looper.getMainLooper())
     val horloge = EstimHorloge()
@@ -26,6 +28,12 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
     var spectreT = 0L
     @Volatile var lie = false          // écran en plus : liaison avec le chef établie
     var nomChef = ""
+    /** Cette tablette est une bulle : reliée au chef mais pas encore glissée dans le grand écran. */
+    @Volatile var estBulle = false
+    /** Effets passagers du mur (vague d'intégration, détachement), datés avec l'horloge commune. */
+    val effets = ArrayList<Effet>()
+    /** Niveau d'allègement des effets sur cette tablette : 0 tout, 1 moins d'effets, 2 sans écosystème, 3 minimal. */
+    @Volatile var qualiteEffets = 0
 
     // abonnés (la vue) : fenêtres ouvertes/fermées/changées, fenêtres déplacées, plan changé
     var surScene: (() -> Unit)? = null
@@ -43,8 +51,12 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
 
     private fun traiter(o: JSONObject) {
         when (o.optString("t")) {
-            "ok" -> { Log.i("MaisonMur", "relie au chef, mode " + o.optString("mode")); nomChef = o.optString("chef", ""); mode = o.optString("mode", mode); surApp?.invoke(o) }
-            "mode" -> { Log.i("MaisonMur", "mode " + o.optString("m")); mode = o.optString("m", mode); surApp?.invoke(o) }
+            "ok" -> {
+                Log.i("MaisonMur", "relie au chef, mode " + o.optString("mode") + (if (o.optBoolean("b")) ", en bulle" else ""))
+                nomChef = o.optString("chef", ""); mode = o.optString("mode", mode); estBulle = o.optBoolean("b", false)
+                surApp?.invoke(JSONObject().put("t", "ok").put("mode", if (estBulle) "bulle" else mode))
+            }
+            "mode" -> { Log.i("MaisonMur", "mode " + o.optString("m")); mode = o.optString("m", mode); surApp?.invoke(JSONObject().put("t", "mode").put("m", if (estBulle) "bulle" else mode)) }
             "quitter" -> surApp?.invoke(o)
             "plan" -> {
                 Log.i("MaisonMur", "plan : " + (o.optJSONArray("ecrans")?.length() ?: 0) + " ecran(s)")
@@ -55,8 +67,26 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
                 try { ctx.getSharedPreferences("entiti", Context.MODE_PRIVATE).edit().putString("mur_plan", MurGeo.planVersJson(plan).toString()).putFloat("mur_marge", marge.toFloat()).apply() } catch (e: Throwable) { }
                 val apres = boite()
                 if (sim != null && (Math.abs(avant[0] - apres[0]) > 0.5 || Math.abs(avant[2] - apres[2]) > 0.5 || Math.abs(avant[1] - apres[1]) > 0.5 || Math.abs(avant[3] - apres[3]) > 0.5)) sim = creerSim()
+                val moiE = moi()
+                if (moiE != null && !estChef && moiE.detache != estBulle) {
+                    estBulle = moiE.detache
+                    Log.i("MaisonMur", if (estBulle) "cette tablette redevient une bulle" else "cette tablette est integree au grand ecran")
+                    surApp?.invoke(JSONObject().put("t", "mode").put("m", if (estBulle) "bulle" else mode))
+                }
                 surPlan?.invoke()
             }
+            "bl" -> {
+                val e = plan.firstOrNull { it.id == o.optString("id") }
+                if (e != null) { e.cx = o.optDouble("x", e.cx); e.cy = o.optDouble("y", e.cy) }
+                surGeom?.invoke()
+            }
+            "fx" -> {
+                effets.add(Effet(o.optString("k"), o.optDouble("x"), o.optDouble("y"), o.optLong("t0"), o.optDouble("vx"), o.optDouble("vy")))
+                val now = maintenant()
+                effets.removeAll { now - it.t0 > 5000 }
+                surGeom?.invoke()
+            }
+            "qualite" -> { qualiteEffets = o.optInt("niv", 0).coerceIn(0, 3); Log.i("MaisonMur", "qualite des effets : niveau " + qualiteEffets) }
             "bureau" -> {
                 if (o.optBoolean("vide", false) || o.optJSONObject("b") == null) {
                     Log.i("MaisonMur", "bureau ferme")

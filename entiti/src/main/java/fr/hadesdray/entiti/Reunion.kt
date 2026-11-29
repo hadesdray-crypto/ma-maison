@@ -150,12 +150,17 @@ object Reunion {
         Thread({ boucleChoix() }, "reunion-choix").apply { isDaemon = true }.start()
         annoncerNsd()
         chercherNsd()
+        Proximite.demarrer(a)
     }
+
+    /** Proximité d'une tablette par rapport à ce chef, de 0 à 100 : Bluetooth si on l'entend, sinon qualité de son Wi-Fi. */
+    fun proximite(id: String): Int = Proximite.reel(id) ?: voisins[id]?.qualite ?: 100
 
     @Synchronized fun arreter() {
         if (!actif) return
         actif = false
         try { udp?.close() } catch (e: Exception) { }
+        Proximite.arreter()
         try { nsdReg?.let { nsd?.unregisterService(it) } } catch (e: Exception) { }
         try { nsdDec?.let { nsd?.stopServiceDiscovery(it) } } catch (e: Exception) { }
         nsdReg = null; nsdDec = null
@@ -480,7 +485,7 @@ object Reunion {
                 val t = Mur.tailleReelle(a, true)
                 JSONObject().put("t", "salut").put("id", Mur.idAppareil(a)).put("nom", Mur.nomAppareil(a))
                     .put("w", t.first).put("h", t.second).put("diag", t.third).put("v", 2)
-            }, { o -> m.recevoir(o) }, { ok -> m.lie = ok }, m.horloge, { adresseChef() })
+            }, { o -> m.recevoir(o) }, { ok -> m.lie = ok }, m.horloge, { adresseChef() }, { Sante.rapport(a, m, Mur.client?.rtt ?: 0L) })
             Mur.client = c
             c.demarrer()
             Mur.signalerRole()
@@ -493,14 +498,4 @@ object Reunion {
     }
 
     private fun dormir(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) { } }
-}
-
-/** État de santé (étoffé plus loin) : ici seulement la qualité du lien Wi-Fi. */
-object Sante {
-    /** Qualité du Wi-Fi de 0 à 100 (d'après le niveau de signal). */
-    fun qualiteReseau(c: Context): Int = try {
-        val wm = c.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val rssi = wm.connectionInfo?.rssi ?: -127
-        if (rssi <= -100 || rssi >= 0) 100 else WifiManager.calculateSignalLevel(rssi, 101)
-    } catch (e: Throwable) { 100 }
 }

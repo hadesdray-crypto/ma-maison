@@ -10,6 +10,8 @@ import android.view.WindowManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import android.util.Log
 import kotlin.concurrent.thread
 
 /** Point d'entrée du mur d'écrans : rôle de la tablette (chef / écran en plus), liaison, bascule Rassembler / Séparer. */
@@ -108,7 +110,8 @@ object Mur {
     }
 
     fun lancerSelonMode(c: Context, m: String) {
-        val i = if (m == "separer") (c.packageManager.getLaunchIntentForPackage("fr.hadesdray.mamaison") ?: Intent(c, MainActivity::class.java).putExtra("separe", true))
+        val i = if (m == "bulle") Intent(c, MainActivity::class.java)
+        else if (m == "separer") (c.packageManager.getLaunchIntentForPackage("fr.hadesdray.mamaison") ?: Intent(c, MainActivity::class.java).putExtra("separe", true))
         else Intent(c, EcranPlusActivity::class.java)
         try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (e: Throwable) { }
     }
@@ -176,11 +179,15 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         srv.accepte = true
         diffuserPlan()
         if (mode == "rassembler") ouvrirBureau()
+        ui.removeCallbacks(veille)
+        ui.postDelayed(veille, 2000)
+        Journal.ajouter("Cette tablette est le chef du grand écran")
     }
 
     /** Le chef cède sa place (une tablette plus puissante arrive) : les écrans en plus se reconnectent au nouveau chef. */
     fun arreter() {
         vivant = false
+        ui.removeCallbacks(veille)
         srv.accepte = false
         srv.surMessage = { _, _ -> }; srv.surArrivee = { _, _ -> }; srv.surDepart = { }
         srv.fermerLiaisons()
@@ -207,7 +214,11 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         prefs.edit().putString("mur_plan", MurGeo.planVersJson(plan).toString()).putFloat("mur_marge", marge.toFloat()).apply()
     }
 
-    private fun marquer() { val c = srv.connectes(); for (e in plan) e.connecte = e.id == monId || c.contains(e.id) }
+    private fun marquer() {
+        val c = srv.connectes()
+        for (e in plan) e.connecte = e.id == monId || c.contains(e.id)
+        plan.removeAll { it.detache && !it.connecte }   // une bulle qui n'est plus là disparaît
+    }
 
     private fun messagePlan(): JSONObject {
         marquer()
@@ -231,16 +242,19 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         val id = s.optString("id")
         var e = plan.firstOrNull { it.id == id }
         if (e == null) {
-            val droite = plan.maxOfOrNull { it.externe(marge)[2] } ?: 0.0
+            // tablette jamais vue : elle apparaît en bulle sur le mur, on la glisse dans le grand écran pour l'intégrer
             e = EcranMur(id, s.optString("nom", "Tablette"), s.optInt("w", 1280), s.optInt("h", 800), s.optDouble("diag", 7.0), 0.0, 0.0, 0, true)
-            e.cx = droite + 20.0 + e.largeurMm / 2 + marge
-            e.cy = plan.firstOrNull { it.id == monId }?.cy ?: 0.0
+            e.detache = true
             plan.add(e)
+            placerBulle(e)
+            Journal.ajouter("Nouvelle tablette : " + e.nom + " (en bulle sur le mur)")
         } else {
             e.nom = s.optString("nom", e.nom); e.wPx = s.optInt("w", e.wPx); e.hPx = s.optInt("h", e.hPx)
+            if (e.detache) placerBulle(e)
+            Journal.ajouter("Tablette revenue : " + e.nom + (if (e.detache) " (en bulle)" else " (reprend sa place)"))
         }
         e.connecte = true
-        l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode).put("cid", monId))
+        l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode).put("cid", monId).put("b", e.detache))
         l.envoyer(messagePlan())
         bureau?.let { b ->
             l.envoyer(JSONObject().put("t", "bureau").put("b", b.versJson()))
@@ -249,13 +263,22 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 l.envoyer(JSONObject().put("t", "evs").put("l", a))
             }
         }
+        l.envoyer(JSONObject().put("t", "qualite").put("niv", niveau(id)))
         diffuserPlan()
+    }
+
+    /** La bulle attend près du bord droit du grand écran, sous les autres bulles. */
+    private fun placerBulle(e: EcranMur) {
+        val rang = plan.count { it.detache && it.connecte && it.id != e.id }
+        val p = MurGeo.placeBulle(box(), rang, e.rayonBulle())
+        e.cx = p[0]; e.cy = p[1]
     }
 
     private fun message(l: LiaisonMur, o: JSONObject) {
         when (o.optString("t")) {
             "toucher" -> pointeur(o)
             "demande" -> fixerMode(o.optString("m"))
+            "sante" -> { o.put("_t", moteur.maintenant()); sante[l.id] = o }
         }
     }
 
@@ -412,6 +435,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     // ----- toucher : n'importe quel écran, un seul état -----
 
     private var glisse: Fenetre? = null
+    private var bulleG: EcranMur? = null
     private var zoneG = ""
     private var offX = 0.0
     private var offY = 0.0
@@ -447,6 +471,9 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
             "d" -> {
                 echant.clear(); echant.add(doubleArrayOf(x, y, now.toDouble()))
                 dep0x = x; dep0y = y; bouge = false
+                val bu = plan.lastOrNull { it.detache && it.connecte && Math.hypot(x - it.cx, y - it.cy) <= it.rayonBulle() * 1.4 + 4 }
+                if (bu != null) { bulleG = bu; offX = bu.cx - x; offY = bu.cy - y; glisse = null; zoneG = "bulle"; return }
+                bulleG = null
                 val h = b.toucher(x, y)
                 if (h == null) { glisse = null; zoneG = "fond" }
                 else {
@@ -460,6 +487,15 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
             "m" -> {
                 echant.add(doubleArrayOf(x, y, now.toDouble())); if (echant.size > 6) echant.removeAt(0)
                 if (!bouge && Math.hypot(x - dep0x, y - dep0y) > 8.0) bouge = true
+                val bg = bulleG
+                if (bg != null) {
+                    if (bouge) {
+                        val bx = box()
+                        bg.cx = (x + offX).coerceIn(bx[0], bx[2]); bg.cy = (y + offY).coerceIn(bx[1], bx[3])
+                        if (now - dernierEnvoi > 25) { dernierEnvoi = now; tous(JSONObject().put("t", "bl").put("id", bg.id).put("x", bg.cx).put("y", bg.cy)) }
+                    }
+                    return
+                }
                 val f = glisse ?: return
                 if (!bouge) return
                 var change = false
@@ -468,6 +504,13 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 if (change && now - dernierEnvoi > 25) { dernierEnvoi = now; envoyerGeom(f) }
             }
             "u" -> {
+                val bg = bulleG
+                if (bg != null) {
+                    bulleG = null
+                    // lâchée : la bulle fusionne avec le bord le plus proche ; un simple toucher l'envoie sur le bord droit
+                    if (bouge) integrer(bg, bg.cx, bg.cy) else integrer(bg, box()[2] + 1.0, bg.cy)
+                    return
+                }
                 val f = glisse
                 glisse = null
                 if (f == null) {
@@ -601,6 +644,147 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
                 if (bureau?.parId(f.id) != null) diffuserBureau()
             }
         }
+    }
+
+    // ----- bulles : intégrer, détacher -----
+
+    private fun fx(genre: String, x: Double, y: Double, vx: Double = 0.0, vy: Double = 0.0) {
+        tous(JSONObject().put("t", "fx").put("k", genre).put("x", x).put("y", y).put("t0", moteur.maintenant()).put("vx", vx).put("vy", vy))
+    }
+
+    /** La bulle fusionne avec le grand écran : la tablette se place au bord le plus proche, une vague traverse le mur. */
+    fun integrer(e: EcranMur, x: Double, y: Double) {
+        if (!e.detache) return
+        val cote = MurGeo.integrer(e, plan, x, y, marge)
+        Journal.ajouter(e.nom + " glissée dans le grand écran, côté " + arrayOf("gauche", "haut", "droite", "bas")[cote])
+        fx("vague", e.cx, e.cy)
+        diffuserPlan()
+    }
+
+    /** La tablette redevient une bulle (elle s'éloigne, ou à la demande) : détachement doux, elle retrouve son interface. */
+    fun detacher(id: String, raison: String) {
+        val e = plan.firstOrNull { it.id == id } ?: return
+        if (id == monId || e.detache) return
+        fx("detache", e.cx, e.cy, 1.0, 0.0)
+        e.detache = true
+        placerBulle(e)
+        Journal.ajouter(e.nom + " détachée du grand écran : " + raison)
+        diffuserPlan()
+    }
+
+    fun integrerEcran(id: String) { plan.firstOrNull { it.id == id }?.let { integrer(it, box()[2] + 1.0, it.cy) } }
+
+    /** Bord de la tablette (0 gauche, 1 haut, 2 droite, 3 bas, dans son repère) : si elle est collée à une voisine de ce côté, elle suit. */
+    fun changerBord(id: String, cote: Int, delta: Double) {
+        val e = plan.firstOrNull { it.id == id } ?: return
+        val ex = e.externe(marge)   // cadre d'avant le changement
+        val b = (e.bords ?: doubleArrayOf(marge, marge, marge, marge)).copyOf()
+        val avant = b[cote]
+        b[cote] = (avant + delta).coerceIn(0.0, 60.0)
+        val reel = b[cote] - avant
+        val mc = (cote + ((e.rot % 360) + 360) % 360 / 90) % 4
+        e.bords = b
+        var colle = false
+        for (o in plan) {
+            if (o.id == e.id || o.detache || o.couche != e.couche) continue
+            val q = o.externe(marge)
+            val recouvre = if (mc == 0 || mc == 2) ex[1] < q[3] - 1 && q[1] < ex[3] - 1 else ex[0] < q[2] - 1 && q[0] < ex[2] - 1
+            val touche = when (mc) { 0 -> Math.abs(ex[0] - q[2]) < 1.5; 1 -> Math.abs(ex[1] - q[3]) < 1.5; 2 -> Math.abs(ex[2] - q[0]) < 1.5; else -> Math.abs(ex[3] - q[1]) < 1.5 }
+            if (recouvre && touche) colle = true
+        }
+        if (colle) when (mc) { 0 -> e.cx += reel; 1 -> e.cy += reel; 2 -> e.cx -= reel; else -> e.cy -= reel }
+        diffuserPlan()
+    }
+
+    /** Tablette sans bord posée par-dessus une autre : elle passe devant, ses bords sont à zéro, plus d'aimantation. */
+    fun superposer(id: String) {
+        val e = plan.firstOrNull { it.id == id } ?: return
+        if (e.couche > 0) { e.couche = 0; e.bords = null }
+        else { e.couche = (plan.maxOfOrNull { it.couche } ?: 0) + 1; e.bords = doubleArrayOf(0.0, 0.0, 0.0, 0.0) }
+        Journal.ajouter(e.nom + (if (e.couche > 0) " posée par-dessus (sans bord)" else " remise à plat"))
+        diffuserPlan()
+    }
+
+    // ----- santé, qualité, proximité (veille toutes les 2 secondes) -----
+
+    val sante = ConcurrentHashMap<String, JSONObject>()
+    private val niveaux = HashMap<String, Int>()
+    private val lentes = HashMap<String, Int>()
+    private val fluides = HashMap<String, Int>()
+    private val loin = HashMap<String, Long>()
+    private val proche = HashMap<String, Long>()
+
+    /** Qualité choisie : « auto » (la veille ajuste tablette par tablette), « haute », « moyenne » ou « basse ». */
+    fun qualiteChoisie(): String = prefs.getString("mur_qualite", "auto") ?: "auto"
+    fun choisirQualite(q: String) {
+        prefs.edit().putString("mur_qualite", q).apply()
+        Journal.ajouter("Qualité réglée sur : $q")
+        veilleQualite()
+    }
+    private fun nivFixe(): Int? = when (qualiteChoisie()) { "haute" -> 0; "moyenne" -> 1; "basse" -> 2; else -> null }
+    fun niveau(id: String): Int = nivFixe() ?: niveaux[id] ?: 0
+
+    private fun appliquerNiveau(id: String, niv: Int) {
+        niveaux[id] = niv
+        if (id == monId) moteur.qualiteEffets = niv else srv.envoyerA(id, JSONObject().put("t", "qualite").put("niv", niv))
+    }
+
+    private fun veilleQualite() {
+        val now = moteur.maintenant()
+        val fixe = nivFixe()
+        for (e in plan) {
+            if (!e.connecte) continue
+            val id = e.id
+            val r = sante[id]
+            val avant = niveaux[id] ?: 0
+            var niv = avant
+            if (fixe != null) niv = fixe
+            else if (r != null && r.optBoolean("a") && now - r.optLong("_t") < 8000) {
+                val f = r.optInt("f")
+                if (f in 1..11) { lentes[id] = (lentes[id] ?: 0) + 1; fluides[id] = 0 }
+                else if (f >= 24) { fluides[id] = (fluides[id] ?: 0) + 1; lentes[id] = 0 }
+                else { lentes[id] = 0; fluides[id] = 0 }
+                if ((lentes[id] ?: 0) >= 3 && niv < 3) { niv++; lentes[id] = 0 }
+                if ((fluides[id] ?: 0) >= 8 && niv > 0) { niv--; fluides[id] = 0 }
+            }
+            if (niv != avant || (fixe != null && (id == monId && moteur.qualiteEffets != niv))) {
+                appliquerNiveau(id, niv)
+                Journal.ajouter("Effets de " + e.nom + " : niveau " + niv + (if (fixe == null) " (réglé tout seul d'après la fluidité)" else ""))
+            }
+        }
+    }
+
+    private val veille = object : Runnable {
+        override fun run() {
+            if (!vivant) return
+            try { surveiller() } catch (e: Throwable) { Log.i("MaisonMur", "veille : $e") }
+            ui.postDelayed(this, 2000)
+        }
+    }
+
+    private fun surveiller() {
+        val now = moteur.maintenant()
+        sante[monId] = Sante.rapport(ctx, moteur, 0).put("_t", now)
+        var change = false
+        val auto = prefs.getBoolean("mur_sep_auto", true)
+        val seuil = prefs.getInt("mur_sep_seuil", 20)
+        val delai = prefs.getInt("mur_sep_delai", 10) * 1000L
+        for (e in ArrayList(plan)) {
+            if (e.id == monId || !e.connecte) continue
+            val p = Reunion.proximite(e.id)
+            if (Math.abs(p - e.proximite) >= 5) { e.proximite = p; change = true }
+            if (!e.detache) {
+                if (auto && p < seuil) { val d = loin.getOrPut(e.id) { now }; if (now - d > delai) { loin.remove(e.id); detacher(e.id, "elle s'est éloignée (proximité $p %)"); change = false } }
+                else loin.remove(e.id)
+            } else {
+                // rapprochement mesuré en Bluetooth : la bulle collée au chef s'intègre toute seule
+                val reel = Proximite.reel(e.id)
+                if (auto && reel != null && reel >= 90) { val d = proche.getOrPut(e.id) { now }; if (now - d > 4000) { proche.remove(e.id); integrer(e, e.cx, e.cy); change = false } }
+                else proche.remove(e.id)
+            }
+        }
+        veilleQualite()
+        if (change) diffuserPlan()
     }
 
     // ----- plan -----

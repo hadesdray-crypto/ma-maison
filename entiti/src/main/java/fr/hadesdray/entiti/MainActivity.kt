@@ -95,7 +95,7 @@ class MainActivity : Activity() {
         if (isFinishing || !::hote.isInitialized) return
         brancherMur()
         majMurCouche()
-        if (Mur.estEcran() && Mur.moteur?.lie == true && Mur.mode(this) != "separer") try { startActivity(Intent(this, EcranPlusActivity::class.java)) } catch (e: Throwable) { }
+        if (Mur.estEcran() && Mur.moteur?.lie == true && Mur.mode(this) == "rassembler") try { startActivity(Intent(this, EcranPlusActivity::class.java)) } catch (e: Throwable) { }
         accueil()
     }
 
@@ -109,8 +109,16 @@ class MainActivity : Activity() {
     private fun demanderAccesUneFois() {
         if (prefs.getBoolean("acces_demandes", false)) return
         prefs.edit().putBoolean("acces_demandes", true).apply()
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        // micro (visualisation de la musique) et Bluetooth/position (distance entre tablettes) : demandés une seule fois
+        if (Build.VERSION.SDK_INT >= 23) {
+            val voulus = (listOf(Manifest.permission.RECORD_AUDIO) + Proximite.droits()).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            if (voulus.isNotEmpty()) requestPermissions(voulus.toTypedArray(), 1)
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
+        super.onRequestPermissionsResult(code, p, r)
+        Proximite.demarrer(applicationContext)
     }
 
     @Suppress("DEPRECATION")
@@ -187,6 +195,8 @@ class MainActivity : Activity() {
             "fermer" -> ch.fermerMedias()
             "separer", "rassembler" -> ch.fixerMode(a)
             "identifier" -> ch.identifier()
+            "detacher" -> ch.detacher(u, "essai")
+            "integrer" -> ch.integrerEcran(u)
             "flux" -> ch.ouvrirFlux(u, "PC d'essai")
             "nav" -> ch.ouvrirNav(u.ifEmpty { "photos" })
         }
@@ -306,6 +316,7 @@ class MainActivity : Activity() {
                 statut.text = (when {
                     rl.isEmpty() -> "Cette tablette ne fait pas partie du mur."
                     ch0 != null -> "Cette tablette est le CHEF du grand écran."
+                    Mur.moteur?.lie == true && Mur.moteur?.estBulle == true -> "Cette tablette est une BULLE sur le grand écran (chef : " + (Mur.moteur?.nomChef ?: "") + "). Sur le chef, touche la bulle ou glisse-la dans le grand écran : elle s'y intègre."
                     Mur.moteur?.lie == true -> "Cette tablette est un écran en plus. Chef : " + (Mur.moteur?.nomChef ?: "")
                     else -> "Recherche des autres tablettes sur le Wi-Fi… rien à saisir."
                 }) + "\nPuissance de cette tablette : " + Reunion.score +
@@ -326,7 +337,8 @@ class MainActivity : Activity() {
         bouton(c, "Toujours écran en plus, jamais chef" + marque("ecran")) { Mur.definirRole(this, "ecran"); accueil() }
         bouton(c, "Cette tablette ne fait pas partie du mur" + marque("")) { Mur.definirRole(this, ""); majMurCouche(); accueil() }
         if (role != "auto") bouton(c, "Rejoindre le mur : tout est automatique") { Mur.definirRole(this, "auto"); accueil() }
-        if (Mur.estEcran()) ecranEnPlus(c)
+        bouton(c, "Réglages du mur : plan, bords, santé, qualité, journal") { startActivity(Intent(this, ReglagesActivity::class.java)) }
+        if (Mur.estEcran() && Mur.moteur?.estBulle != true) ecranEnPlus(c)
         if (Mur.chef != null) chef(c)
 
         texte(c, "Ma Maison", 18f, cAccent)
@@ -379,25 +391,8 @@ class MainActivity : Activity() {
         val liste = LinearLayout(this)
         liste.orientation = LinearLayout.VERTICAL
         c.addView(liste)
-        texte(c, "Plan de placement : touche une tablette puis déplace-la du doigt pour reproduire la vraie structure. Les cadres s'aimantent.", 14f)
-        val infoSel = texte(c, "", 14f, cTexte)
-        val plan = MurPlanVue(this, ch) { id -> murSel = id; murRafraichir?.invoke() }
-        plan.choisi = murSel
-        c.addView(plan, LinearLayout.LayoutParams(-1, dp(280)))
-        fun sel(): EcranMur? = ch.plan.firstOrNull { it.id == murSel }
-        val d = "Touche d'abord une tablette dans le plan."
+        texte(c, "Une nouvelle tablette apparaît en bulle sur le grand écran : touche-la ou glisse-la vers le bord où tu la veux. Le plan, les bords et la santé sont dans « Réglages du mur ».", 14f)
         bouton(c, "Identifier : un grand numéro sur chaque écran") { ch.identifier() }
-        bouton(c, "Tourner l'écran choisi de 90°") { sel()?.let { ch.tourner(it.id) } ?: msg(d) }
-        bouton(c, "Taille réelle de l'écran choisi : plus grand (+0,5 pouce)") { sel()?.let { ch.tailleReelle(it.id, it.diag + 0.5) } ?: msg(d) }
-        bouton(c, "Taille réelle de l'écran choisi : plus petit (−0,5 pouce)") { sel()?.let { ch.tailleReelle(it.id, it.diag - 0.5) } ?: msg(d) }
-        bouton(c, "Bords des tablettes : plus larges (+2 mm)") { ch.changerMarge(ch.marge + 2) }
-        bouton(c, "Bords des tablettes : plus fins (−2 mm)") { ch.changerMarge(ch.marge - 2) }
-        bouton(c, "Retirer l'écran choisi du plan (absent)") {
-            val e = sel(); if (e == null || e.id == ch.monId) msg("Choisis une tablette absente dans le plan.") else { murSel = null; ch.retirer(e.id) }
-        }
-        bouton(c, "Libérer l'écran choisi (il quitte le mode « écran en plus »)") {
-            val e = sel(); if (e == null || e.id == ch.monId) msg("Choisis une tablette connectée dans le plan.") else { murSel = null; ch.liberer(e.id) }
-        }
 
         texte(c, "Le bureau partagé", 18f, cAccent)
         bouton(c, "Ouvrir les vidéos du PC sur le mur") { murMasque = -1; ch.ouvrirNav("videos") }
@@ -441,14 +436,12 @@ class MainActivity : Activity() {
             liste.removeAllViews()
             for ((i, e) in ch.plan.withIndex()) {
                 val t = TextView(this)
-                t.text = (i + 1).toString() + ". " + e.nom + " — " + e.wPx + "×" + e.hPx + ", " + e.diag + " pouces — " + (if (e.connecte) "connecté" else "absent")
+                t.text = (i + 1).toString() + ". " + e.nom + " — " + e.wPx + "×" + e.hPx + ", " + e.diag + " pouces — " + (if (e.detache) (if (e.connecte) "en bulle" else "absent") else if (e.connecte) "connecté" else "absent")
                 t.setTextColor(if (e.connecte) cVert else cRouge)
                 t.textSize = taille(15f)
                 t.setPadding(dp(6), dp(4), dp(6), dp(4))
                 liste.addView(t)
             }
-            val s = sel()
-            infoSel.text = if (s == null) "Aucun écran choisi dans le plan." else "Choisi : " + s.nom + " — " + s.diag + " pouces, tourné de " + s.rot + "°, bords " + ch.marge.toInt() + " mm."
         }
         murRafraichir?.invoke()
     }

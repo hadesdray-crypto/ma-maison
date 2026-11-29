@@ -98,11 +98,21 @@ def essai_chef():
     l = Lien(s); threading.Thread(target=l.lire, daemon=True).start()
     l.envoyer({"t": "salut", "id": "faux1", "nom": "Faux écran", "w": 1024, "h": 600, "diag": 10.0, "v": 1})
     ok = l.attendre("ok", 15); verifie(ok is not None and ok.get("mode") == "rassembler", "le chef répond « ok » au salut, mode rassemblé")
+    verifie(ok is not None and ok.get("b") is True, "une tablette jamais vue arrive en bulle (pas encore dans le grand écran)")
     plan = l.attendre("plan", 10, cond=lambda o: len(o["ecrans"]) == 2)
     verifie(plan is not None, "plan à 2 écrans reçu : " + str(plan and [e["nom"] for e in plan["ecrans"]]))
     if plan:
-        e = [x for x in plan["ecrans"] if x["id"] == "faux1"][0]; c = [x for x in plan["ecrans"] if x["id"] != "faux1"][0]
-        verifie(e["cx"] > c["cx"], "le nouvel écran est placé à droite du chef")
+        e = [x for x in plan["ecrans"] if x["id"] == "faux1"][0]
+        verifie(e.get("db") is True, "la nouvelle tablette est une bulle sur le mur")
+        # un toucher sur la bulle l'intègre au bord droit, avec une vague qui traverse le mur
+        l.recus.clear()
+        l.tap(e["cx"], e["cy"])
+        p2 = l.attendre("plan", 10, cond=lambda o: any(x["id"] == "faux1" and not x.get("db") for x in o["ecrans"]))
+        verifie(p2 is not None, "toucher la bulle : la tablette est intégrée au grand écran")
+        verifie(l.attendre("fx", 5, k="vague") is not None, "une vague traverse le mur à l'intégration")
+        if p2:
+            e = [x for x in p2["ecrans"] if x["id"] == "faux1"][0]; c = [x for x in p2["ecrans"] if x["id"] != "faux1"][0]
+            verifie(e["cx"] > c["cx"], "la bulle se place au bord droit, le plus proche")
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "accueil" for f in b["fen"])), "le bureau partagé arrive avec sa fenêtre d'accueil Ma Maison")
     l.envoyer({"t": "p", "t0": 1234}); time.sleep(3); capture("c01-chef-bureau")
     ac = l.fen("accueil")
@@ -180,6 +190,25 @@ def essai_chef():
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "accueil" for f in b["fen"]), 10), "le bureau revient"); time.sleep(2); capture("c11-chef-rassemble")
     lancer(murEssai="separer"); verifie(l.attendre("mode", 10, m="separer") is not None, "séparer depuis le chef (instantané)")
     lancer(murEssai="rassembler"); l.attendre("mode", 10, m="rassembler"); time.sleep(2)
+    # --- bulle : détachement doux puis glissé vers le bord gauche ---
+    l.recus.clear()
+    lancer(murEssai="detacher", url="faux1")
+    pd = l.attendre("plan", 10, cond=lambda o: any(x["id"] == "faux1" and x.get("db") for x in o["ecrans"]))
+    verifie(pd is not None, "détacher : la tablette redevient une bulle")
+    verifie(l.attendre("fx", 5, k="detache") is not None, "détachement doux : l'effet de goutte est envoyé")
+    if pd:
+        bub = [x for x in pd["ecrans"] if x["id"] == "faux1"][0]; chf = [x for x in pd["ecrans"] if x["id"] != "faux1"][0]
+        ppm = (chf["w"] ** 2 + chf["h"] ** 2) ** 0.5 / (chf["diag"] * 25.4); gauche = chf["cx"] - chf["w"] / ppm / 2
+        l.recus.clear()
+        l.glisser(bub["cx"], bub["cy"], gauche + 8, bub["cy"], pas=8)
+        p3 = l.attendre("plan", 10, cond=lambda o: any(x["id"] == "faux1" and not x.get("db") for x in o["ecrans"]))
+        verifie(p3 is not None, "glisser la bulle vers le bord gauche : la tablette s'y intègre")
+        if p3:
+            e3 = [x for x in p3["ecrans"] if x["id"] == "faux1"][0]; c3 = [x for x in p3["ecrans"] if x["id"] != "faux1"][0]
+            verifie(e3["cx"] < c3["cx"], "elle se place à gauche du chef, bord contre bord")
+    time.sleep(2); capture("c11b-chef-bulle")
+    # --- santé : l'écran envoie sa santé au chef (le chef la garde pour les Réglages) ---
+    l.envoyer({"t": "sante", "f": 30, "a": True, "l": 12, "m": 400, "b": 80, "c": False, "q": 0, "w": 90}); time.sleep(1)
     # --- coupure brutale d'un écran : le chef doit continuer ---
     try: s.shutdown(socket.SHUT_RDWR)
     except Exception: pass

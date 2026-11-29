@@ -20,6 +20,14 @@ class EcranMur(
     var rot: Int = 0,
     var connecte: Boolean = false
 ) {
+    /** Bulle : tablette reliée mais pas encore glissée dans le grand écran (cx, cy = sa bulle sur le mur). */
+    var detache = false
+    /** Bords de la tablette en mm : gauche, haut, droite, bas (dans le repère de la tablette) ; null = marge générale. */
+    var bords: DoubleArray? = null
+    /** > 0 : posée par-dessus les autres (tablette sans bord superposée à une tablette à bords). */
+    var couche = 0
+    /** Proximité du chef, de 0 (loin) à 100 (contre lui) : Bluetooth si disponible, sinon qualité du Wi-Fi. */
+    var proximite = 100
     val impair: Boolean get() = ((rot % 180) + 180) % 180 == 90
 
     /** Pixels par millimètre (taille réelle : diagonale en pouces). */
@@ -37,20 +45,50 @@ class EcranMur(
         return doubleArrayOf(cx - hw, cy - hh, cx + hw, cy + hh)
     }
 
-    /** Cadre extérieur de la tablette (image + bords). */
-    fun externe(marge: Double): DoubleArray {
-        val a = actif()
-        return doubleArrayOf(a[0] - marge, a[1] - marge, a[2] + marge, a[3] + marge)
+    /** Bords dans le repère du mur : gauche, haut, droite, bas (la tablette tournée de 90° a ses bords tournés avec elle). */
+    fun bordsMur(marge: Double): DoubleArray {
+        val b = bords ?: doubleArrayOf(marge, marge, marge, marge)
+        return when (((rot % 360) + 360) % 360) {
+            90 -> doubleArrayOf(b[3], b[0], b[1], b[2])
+            180 -> doubleArrayOf(b[2], b[3], b[0], b[1])
+            270 -> doubleArrayOf(b[1], b[2], b[3], b[0])
+            else -> doubleArrayOf(b[0], b[1], b[2], b[3])
+        }
     }
 
-    fun versJson(): JSONObject = JSONObject().put("id", id).put("nom", nom).put("w", wPx).put("h", hPx).put("diag", diag)
-        .put("cx", cx).put("cy", cy).put("rot", rot).put("c", connecte)
+    /** Cadre extérieur de la tablette (image + bords, côté par côté). */
+    fun externe(marge: Double): DoubleArray {
+        val a = actif()
+        val b = bordsMur(marge)
+        return doubleArrayOf(a[0] - b[0], a[1] - b[1], a[2] + b[2], a[3] + b[3])
+    }
+
+    /** Rayon de la bulle (mm) : plus la tablette est grande, plus la bulle l'est. */
+    fun rayonBulle(): Double = 10.0 + 1.1 * Math.max(3.0, diag)
+
+    fun versJson(): JSONObject {
+        val o = JSONObject().put("id", id).put("nom", nom).put("w", wPx).put("h", hPx).put("diag", diag)
+            .put("cx", cx).put("cy", cy).put("rot", rot).put("c", connecte)
+        if (detache) o.put("db", true)
+        if (couche != 0) o.put("co", couche)
+        if (proximite != 100) o.put("px", proximite)
+        bords?.let { o.put("bd", JSONArray().put(it[0]).put(it[1]).put(it[2]).put(it[3])) }
+        return o
+    }
 
     companion object {
-        fun depuisJson(o: JSONObject) = EcranMur(
-            o.getString("id"), o.optString("nom", "Tablette"), o.optInt("w", 1280), o.optInt("h", 800), o.optDouble("diag", 7.0),
-            o.optDouble("cx", 0.0), o.optDouble("cy", 0.0), o.optInt("rot", 0), o.optBoolean("c", false)
-        )
+        fun depuisJson(o: JSONObject): EcranMur {
+            val e = EcranMur(
+                o.getString("id"), o.optString("nom", "Tablette"), o.optInt("w", 1280), o.optInt("h", 800), o.optDouble("diag", 7.0),
+                o.optDouble("cx", 0.0), o.optDouble("cy", 0.0), o.optInt("rot", 0), o.optBoolean("c", false)
+            )
+            e.detache = o.optBoolean("db", false)
+            e.couche = o.optInt("co", 0)
+            e.proximite = o.optInt("px", 100)
+            val b = o.optJSONArray("bd")
+            if (b != null && b.length() == 4) e.bords = doubleArrayOf(b.optDouble(0), b.optDouble(1), b.optDouble(2), b.optDouble(3))
+            return e
+        }
     }
 }
 
@@ -59,7 +97,8 @@ class Placement(val gauche: Double, val haut: Double, val largeur: Double, val h
 
 object MurGeo {
     /** Boîte englobante des zones d'image (x0, y0, x1, y1). */
-    fun boite(l: List<EcranMur>): DoubleArray {
+    fun boite(l0: List<EcranMur>): DoubleArray {
+        val l = l0.filter { !it.detache }
         if (l.isEmpty()) return doubleArrayOf(0.0, 0.0, 100.0, 100.0)
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
         for (e in l) {
@@ -118,8 +157,52 @@ object MurGeo {
 
     /** Les écrans se touchent ou se chevauchent-ils (pour avertir) ? */
     fun chevauche(a: EcranMur, b: EcranMur, marge: Double): Boolean {
+        if (a.couche != b.couche || a.detache || b.detache) return false
         val p = a.externe(marge); val q = b.externe(marge)
         return p[0] < q[2] - 0.5 && q[0] < p[2] - 0.5 && p[1] < q[3] - 0.5 && q[1] < p[3] - 0.5
+    }
+
+    /**
+     * Place la tablette e contre le bord du grand écran le plus proche du point (x, y) où on a lâché sa bulle.
+     * Renvoie le côté choisi : 0 gauche, 1 haut, 2 droite, 3 bas. Les cadres extérieurs se touchent exactement.
+     */
+    private fun borne(v: Double, a: Double, b: Double): Double = if (a > b) (a + b) / 2 else v.coerceIn(a, b)
+
+    fun integrer(e: EcranMur, autres: List<EcranMur>, x: Double, y: Double, marge: Double): Int {
+        val l = autres.filter { !it.detache && it.id != e.id }
+        if (l.isEmpty()) { e.cx = x; e.cy = y; e.detache = false; return 2 }
+        var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+        for (o in l) { val a = o.externe(marge); x0 = Math.min(x0, a[0]); y0 = Math.min(y0, a[1]); x1 = Math.max(x1, a[2]); y1 = Math.max(y1, a[3]) }
+        val d = doubleArrayOf(Math.abs(x - x0), Math.abs(y - y0), Math.abs(x - x1), Math.abs(y - y1))
+        var c = 2
+        for (i in 0..3) if (d[i] < d[c] - 1e-9) c = i
+        e.detache = false
+        val b = e.bordsMur(marge)
+        val demiL = (e.actif()[2] - e.actif()[0]) / 2; val demiH = (e.actif()[3] - e.actif()[1]) / 2
+        val cxm = (x0 + x1) / 2; val cym = (y0 + y1) / 2
+        when (c) {
+            0 -> { e.cx = x0 - b[2] - demiL; e.cy = borne(y, cym - (y1 - y0) / 2 - demiH + 20, cym + (y1 - y0) / 2 + demiH - 20) }
+            2 -> { e.cx = x1 + b[0] + demiL; e.cy = borne(y, cym - (y1 - y0) / 2 - demiH + 20, cym + (y1 - y0) / 2 + demiH - 20) }
+            1 -> { e.cy = y0 - b[3] - demiH; e.cx = borne(x, cxm - (x1 - x0) / 2 - demiL + 20, cxm + (x1 - x0) / 2 + demiL - 20) }
+            else -> { e.cy = y1 + b[1] + demiH; e.cx = borne(x, cxm - (x1 - x0) / 2 - demiL + 20, cxm + (x1 - x0) / 2 + demiL - 20) }
+        }
+        // alignement doux sur le bord d'un voisin
+        for (o in l) {
+            val a = o.actif(); val m = e.actif()
+            if (c == 0 || c == 2) {
+                if (Math.abs(m[1] - a[1]) < 8) e.cy += a[1] - m[1] else if (Math.abs(m[3] - a[3]) < 8) e.cy += a[3] - m[3]
+            } else {
+                if (Math.abs(m[0] - a[0]) < 8) e.cx += a[0] - m[0] else if (Math.abs(m[2] - a[2]) < 8) e.cx += a[2] - m[2]
+            }
+        }
+        return c
+    }
+
+    /** Position où une bulle attend : près du bord droit du grand écran, les unes sous les autres. */
+    fun placeBulle(boite: DoubleArray, rang: Int, rayon: Double): DoubleArray {
+        val x = boite[2] - rayon - 14
+        val y = boite[1] + rayon + 14 + rang * (2 * rayon + 8)
+        return doubleArrayOf(Math.max(boite[0] + rayon, x), Math.min(boite[3] - rayon, y))
     }
 
     fun planVersJson(l: List<EcranMur>): JSONArray { val a = JSONArray(); for (e in l) a.put(e.versJson()); return a }
