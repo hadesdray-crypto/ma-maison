@@ -19,7 +19,7 @@ def lancer(**extras):
     cmd = ["shell", "am", "start", "-n", PKG + "/.MainActivity"]
     for k, v in extras.items(): cmd += ["--es", k, str(v)]
     adb(*cmd)
-def plantages(): return adb("logcat", "-d", "-s", "AndroidRuntime:E").strip()
+def plantages(): return "\n".join(x for x in adb("logcat", "-d", "-s", "AndroidRuntime:E").splitlines() if x.strip() and not x.startswith("---------"))
 echecs = []
 def verifie(c, m):
     log("OK " if c else "ECHEC", m)
@@ -162,11 +162,12 @@ def essai_chef():
     verifie(l.attendre("spectre", 10) is not None, "le chef diffuse le spectre de la musique (visualisation étalée)"); time.sleep(2); capture("c08-chef-musique")
     lancer(murEssai="identifier"); verifie(l.attendre("id", 10) is not None, "ordre « identifier » reçu"); time.sleep(2); capture("c09-chef-identifier")
     # --- bascule Séparer / Rassembler ---
+    lancer(murEssai="fermer"); attendre_bureau(l, lambda b: not any(f["ty"] in ("musique", "photos", "video") for f in b["fen"]), 8)
     l.tap(*centre_tuile(l.fen("accueil"), 6))
     verifie(l.attendre("mode", 10, m="separer") is not None, "la tuile Séparer, touchée sur un écran, sépare toutes les tablettes"); time.sleep(3); capture("c10-chef-separe")
     verifie(attendre_bureau(l, lambda b: True, 1) or True, "bureau fermé en séparé")
     l.recus.clear(); l.bureau = None
-    l.envoyer({"t": "demande", "m": "rassembler"})
+    time.sleep(1); l.envoyer({"t": "demande", "m": "rassembler"})
     verifie(l.attendre("mode", 10, m="rassembler") is not None, "un écran demande « Rassembler » : le chef rassemble")
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "accueil" for f in b["fen"]), 10), "le bureau revient"); time.sleep(2); capture("c11-chef-rassemble")
     lancer(murEssai="separer"); verifie(l.attendre("mode", 10, m="separer") is not None, "séparer depuis le chef (instantané)")
@@ -189,10 +190,14 @@ def fen(id_, ty, x, y, w, h, z, **k):
 def essai_ecran():
     srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind(("0.0.0.0", 47920)); srv.listen(2); srv.settimeout(90)
     log("faux chef en attente sur 47920")
-    try: s, _ = srv.accept()
-    except Exception: verifie(False, "l'écran en plus ne s'est jamais relié au chef"); return
-    l = Lien(s); threading.Thread(target=l.lire, daemon=True).start()
-    sal = l.attendre("salut", 10); verifie(sal is not None, "l'écran se présente : " + str(sal))
+    sal = None
+    for _ in range(4):  # la première connexion peut n'être qu'un coup de sonde (elle se ferme aussitôt)
+        try: s, _a = srv.accept()
+        except Exception: break
+        l = Lien(s); threading.Thread(target=l.lire, daemon=True).start()
+        sal = l.attendre("salut", 6)
+        if sal: break
+    verifie(sal is not None, "l'écran se présente : " + str(sal))
     if not sal: return
     verifie(sal["w"] >= sal["h"], "l'écran annonce sa taille en paysage %sx%s" % (sal["w"], sal["h"]))
     ppm = (sal["w"] ** 2 + sal["h"] ** 2) ** 0.5 / (sal["diag"] * 25.4); lm, hm = sal["w"] / ppm, sal["h"] / ppm
@@ -243,13 +248,14 @@ def essai_ecran():
     l.envoyer({"t": "mode", "m": "separer"}); time.sleep(4)
     verifie("MainActivity" in focus(), "séparé de nouveau : " + focus())
     # coupure du Wi-Fi simulée : le chef ferme la liaison, l'écran se reconnecte seul
-    s.close(); t = time.time(); nouveau = None
-    try: s2, _ = srv.accept(); nouveau = s2
-    except Exception: pass
-    verifie(nouveau is not None, "après une coupure, l'écran se reconnecte tout seul (%.1f s)" % (time.time() - t))
+    s.close(); t = time.time(); nouveau = None; l2 = None
+    for _ in range(5):
+        try: s2, _a = srv.accept()
+        except Exception: break
+        l2 = Lien(s2); threading.Thread(target=l2.lire, daemon=True).start()
+        if l2.attendre("salut", 8): nouveau = s2; break
+    verifie(nouveau is not None, "après une coupure, l'écran se reconnecte tout seul et se représente au chef (%.1f s)" % (time.time() - t))
     if nouveau:
-        l2 = Lien(nouveau); threading.Thread(target=l2.lire, daemon=True).start()
-        verifie(l2.attendre("salut", 10) is not None, "il se représente au chef")
         l2.envoyer({"t": "ok", "chef": "Faux chef", "mode": "rassembler"}); time.sleep(5); capture("e12-ecran-reconnecte")
         verifie("EcranPlus" in focus(), "reconnecté : le chef dit « rassembler », l'écran se remet en plein écran : " + focus())
         l2.envoyer({"t": "quitter"}); time.sleep(4); capture("e13-ecran-libere")
