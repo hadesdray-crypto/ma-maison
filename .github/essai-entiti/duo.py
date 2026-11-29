@@ -188,6 +188,68 @@ try:
     verifie('"etat"' in http("/etat?code=" + code), "état : la page /etat contient autotest, réparations et mise à jour")
     lancer(A, murEssai="maj")
     verifie(attendre(lambda: "vérification automatique de la version" in adb(A, "logcat", "-d", "-s", "EntitiMaj:I"), 60), "mise à jour automatique : le service vérifie la version tout seul")
+    # 2g) liaison : coupure du réseau simulée sur B (12 s) ; pendant ce temps des messages importants partent dans les deux sens ;
+    #     à la reconnexion ils arrivent tous, dans l'ordre, une seule fois ; les doublons forcés sont ignorés ; la latence est mesurée
+    def llog(s_): return adb(s_, "logcat", "-d", "-s", "EntitiLiaison:I")
+    def mlog(s_): return adb(s_, "logcat", "-d", "-s", "MaisonMur:I")
+    verifie(attendre(lambda: "latence : dernière" in llog(B), 90), "latence : B mesure son aller-retour avec le chef et le journalise : " + llog(B)[-260:].replace("\n", " | "))
+    import re
+    m_ = re.findall(r"moyenne (\d+) ms", llog(B))
+    verifie(bool(m_) and int(m_[-1]) < 500, "latence moyenne B -> chef sous 500 ms (émulateurs sur la même machine) : " + str(m_[-3:]))
+    ep(B, "--es", "murEssai", "liaison-etat"); time.sleep(1)
+    verifie("verrou Wi-Fi true" in llog(B) and "multicast true" in llog(B), "verrous Wi-Fi (haute performance) et multicast tenus par le service de liaison sur B : " + llog(B)[-200:].replace("\n", " | "))
+    for s_ in (A, B): adb(s_, "logcat", "-c")
+    ep(B, "--es", "murEssai", "liaison-coupure", "--es", "url", "12")
+    verifie(attendre(lambda: "liaison coupée" in llog(B), 15), "coupure simulée : B constate la perte de la liaison")
+    ep(B, "--es", "murEssai", "liaison-envoi", "--es", "url", "1:5")       # B vers chef, pendant la coupure
+    lancer(A, murEssai="liaison-envoi", url="101:5")                        # chef vers B, pendant la coupure
+    time.sleep(3)
+    verifie(not any(("essai %d reçu" % n) in llog(A) + llog(B) for n in (1, 101)), "pendant la coupure rien n'est livré (les messages attendent) : " + (llog(A) + llog(B))[-200:].replace("\n", " | "))
+    ok_b = attendre(lambda: all(("écran : essai %d reçu du chef" % n) in llog(B) for n in range(101, 106)), 60)
+    ok_a = attendre(lambda: all(("chef : essai %d reçu de" % n) in llog(A) for n in range(1, 6)), 60)
+    verifie(ok_b, "après la coupure : B reçoit les 5 messages du chef envoyés pendant la coupure : " + llog(B)[-300:].replace("\n", " | "))
+    verifie(ok_a, "après la coupure : le chef reçoit les 5 messages de B envoyés pendant la coupure : " + llog(A)[-300:].replace("\n", " | "))
+    time.sleep(5)
+    lb, la = llog(B), llog(A)
+    verifie(all(lb.count("écran : essai %d reçu du chef" % n) == 1 for n in range(101, 106)) and all(la.count("chef : essai %d reçu de" % n) == 1 for n in range(1, 6)), "chaque message est arrivé une seule fois (même après les renvois)")
+    pos_b = [lb.find("écran : essai %d reçu du chef" % n) for n in range(101, 106)]
+    pos_a = [la.find("chef : essai %d reçu de" % n) for n in range(1, 6)]
+    verifie(pos_b == sorted(pos_b) and pos_a == sorted(pos_a), "arrivés dans l'ordre d'envoi")
+    verifie("remis" in lb and "remis" in la, "les journaux notent la remise après la coupure : " + (la + lb)[-300:].replace("\n", " | "))
+    ep(B, "--es", "murEssai", "liaison-rejeu"); lancer(A, murEssai="liaison-rejeu"); time.sleep(6)
+    lb, la = llog(B), llog(A)
+    verifie(all(lb.count("écran : essai %d reçu du chef" % n) == 1 for n in range(101, 106)) and all(la.count("chef : essai %d reçu de" % n) == 1 for n in range(1, 6)), "doublons forcés (tout renvoyé une 2e fois) : toujours une seule livraison")
+    ep(B, "--es", "murEssai", "liaison-etat"); lancer(A, murEssai="liaison-etat"); time.sleep(2)
+    verifie("essai : état : 0 message(s) en attente" in llog(B) and "essai : état : 0 message(s) en attente" in llog(A), "tout est acquitté : plus rien en attente des deux côtés : " + (llog(A) + llog(B))[-240:].replace("\n", " | "))
+    # 2h) médias sur tout le mur : vidéos mp4, webm, mkv (lues en même temps par le chef et B, sur l'horloge commune) ; photos jpg, png, gif, webp ; écran d'un PC
+    base = "http://10.0.2.2:8803/"
+    for nom in ("essai.mp4", "essai.webm", "essai.mkv"):
+        for s_ in (A, B): adb(s_, "logcat", "-c")
+        lancer(A, murEssai="video", url=base + nom)
+        verifie(attendre(lambda: "video taille 640x360" in mlog(A), 70), nom + " : le chef décode la vidéo (640x360)")
+        verifie(attendre(lambda: "video taille 640x360" in mlog(B), 70), nom + " : B décode la même vidéo (640x360)")
+        time.sleep(18)
+        capture(A, "m-" + nom + "-A"); capture(B, "m-" + nom + "-B")
+        def ecarts(s_): return [int(x) for x in re.findall(r"ecart=(-?\d+) vitesse=[0-9.]+ etat=3 lecture=true", mlog(s_))]
+        ea, eb = ecarts(A), ecarts(B)
+        verifie(len(ea) >= 1 and len(eb) >= 1, nom + " : lecture en cours (état prêt) sur les deux : A " + str(ea[-3:]) + ", B " + str(eb[-3:]))
+        verifie(bool(ea) and bool(eb) and abs(ea[-1]) < 1500 and abs(eb[-1]) < 1500, nom + " : les deux lecteurs suivent l'horloge commune (écart A %s ms, B %s ms)" % (ea[-1:], eb[-1:]))
+        verifie("lecteur erreur" not in mlog(A) and "lecteur erreur" not in mlog(B), nom + " : aucune erreur de lecture : " + "".join(x for x in (mlog(A) + mlog(B)).splitlines(True) if "lecteur erreur" in x)[:200])
+    lancer(A, murEssai="fermer"); time.sleep(2)
+    for s_ in (A, B): adb(s_, "logcat", "-c")
+    lancer(A, murEssai="photos", url=",".join(base + n for n in ("essai.jpg", "essai.png", "essai.gif", "essai.webp")))
+    for idx, nom in enumerate(("jpg", "png", "gif", "webp")):
+        verifie(attendre(lambda: ("photo chargée %d :" % idx) in mlog(A), 90), "photo " + nom + " : le chef la décode")
+        verifie(attendre(lambda: ("photo chargée %d :" % idx) in mlog(B), 90), "photo " + nom + " : B la décode")
+    verifie("photo illisible" not in mlog(A) and "photo illisible" not in mlog(B), "aucune photo illisible")
+    capture(A, "m-photos-A"); capture(B, "m-photos-B")
+    lancer(A, murEssai="fermer"); time.sleep(2)
+    for s_ in (A, B): adb(s_, "logcat", "-c")
+    lancer(A, murEssai="flux", url="http://10.0.2.2:47914/flux")
+    verifie(attendre(lambda: "flux image : première image reçue" in mlog(A), 60), "écran d'un PC : le chef reçoit les images")
+    verifie(attendre(lambda: "flux image : première image reçue" in mlog(B), 60), "écran d'un PC : B reçoit les images")
+    capture(A, "m-flux-A"); capture(B, "m-flux-B")
+    lancer(A, murEssai="fermer"); time.sleep(2)
     # 3) Séparer / Rassembler passent d'une vraie tablette à l'autre
     lancer(A, murEssai="separer")
     verifie(attendre(lambda: "EcranPlus" not in focus(B), 30), "Séparer : B redevient indépendante : " + focus(B))

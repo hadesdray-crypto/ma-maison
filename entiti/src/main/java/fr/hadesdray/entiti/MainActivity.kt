@@ -195,6 +195,7 @@ class MainActivity : Activity() {
         val a = i?.getStringExtra("murEssai") ?: return
         if (a == "maj") { i.removeExtra("murEssai"); AutoMaj.verifier(applicationContext, true); return }
         if (a == "autotest") { i.removeExtra("murEssai"); Autotest.lancer(applicationContext); return }
+        if (a.startsWith("liaison-")) { i.removeExtra("murEssai"); LiaisonEssai.executer(a, i.getStringExtra("url") ?: ""); return }
         val ch = Mur.chef ?: return
         i.removeExtra("murEssai")
         val u = i.getStringExtra("url") ?: ""

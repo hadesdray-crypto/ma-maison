@@ -11,9 +11,14 @@ android {
         applicationId = "fr.hadesdray.entiti"
         minSdk = 23
         targetSdk = 35
-        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 9
-        versionName = (project.findProperty("nomEssai") as String?) ?: "1.6.0"
+        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 10
+        versionName = (project.findProperty("nomEssai") as String?) ?: "1.6.1"
+        // Taille : les tablettes de la maison sont toutes en ARM ; les bibliothèques x86 (détection de visage : 19 Mo) ne servent qu'aux appareils virtuels des essais
+        ndk { abiFilters += if (project.hasProperty("avecX86")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
+
+    // bibliothèques natives compressées dans l'APK (téléchargement et mise à jour plus légers)
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     // Même clé fixe que Ma Maison : indispensable pour que les mises à jour s'installent par-dessus
     signingConfigs {

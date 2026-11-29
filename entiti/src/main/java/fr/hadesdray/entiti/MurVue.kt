@@ -51,6 +51,9 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
     private var tete: TeteCamera? = null
     private var teteEchec = false
     private var actif = false
+    // pastille discrète de qualité de la liaison (verte : bonne, ambre : moyenne, rouge : coupée ou mauvaise)
+    private val pastille = View(ctx)
+    private var niveauPastille = -9
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -70,6 +73,19 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
         }
         val lpr = LayoutParams(-2, -2); lpr.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; lpr.bottomMargin = 40 + (ctx.resources.displayMetrics.heightPixels - ZoneAbimee.hauteurUtile(ctx, ctx.resources.displayMetrics.heightPixels))
         addView(remettre, lpr)
+        val dp = ctx.resources.displayMetrics.density
+        pastille.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.argb(120, 80, 200, 120)) }
+        pastille.visibility = View.GONE
+        val lpp = LayoutParams((9 * dp).toInt(), (9 * dp).toInt()); lpp.gravity = Gravity.TOP or Gravity.END; lpp.topMargin = (8 * dp).toInt(); lpp.rightMargin = (8 * dp).toInt()
+        addView(pastille, lpp)
+    }
+
+    private fun majPastille() {
+        val n = QualiteLiaison.niveau()
+        if (n == niveauPastille) return
+        niveauPastille = n
+        pastille.visibility = if (n < 0) View.GONE else View.VISIBLE
+        (pastille.background as? android.graphics.drawable.GradientDrawable)?.setColor(when (n) { 0 -> Color.argb(120, 80, 200, 120); 1 -> Color.argb(200, 242, 181, 68); else -> Color.argb(220, 230, 70, 70) })
     }
 
     private val tic = object : Runnable {
@@ -77,6 +93,7 @@ class MurVue(ctx: Context, val moteur: MurMoteur) : FrameLayout(ctx) {
             if (!actif) return
             try { suivre() } catch (e: Throwable) { }
             try { majScene() } catch (e: Throwable) { Log.i("EntitiScene", "scène : " + e) }
+            try { majPastille() } catch (e: Throwable) { }
             remettre.visibility = if (moteur.zoom < 0.999) View.VISIBLE else View.GONE
             ui.postDelayed(this, 200)
         }
@@ -369,7 +386,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
     }
 
     fun viderPhotos(toutes: Boolean = true) {
-        cur = null; prev = null; suiv = null; curIdx = -1; suivIdx = -1; charge = false
+        cur = null; prev = null; suiv = null; curIdx = -1; suivIdx = -1; charge = false; echecIdx = -1
         if (toutes) { urls = emptyList(); cleUrls = "" }
     }
 
@@ -378,16 +395,24 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
         val n = urls.size
         if (n == 0) return
         val idx = MurSynchro.indicePhoto(f.t0, moteur.maintenant(), f.iv, n)
+        val now = System.currentTimeMillis()
         if (idx != curIdx) {
             if (suivIdx == idx && suiv != null) {
                 prev = cur; cur = suiv; curIdx = idx; suiv = null; suivIdx = -1; tChange = System.currentTimeMillis()
-            } else if (!charge) charger(idx, true)
+            } else if (!charge && !(idx == echecIdx && now - echecT < 6000)) charger(idx, true)
+            else if (idx == echecIdx && now - echecT < 6000) { curIdx = idx; prev = cur; cur = null }   // image illisible : on le dit, on réessaiera dans 6 s
+        } else if (cur == null && !charge && now - echecT >= 6000) {
+            charger(idx, true)
         } else if (n > 1) {
             val nx = (idx + 1) % n
-            if (suivIdx != nx && !charge) charger(nx, false)
+            if (suivIdx != nx && !charge && !(nx == echecIdx && now - echecT < 6000)) charger(nx, false)
         }
         invalidate()
     }
+
+    // dernière image qui n'a pas pu être lue (réseau coupé, fichier abîmé ou format inconnu) : pas de nouvel essai avant 6 s
+    private var echecIdx = -1
+    private var echecT = 0L
 
     private fun charger(idx: Int, courante: Boolean) {
         charge = true
@@ -401,12 +426,23 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
                 BitmapFactory.decodeByteArray(o, 0, o.size, b)
                 var ech = 1
                 while (Math.max(b.outWidth, b.outHeight) / (ech * 2) >= cible) ech *= 2
-                val b2 = BitmapFactory.Options(); b2.inSampleSize = ech; b2.inPreferredConfig = Bitmap.Config.RGB_565
+                // png, gif et webp peuvent être transparents : couleurs complètes (le fond du mur les traverse) ; jpg : 16 bits suffisent
+                val mime = (b.outMimeType ?: "").lowercase()
+                val transparent = mime.contains("png") || mime.contains("gif") || mime.contains("webp")
+                val b2 = BitmapFactory.Options(); b2.inSampleSize = ech
+                b2.inPreferredConfig = if (transparent && Runtime.getRuntime().maxMemory() > 200L * 1024 * 1024) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
                 BitmapFactory.decodeByteArray(o, 0, o.size, b2)
             } catch (e: Throwable) { null }
             ui.post {
                 charge = false
-                if (cle != cleUrls || bmp == null) return@post
+                if (cle != cleUrls) return@post
+                if (bmp == null) {
+                    echecIdx = idx; echecT = System.currentTimeMillis()
+                    Log.i("MaisonMur", "photo illisible (" + idx + ") : " + lien.substringAfterLast('/').take(60) + (if (o == null) " (téléchargement impossible)" else " (format ou fichier)"))
+                    return@post
+                }
+                if (idx == echecIdx) echecIdx = -1
+                Log.i("MaisonMur", "photo chargée " + idx + " : " + bmp.width + "x" + bmp.height + " " + lien.substringAfterLast('.').take(5).lowercase())
                 if (courante) { prev = cur; cur = bmp; curIdx = idx; tChange = System.currentTimeMillis() }
                 else { suiv = bmp; suivIdx = idx }
                 invalidate()
@@ -845,7 +881,7 @@ class MurDessin(ctx: Context, private val moteur: MurMoteur) : View(ctx) {
     }
 
     private fun photos(cv: Canvas, f: Fenetre, c: DoubleArray) {
-        val bm = cur ?: run { ecrire(cv, "Chargement des photos…", ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat(), 6f, Color.WHITE, Paint.Align.CENTER); return }
+        val bm = cur ?: run { ecrire(cv, if (echecIdx >= 0 && echecIdx == curIdx) "Image illisible, nouvel essai…" else "Chargement des photos…", ((c[0] + c[2]) / 2).toFloat(), ((c[1] + c[3]) / 2).toFloat(), 6f, Color.WHITE, Paint.Align.CENTER); return }
         fun zone(m: Bitmap): RectF {
             val q = MurGeo.contenu(c, m.width.toDouble() / m.height, f.remplir)
             return RectF(q[0].toFloat(), q[1].toFloat(), q[2].toFloat(), q[3].toFloat())

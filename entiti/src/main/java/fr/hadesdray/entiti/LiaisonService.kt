@@ -32,12 +32,13 @@ class LiaisonService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
-    override fun onDestroy() { vivant = false; Diagnostic.arreter(); AutoMaj.arreter(); Autotest.arreter(); super.onDestroy() }
+    override fun onDestroy() { vivant = false; Verrous.rendre(this); Diagnostic.arreter(); AutoMaj.arreter(); Autotest.arreter(); super.onDestroy() }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         Mur.migrer(applicationContext)
         if (Mur.role(this).isEmpty()) { stopSelf(); return START_NOT_STICKY }
         Mur.demarrer(applicationContext)
+        Verrous.prendre(applicationContext)
         Diagnostic.demarrer(applicationContext)
         AutoMaj.demarrer(applicationContext)
         Autotest.demarrer(applicationContext)

@@ -27,7 +27,7 @@ class FluxPc(private val url: String, private val surImage: () -> Unit) {
             var c: HttpURLConnection? = null
             try {
                 c = URL(url).openConnection() as HttpURLConnection
-                c.connectTimeout = 4000; c.readTimeout = 8000
+                c.connectTimeout = 4000; c.readTimeout = 5000   // 5 s sans image : on se reconnecte
                 val e = BufferedInputStream(c.inputStream, 1 shl 16)
                 var derniere = System.currentTimeMillis()
                 while (actif) {
@@ -37,6 +37,7 @@ class FluxPc(private val url: String, private val surImage: () -> Unit) {
                     if (t - derniere < 25 && reduction > 1) continue
                     val o = BitmapFactory.Options().apply { inSampleSize = reduction; inPreferredConfig = Bitmap.Config.RGB_565 }
                     val bm = BitmapFactory.decodeByteArray(jpg, 0, jpg.size, o) ?: continue
+                    if (image == null) android.util.Log.i("MaisonMur", "flux image : première image reçue " + bm.width + "x" + bm.height)
                     image = bm; enLigne = true; derniere = t
                     surImage()
                     val coute = System.currentTimeMillis() - t

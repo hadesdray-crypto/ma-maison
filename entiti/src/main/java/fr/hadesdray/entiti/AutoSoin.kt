@@ -39,8 +39,9 @@ object AutoSoin {
         l.add(Ligne(chef != null, if (Mur.chef != null) "Chef : cette tablette" else if (chef != null) "Chef : " + chef.nom else "Chef : aucun pour l'instant"))
         val ch = Mur.chef
         val cl = Mur.client
-        if (ch != null) l.add(Ligne(true, "Liaison : " + (ch.plan.count { it.connecte && it.id != ch.monId }) + " écran(s) relié(s)"))
-        else if (cl != null) l.add(Ligne(cl.connecte, if (cl.connecte) "Liaison avec le chef : bonne, latence " + cl.rtt + " ms" else "Liaison avec le chef : coupée (reconnexion automatique)"))
+        if (ch != null) l.add(Ligne(true, "Liaison : " + (ch.plan.count { it.connecte && it.id != ch.monId }) + " écran(s) relié(s), qualité " + QualiteLiaison.texte(QualiteLiaison.niveau()) + ", " + (Reunion.serveur?.enAttenteTotal() ?: 0) + " message(s) important(s) en attente"))
+        else if (cl != null) l.add(Ligne(cl.connecte, if (cl.connecte) "Liaison avec le chef : " + QualiteLiaison.texte(cl.qualite()) + ", latence " + cl.rtt + " ms (moyenne " + Math.round(cl.mesure.moyenne) + " ms, maximum " + cl.mesure.maximum + " ms), " + cl.coupuresRecentes() + " coupure(s) en 5 min, " + cl.enAttente() + " message(s) en attente" else "Liaison avec le chef : coupée (reconnexion automatique, " + cl.enAttente() + " message(s) gardé(s))"))
+        l.add(Ligne(true, "Verrous Wi-Fi : " + (if (Verrous.wifiTenu) "haute performance pris" else "non pris") + ", découverte multicast " + (if (Verrous.multicastTenu) "active" else "inactive")))
         val m = Mur.moteur
         if (m != null && !m.estChef && cl != null) l.add(Ligne(m.horloge.pret, if (m.horloge.pret) "Horloge commune : réglée à " + m.horloge.precision + " ms près" else "Horloge commune : pas encore réglée"))
         l.add(Ligne(true, "Bluetooth : " + Proximite.etat()))

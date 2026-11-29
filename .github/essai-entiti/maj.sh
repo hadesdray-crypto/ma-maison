@@ -1,4 +1,4 @@
-# Essai RÉEL de mise à jour sur l'émulateur : version précédente (code 8) installée, version d'essai (code 9) publiée sur un faux serveur
+# Essai RÉEL de mise à jour sur l'émulateur : version précédente (code 8) installée, version d'essai (code 10) publiée sur un faux serveur
 # (adresse d'essai de la liste des versions), détection, téléchargement avec coupure et reprise, somme sha256, bouton plein écran, installation.
 PKG=fr.hadesdray.entiti
 R=maj-resultat.txt
@@ -15,7 +15,7 @@ adb shell settings put secure install_non_market_apps 1 || true
 mkdir -p srv; cp essai-x86_64.apk srv/entiti-essai.apk
 TAILLE=$(stat -c %s srv/entiti-essai.apk); SHA=$(sha256sum srv/entiti-essai.apk | cut -d' ' -f1)
 json() { cat > srv/entiti-version.json <<X
-{"code": 9, "nom": "1.6.0", "apk": "http://10.0.2.2:8801/entiti-essai.apk", "taille": $TAILLE, "sha256": "$1", "changements": ["essai"]}
+{"code": 10, "nom": "1.6.1", "apk": "http://10.0.2.2:8801/entiti-essai.apk", "taille": $TAILLE, "sha256": "$1", "changements": ["essai"]}
 X
 }
 prefs() {
@@ -57,7 +57,7 @@ sleep 2
 json 0000000000000000000000000000000000000000000000000000000000000000
 prefs; adb logcat -c
 adb shell am start -n $PKG/.MainActivity --es murEssai maj; sleep 3
-if attend_log "nouvelle version 1.6.0" 40; then note "OK detection : nouvelle version reperee (code 9 > 8)"; else note "ECHEC detection"; fi
+if attend_log "nouvelle version 1.6.1" 40; then note "OK detection : nouvelle version reperee (code 10 > 8)"; else note "ECHEC detection"; fi
 if attend_log "somme sha256 incorrecte" 90; then note "OK somme incorrecte refusee"; else note "ECHEC la mauvaise somme n'a pas ete refusee"; fi
 adb logcat -d -s EntitiMaj:I > maj-log-1.txt
 adb shell "run-as $PKG ls cache/maj" > maj-fichiers-1.txt 2>&1
@@ -82,15 +82,15 @@ ui_tap "Installer la mise" && note "bouton touche" || note "bouton introuvable"
 sleep 6
 adb exec-out screencap -p > maj-fenetre-android.png
 for i in 1 2 3 4 5 6; do ui_tap '^(Install|Installer|Update|Mettre à jour|Mise à jour)$' && { note "fenetre d'Android : bouton Installer touche"; break; }; sleep 3; done
-for i in $(seq 1 40); do [ "$(vc)" = "9" ] && break; sleep 3; done
-if [ "$(vc)" = "9" ]; then note "OK installation par l'interface : code $(vc)"; MODE=interface
+for i in $(seq 1 40); do [ "$(vc)" = "10" ] && break; sleep 3; done
+if [ "$(vc)" = "10" ]; then note "OK installation par l'interface : code $(vc)"; MODE=interface
 else
   note "installation par l'interface non aboutie (code $(vc)) : repli adb install"
-  adb exec-out "run-as $PKG cat cache/maj/entiti-9.apk" > maj-recupere.apk 2>/dev/null || true
+  adb exec-out "run-as $PKG cat cache/maj/entiti-10.apk" > maj-recupere.apk 2>/dev/null || true
   ls -l maj-recupere.apk >> $R 2>&1
   adb install -r maj-recupere.apk > maj-install-adb.txt 2>&1 || true
   note "adb install : $(cat maj-install-adb.txt | tr '\n' ' ')"
-  if [ "$(vc)" = "9" ]; then note "OK installation par adb : code $(vc)"; else note "ECHEC installation : code $(vc)"; fi
+  if [ "$(vc)" = "10" ]; then note "OK installation par adb : code $(vc)"; else note "ECHEC installation : code $(vc)"; fi
 fi
 adb shell dumpsys package $PKG | grep -m2 "versionName\|versionCode" >> $R
 pkill -f maj_serveur.py || true

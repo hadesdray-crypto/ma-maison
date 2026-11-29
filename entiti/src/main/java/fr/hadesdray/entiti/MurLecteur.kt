@@ -2,9 +2,12 @@ package fr.hadesdray.entiti
 
 import android.content.Context
 import android.media.audiofx.Visualizer
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.TextureView
 import com.google.android.exoplayer2.DefaultLoadControl
+import com.google.android.exoplayer2.DefaultRenderersFactory
 import com.google.android.exoplayer2.ExoPlayer
 import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackParameters
@@ -36,13 +39,17 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
     val pret: Boolean get() = p?.playbackState == Player.STATE_READY
 
     private var forcerTcp = false
+    private var reprises = 0
+    private val ui = Handler(Looper.getMainLooper())
 
     fun ouvrir(adresse: String, avecSon: Boolean) {
         if (adresse == url && p != null) { volume(avecSon); return }
         liberer()
         url = adresse
         val charge = DefaultLoadControl.Builder().setBufferDurationsMs(2500, 9000, 900, 1500).build()
-        val lecteur = ExoPlayer.Builder(ctx).setLoadControl(charge).build()
+        // décodage par le processeur vidéo de la tablette ; si un décodeur matériel refuse ou plante, ExoPlayer essaie le suivant (logiciel compris)
+        val rendus = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
+        val lecteur = ExoPlayer.Builder(ctx, rendus).setLoadControl(charge).build()
         // 720p au plus : fluide sur 1 Go de mémoire
         lecteur.trackSelectionParameters = lecteur.trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
         if (texture != null) lecteur.setVideoTextureView(texture)
@@ -55,11 +62,17 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
                 }
             }
             override fun onPlayerError(e: com.google.android.exoplayer2.PlaybackException) {
-                Log.i("MaisonMur", "lecteur erreur " + e.errorCodeName)
-                if (adresse.startsWith("rtsp://", true) && !forcerTcp) { forcerTcp = true; url = ""; ouvrir(adresse, avecSon) }
+                Log.i("MaisonMur", "lecteur erreur " + e.errorCodeName + " (essai " + (reprises + 1) + ")")
+                if (adresse.startsWith("rtsp://", true) && !forcerTcp) { forcerTcp = true; url = ""; ouvrir(adresse, avecSon); return }
+                // coupure réseau ou fichier qui n'arrive pas : on relance la lecture au même endroit (5 essais, de plus en plus espacés)
+                if (reprises < 5 && p === lecteur) {
+                    reprises++
+                    val delai = 800L * reprises
+                    ui.postDelayed({ if (p === lecteur) try { lecteur.prepare() } catch (x: Throwable) { } }, delai)
+                }
             }
             override fun onPlaybackStateChanged(etat: Int) {
-                if (etat == Player.STATE_READY) { val d = lecteur.duration; if (d > 0) duree = d }
+                if (etat == Player.STATE_READY) { val d = lecteur.duration; if (d > 0) duree = d; reprises = 0 }
                 termine = etat == Player.STATE_ENDED
             }
         })
@@ -81,7 +94,7 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
 
     fun suivre(attendue: Long, lecture: Boolean, dejaTemps: Boolean) {
         val l = p ?: return
-        if (++compteur % 25 == 0) Log.i("MaisonMur", "lecteur pos=" + l.currentPosition + " attendue=" + attendue + " ecart=" + (l.currentPosition - attendue) + " vitesse=" + l.playbackParameters.speed + " etat=" + l.playbackState + " lecture=" + l.playWhenReady)
+        if (++compteur % 12 == 0) Log.i("MaisonMur", "lecteur pos=" + l.currentPosition + " attendue=" + attendue + " ecart=" + (l.currentPosition - attendue) + " vitesse=" + l.playbackParameters.speed + " etat=" + l.playbackState + " lecture=" + l.playWhenReady)
         val fin = if (duree > 0) duree - 200 else Long.MAX_VALUE
         if (!lecture || !dejaTemps || attendue >= fin) {
             if (l.playWhenReady) l.playWhenReady = false
@@ -145,6 +158,8 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
         try { p?.release() } catch (e: Throwable) { }
         p = null
         url = ""
+        reprises = 0
+        ui.removeCallbacksAndMessages(null)
         largeur = 0; hauteur = 0; duree = 0; termine = false
     }
 }

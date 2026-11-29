@@ -5,6 +5,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.SystemClock
+import android.util.Log
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -23,17 +24,26 @@ class LiaisonMur(val socket: Socket) {
     private val ecrit = OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)
     @Volatile var id: String = ""
     @Volatile var vivant = true
+    @Volatile var perdus = 0
+    private val enAttente = java.util.concurrent.atomic.AtomicInteger(0)
     // écriture sur un fil à part (le fil de l'écran n'a pas le droit d'écrire sur le réseau) ; l'ordre des messages est gardé
     private val fil = Executors.newSingleThreadExecutor { r -> Thread(r, "mur-ecrit").apply { isDaemon = true } }
 
     fun envoyer(o: JSONObject): Boolean {
         if (!vivant) return false
+        // la file ne grossit pas : si la tablette est en retard, les mises à jour qui se remplacent d'elles-mêmes sont lâchées ;
+        // les messages importants (numérotés) et les accusés passent toujours ; une file géante veut dire liaison morte : on la coupe
+        val important = o.has("q") || o.optString("t") == "ack"
+        val n = enAttente.get()
+        if (!important && n > 150) { perdus++; return true }
+        if (n > 800) { fermer(); return false }
         val texte = o.toString()
+        enAttente.incrementAndGet()
         try {
             fil.execute {
-                try { ecrit.write(texte); ecrit.write("\n"); ecrit.flush() } catch (e: Exception) { fermer() }
+                try { ecrit.write(texte); ecrit.write("\n"); ecrit.flush() } catch (e: Exception) { fermer() } finally { enAttente.decrementAndGet() }
             }
-        } catch (e: Exception) { return false }
+        } catch (e: Exception) { enAttente.decrementAndGet(); return false }
         return true
     }
 
@@ -83,6 +93,9 @@ object MurProto {
  */
 class MurServeur(private val ctx: Context) {
     private val liaisons = ConcurrentHashMap<String, LiaisonMur>()
+    // messages importants : une file d'envoi et un compteur de réception par tablette, gardés d'une liaison à l'autre
+    private val sorties = ConcurrentHashMap<String, SortieFiable>()
+    private val entrees = ConcurrentHashMap<String, EntreeFiable>()
     @Volatile private var actif = false
     @Volatile var accepte = false
     @Volatile var port = MurProto.PORT_TCP
@@ -105,6 +118,38 @@ class MurServeur(private val ctx: Context) {
             port = s.localPort
         } catch (e: Exception) { actif = false; return }
         Thread({ accepter() }, "mur-accept").apply { isDaemon = true }.start()
+        Thread({ renvoyer() }, "mur-renvoi").apply { isDaemon = true }.start()
+    }
+
+    /** Toutes les secondes : ce qu'une tablette n'a pas acquitté depuis 3 s lui est renvoyé (elle ignore les doublons). */
+    private fun renvoyer() {
+        while (actif) {
+            try { Thread.sleep(1000) } catch (e: InterruptedException) { }
+            val now = MurProto.maintenant()
+            for ((id, so) in sorties) {
+                val l = liaisons[id] ?: continue
+                if (!l.vivant) continue
+                for (m in so.aRenvoyer(now, 3000)) l.envoyer(m)
+            }
+        }
+    }
+
+    private fun envoyerFiable(id: String, o: JSONObject) {
+        val so = sorties.getOrPut(id) { SortieFiable() }
+        val m = so.preparer(o, MurProto.maintenant())
+        val l = liaisons[id]
+        if (l != null && l.vivant) l.envoyer(m)
+    }
+
+    /** Messages importants encore en attente pour une tablette (file pendant une coupure). */
+    fun enAttente(id: String): Int = sorties[id]?.enAttente() ?: 0
+    fun enAttenteTotal(): Int = sorties.values.sumOf { it.enAttente() }
+
+    /** Essai : renvoie les derniers messages partis vers une tablette, même acquittés (les doublons doivent être ignorés). */
+    fun rejouerVers(id: String) {
+        val so = sorties[id] ?: return
+        val l = liaisons[id] ?: return
+        for (m in so.rejeu()) l.envoyer(m)
     }
 
     fun arreter() {
@@ -118,8 +163,15 @@ class MurServeur(private val ctx: Context) {
         liaisons.clear()
     }
 
-    fun envoyerA(id: String, o: JSONObject) { liaisons[id]?.envoyer(o) }
-    fun diffuser(o: JSONObject) { for (l in liaisons.values) l.envoyer(o) }
+    fun envoyerA(id: String, o: JSONObject) {
+        if (Fiabilite.importantVersTablette(o)) envoyerFiable(id, o) else liaisons[id]?.envoyer(o)
+    }
+    fun diffuser(o: JSONObject) {
+        if (Fiabilite.importantVersTablette(o)) {
+            val ids = HashSet<String>(sorties.keys); ids.addAll(liaisons.keys)
+            for (id in ids) envoyerFiable(id, o)
+        } else for (l in liaisons.values) l.envoyer(o)
+    }
     fun couper(id: String) { liaisons[id]?.fermer() }
 
     private fun accepter() {
@@ -129,12 +181,21 @@ class MurServeur(private val ctx: Context) {
         }
     }
 
+    /** Message numéroté : accusé de réception, et faux si c'est un doublon (déjà traité). Message ordinaire : toujours vrai. */
+    private fun nouveau(l: LiaisonMur, o: JSONObject): Boolean {
+        if (!o.has("q")) return true
+        val e = entrees.getOrPut(l.id) { EntreeFiable() }
+        val neuf = e.neuf(o)
+        l.envoyer(e.accuse())
+        return neuf
+    }
+
     private fun servir(s: Socket) {
         val l = LiaisonMur(s)
         var transfere = false
         try {
             s.tcpNoDelay = true
-            s.soTimeout = 20000
+            s.soTimeout = 8000   // chaque tablette envoie un battement toutes les 2 s : 8 s de silence = liaison morte
             val lecteur = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
             while (l.vivant) {
                 val ligne = lecteur.readLine() ?: break
@@ -146,13 +207,22 @@ class MurServeur(private val ctx: Context) {
                         val id = o.optString("id")
                         if (id.isEmpty()) continue
                         l.id = id
+                        // les messages importants qui attendaient cette tablette repartent avant tout le reste, dans l'ordre
+                        val so = sorties.getOrPut(id) { SortieFiable() }
+                        val attendus = so.toutRenvoyer(MurProto.maintenant())
+                        if (attendus.isNotEmpty()) Log.i("EntitiLiaison", "chef : " + attendus.size + " message(s) important(s) remis à " + id + " après la coupure")
+                        for (m in attendus) l.envoyer(m)
                         liaisons.put(id, l)?.let { if (it !== l) it.fermer() }
                         surArrivee(l, o)
                     }
                     // une tablette demande le flux vidéo de l'appli : la connexion est confiée à l'hôte d'appli (flux binaire)
                     "flux" -> { transfere = true; AppliHote.prendre(s); return }
                     "p" -> l.envoyer(JSONObject().put("t", "r").put("t0", o.optLong("t0")).put("tc", MurProto.maintenant()))
-                    else -> if (l.id.isNotEmpty()) surMessage(l, o)
+                    "ack" -> if (l.id.isNotEmpty()) sorties[l.id]?.acquitter(o.optString("ep"), o.optLong("a"))
+                    else -> if (l.id.isNotEmpty() && nouveau(l, o)) {
+                        if (o.optString("t") == "essai") Log.i("EntitiLiaison", "chef : essai " + o.optInt("n") + " reçu de " + l.id)
+                        else surMessage(l, o)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -163,8 +233,47 @@ class MurServeur(private val ctx: Context) {
     }
 }
 
+/** Pour les essais : coupure de réseau simulée (la liaison est fermée et ne se rétablit qu'après le délai). */
+object LiaisonEssai {
+    @Volatile var coupureJusqua = 0L
+    fun coupee(): Boolean = MurProto.maintenant() < coupureJusqua
+
+    /** Commandes des essais automatiques (adb) : coupure simulée, envoi de messages importants numérotés, rejeu pour vérifier les doublons. */
+    fun executer(a: String, u: String) {
+        val ch = Mur.chef
+        val cl = Mur.client
+        when (a) {
+            "liaison-coupure" -> {
+                val s = u.toLongOrNull() ?: 10L
+                coupureJusqua = MurProto.maintenant() + s * 1000
+                Log.i("EntitiLiaison", "essai : coupure du réseau simulée pendant $s s")
+                cl?.couper()
+            }
+            "liaison-envoi" -> {
+                val p = u.split(":")
+                val debut = p.getOrNull(0)?.toIntOrNull() ?: 1
+                val nb = p.getOrNull(1)?.toIntOrNull() ?: 5
+                for (n in debut until debut + nb) {
+                    val m = JSONObject().put("t", "essai").put("n", n)
+                    if (ch != null) { for (e in ch.plan) if (e.id != ch.monId) Reunion.serveur?.envoyerA(e.id, m) } else cl?.envoyer(m)
+                }
+                Log.i("EntitiLiaison", "essai : $nb message(s) important(s) envoyé(s) à partir du numéro $debut")
+            }
+            "liaison-rejeu" -> {
+                if (ch != null) { for (e in ch.plan) if (e.id != ch.monId) Reunion.serveur?.rejouerVers(e.id) } else cl?.rejouerEssai()
+                Log.i("EntitiLiaison", "essai : derniers messages renvoyés une deuxième fois (doublons)")
+            }
+            "liaison-etat" -> {
+                val att = if (ch != null) (Reunion.serveur?.enAttenteTotal() ?: 0) else (cl?.enAttente() ?: 0)
+                Log.i("EntitiLiaison", "essai : état : " + att + " message(s) en attente, qualité " + QualiteLiaison.texte(QualiteLiaison.niveau()) + ", verrou Wi-Fi " + Verrous.wifiTenu + ", multicast " + Verrous.multicastTenu)
+            }
+        }
+    }
+}
+
 /**
- * Côté écran en plus : se connecte au chef que lui désigne la réunion (adresse fournie), se reconnecte après chaque coupure.
+ * Côté écran en plus : se connecte au chef que lui désigne la réunion (adresse fournie), se reconnecte tout de suite après chaque coupure.
+ * Battement toutes les 2 s (latence mesurée au passage), messages importants numérotés, acquittés, gardés pendant une coupure puis remis.
  */
 class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
                 private val surMessage: (JSONObject) -> Unit,
@@ -174,78 +283,159 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
                 private val rapport: () -> JSONObject = { JSONObject() }) {
     @Volatile private var actif = false
     @Volatile private var liaison: LiaisonMur? = null
+    @Volatile private var fil: Thread? = null
     @Volatile var adresseCourante: Pair<String, Int>? = null
         private set
+    private var derniereAdresse: Pair<String, Int>? = null
     private val prefs = ctx.getSharedPreferences("entiti", Context.MODE_PRIVATE)
+    private val sortie = SortieFiable()
+    private val entree = EntreeFiable()
+    val mesure = MesureLatence()
+    private val coupures = ArrayList<Long>()
+    @Volatile private var derniereReception = 0L
+    @Volatile private var echecs = 0
 
     val connecte: Boolean get() = liaison?.vivant == true
     /** Dernier aller-retour avec le chef, en millisecondes. */
     @Volatile var rtt = 0L
         private set
 
-    fun envoyer(o: JSONObject) { liaison?.envoyer(o) }
+    /** Messages importants pas encore acquittés par le chef. */
+    fun enAttente(): Int = sortie.enAttente()
+
+    /** Les mises à jour qui se remplacent d'elles-mêmes (touchers, mesures) partent tout de suite ; les ordres importants sont gardés jusqu'à l'accusé. */
+    fun envoyer(o: JSONObject) {
+        if (Fiabilite.importantVersChef(o)) {
+            val m = sortie.preparer(o, MurProto.maintenant())
+            val l = liaison
+            if (l != null && l.vivant) l.envoyer(m)
+        } else liaison?.envoyer(o)
+    }
+
+    /** Essai : renvoie les derniers messages partis, même acquittés (les doublons doivent être ignorés par le chef). */
+    fun rejouerEssai() { val l = liaison ?: return; for (m in sortie.rejeu()) l.envoyer(m) }
 
     fun demarrer() {
         if (actif) return
         actif = true
-        Thread({ boucle() }, "mur-client").apply { isDaemon = true }.start()
+        fil = Thread({ boucle() }, "mur-client").apply { isDaemon = true; start() }
     }
 
     fun arreter() {
         actif = false
         liaison?.fermer()
+        fil?.interrupt()
     }
 
     /** Coupe la liaison actuelle (le chef a changé) : la boucle se reconnecte à la bonne adresse. */
     fun couper() { liaison?.fermer() }
 
+    /** Le réseau revient ou la tablette se réveille : on n'attend pas la fin de la pause, on se reconnecte tout de suite. */
+    fun reveiller() { echecs = 0; if (!connecte) fil?.interrupt() }
+
+    /** Qualité de la liaison : 0 bonne, 1 moyenne, 2 mauvaise. */
+    fun qualite(): Int {
+        val now = MurProto.maintenant()
+        val recentes = synchronized(coupures) { coupures.removeAll { now - it > 300000 }; coupures.size }
+        return Fiabilite.niveauQualite(mesure.moyenne.toLong(), if (derniereReception == 0L) 0L else now - derniereReception, recentes, connecte)
+    }
+
+    fun coupuresRecentes(): Int { val now = MurProto.maintenant(); return synchronized(coupures) { coupures.count { now - it <= 300000 } } }
+
     private fun boucle() {
         while (actif) {
+            if (LiaisonEssai.coupee()) { liaison?.fermer(); dormir(300); continue }
             val adr = fournisseur()
-            if (adr == null || !joignable(adr, 1500)) { dormir(1000); continue }
+            if (adr == null || !joignable(adr, 1500)) { echecs++; dormir(Math.min(1000L, 250L * echecs)); continue }
             var s: Socket? = null
+            var l: LiaisonMur? = null
+            var avait = false
             try {
                 s = Socket()
                 s.connect(InetSocketAddress(adr.first, adr.second), 4000)
                 s.tcpNoDelay = true
-                s.soTimeout = 12000
-                val l = LiaisonMur(s)
-                liaison = l
+                s.keepAlive = true
+                s.soTimeout = 6000   // le chef répond à chaque battement (2 s) : 6 s de silence = liaison morte, on se reconnecte
+                val lv = LiaisonMur(s)
+                l = lv
+                if (derniereAdresse != null && derniereAdresse != adr) sortie.vider()   // autre chef : les anciens ordres ne le concernent pas
+                derniereAdresse = adr
                 adresseCourante = adr
                 horloge.reinitialiser()
-                l.envoyer(salut())
+                derniereReception = MurProto.maintenant()
+                lv.envoyer(salut())
+                // ordres gardés pendant la coupure : ils repartent d'abord, dans l'ordre, avant tout nouvel ordre
+                val attendus = sortie.toutRenvoyer(MurProto.maintenant())
+                if (attendus.isNotEmpty()) Log.i("EntitiLiaison", "écran : " + attendus.size + " message(s) important(s) remis au chef après la coupure")
+                for (m in attendus) lv.envoyer(m)
+                liaison = lv
+                avait = true
+                echecs = 0
                 prefs.edit().putString("mur_chef_derniere", adr.first + ":" + adr.second).apply()
+                Log.i("EntitiLiaison", "écran : relié au chef " + adr.first)
                 surEtat(true)
-                val pingeur = Thread({
-                    while (actif && l.vivant) {
-                        l.envoyer(JSONObject().put("t", "p").put("t0", MurProto.maintenant()))
-                        dormir(if (horloge.pret) 4000 else 400)
+                Thread({
+                    while (actif && lv.vivant) {
+                        val now = MurProto.maintenant()
+                        lv.envoyer(JSONObject().put("t", "p").put("t0", now))
+                        for (m in sortie.aRenvoyer(now, 3000)) lv.envoyer(m)
+                        dormir(if (horloge.pret) 2000 else 400)
                     }
-                }, "mur-ping").apply { isDaemon = true }
-                pingeur.start()
+                }, "mur-ping").apply { isDaemon = true }.start()
                 // santé de la tablette remontée au chef toutes les 3 secondes
                 Thread({
-                    while (actif && l.vivant) {
-                        try { l.envoyer(rapport().put("t", "sante")) } catch (e: Throwable) { }
+                    while (actif && lv.vivant) {
+                        try { lv.envoyer(rapport().put("t", "sante").put("att", sortie.enAttente()).put("cp", coupuresRecentes()).put("ql", qualite())) } catch (e: Throwable) { }
                         dormir(3000)
                     }
                 }, "mur-sante").apply { isDaemon = true }.start()
                 val lecteur = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
-                while (actif && l.vivant) {
+                while (actif && lv.vivant) {
                     val ligne = lecteur.readLine() ?: break
+                    derniereReception = MurProto.maintenant()
                     val o = try { JSONObject(ligne) } catch (e: Exception) { continue }
-                    if (o.optString("t") == "r") { val t1 = MurProto.maintenant(); rtt = t1 - o.optLong("t0"); horloge.ajouter(o.optLong("t0"), o.optLong("tc"), t1) }
-                    else try { surMessage(o) } catch (e: Throwable) { }
+                    recu(lv, o)
                 }
             } catch (e: Exception) {
             } finally {
                 liaison?.fermer()
+                l?.fermer()
                 liaison = null
                 adresseCourante = null
                 try { s?.close() } catch (e: Exception) { }
+                if (avait) {
+                    synchronized(coupures) { coupures.add(MurProto.maintenant()) }
+                    Log.i("EntitiLiaison", "écran : liaison coupée, reconnexion immédiate (" + sortie.enAttente() + " message(s) important(s) en attente)")
+                    Journal.ajouter("Liaison avec le chef coupée : reconnexion automatique")
+                }
                 surEtat(false)
             }
-            dormir(1000)
+            dormir(if (echecs == 0) 150 else Math.min(1000L, 250L * (echecs + 1)))
+            echecs++
+        }
+    }
+
+    private fun recu(l: LiaisonMur, o: JSONObject) {
+        when (o.optString("t")) {
+            "r" -> {
+                val t1 = MurProto.maintenant()
+                rtt = t1 - o.optLong("t0")
+                mesure.ajouter(rtt)
+                horloge.ajouter(o.optLong("t0"), o.optLong("tc"), t1)
+                if (mesure.nombre % 15 == 0) {
+                    Log.i("EntitiLiaison", "latence : dernière " + rtt + " ms, moyenne " + Math.round(mesure.moyenne) + " ms, maximum " + mesure.maximum + " ms (" + mesure.nombre + " mesures), coupures récentes " + coupuresRecentes() + ", qualité " + qualite())
+                    if (mesure.nombre % 150 == 0) { Journal.ajouter("Liaison : latence moyenne " + Math.round(mesure.moyenne) + " ms, maximum " + mesure.maximum + " ms"); mesure.remettre() }
+                }
+            }
+            "ack" -> sortie.acquitter(o.optString("ep"), o.optLong("a"))
+            else -> {
+                var neuf = true
+                if (o.has("q")) { neuf = entree.neuf(o); l.envoyer(entree.accuse()) }
+                if (neuf) {
+                    if (o.optString("t") == "essai") Log.i("EntitiLiaison", "écran : essai " + o.optInt("n") + " reçu du chef")
+                    else try { surMessage(o) } catch (e: Throwable) { }
+                }
+            }
         }
     }
 

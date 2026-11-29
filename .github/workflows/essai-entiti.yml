@@ -26,17 +26,25 @@ jobs:
           grep -E "FAILED|BUILD|tests completed" essais-unitaires.txt || true
       - name: Fabrication
         run: |
+          mkdir -p sortie
+          # 1) l'application publiée : tablettes ARM seulement (sans les bibliothèques x86 des appareils virtuels)
           gradle :entiti:assembleDebug --no-daemon --console=plain > fabrication.txt 2>&1 || true
           grep -E "^e:|error:|FAILED|BUILD" fabrication.txt || true
-          mkdir -p sortie
           cp fabrication.txt essais-unitaires.txt sortie/
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/entiti-arm64.apk
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/entiti-arm32.apk
+          ls -l sortie/*.apk > sortie/tailles.txt
+          unzip -v sortie/entiti-arm64.apk | sort -k3 -n -r | head -25 > sortie/contenu-apk.txt || true
+          # 2) la même application pour les appareils virtuels des essais (x86_64)
+          gradle :entiti:assembleDebug -PavecX86=1 --no-daemon --console=plain > fabrication-x86.txt 2>&1 || true
+          grep -E "^e:|error:|FAILED|BUILD" fabrication-x86.txt || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-x86_64.apk
           # version précédente (code 8) pour l'essai réel de mise à jour
-          gradle :entiti:assembleDebug -PcodeEssai=8 -PnomEssai=1.5.9 --no-daemon --console=plain > fabrication-precedente.txt 2>&1 || true
+          gradle :entiti:assembleDebug -PavecX86=1 -PcodeEssai=8 -PnomEssai=1.5.9 --no-daemon --console=plain > fabrication-precedente.txt 2>&1 || true
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-x86_64.apk
-          cp fabrication-precedente.txt sortie/
+          cp fabrication-x86.txt fabrication-precedente.txt sortie/
+          ls -l sortie/*.apk > sortie/tailles.txt
+          cat sortie/tailles.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -136,6 +144,32 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Médias d'essai (vidéos mp4, webm, mkv ; images jpg, png, gif, webp ; faux PC)
+        run: |
+          sudo apt-get -qq update >/dev/null && sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y ffmpeg >/dev/null
+          pip install pillow >/dev/null 2>&1 || true
+          mkdir -p /tmp/media-essai && cd /tmp/media-essai
+          SRC="-f lavfi -i testsrc=duration=60:size=640x360:rate=25 -f lavfi -i sine=duration=60"
+          ffmpeg -loglevel error $SRC -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -shortest essai.mp4 || true
+          ffmpeg -loglevel error $SRC -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -shortest -f matroska essai.mkv || true
+          ffmpeg -loglevel error $SRC -c:v libvpx -b:v 500k -deadline realtime -cpu-used 8 -c:a libvorbis -shortest essai.webm || true
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          def img(mode, c1, c2):
+              im = Image.new(mode, (800, 600), c1); d = ImageDraw.Draw(im)
+              d.ellipse((150, 100, 650, 500), fill=c2); d.rectangle((20, 20, 780, 580), outline=c2, width=6)
+              return im
+          img("RGB", (30, 60, 120), (240, 200, 60)).save("essai.jpg", quality=85)
+          img("RGBA", (0, 0, 0, 0), (200, 40, 40, 255)).save("essai.png")
+          img("RGB", (20, 100, 60), (250, 250, 250)).save("essai.webp")
+          fr = [img("P", 40 + 60 * i, 200) for i in range(3)]
+          fr[0].save("essai.gif", save_all=True, append_images=fr[1:], duration=300, loop=0)
+          PY
+          ls -l /tmp/media-essai
+          nohup python3 -m http.server 8803 --directory /tmp/media-essai > /tmp/media-essai.log 2>&1 &
+          cd "$GITHUB_WORKSPACE"
+          ENTITI_FAUX=1 nohup python3 entiti-pc/entiti_pc.py > /tmp/entiti-pc-duo.log 2>&1 &
+          sleep 2; curl -sI http://127.0.0.1:8803/essai.mp4 | head -1
       - name: Deux appareils virtuels reliés
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -187,6 +187,7 @@ class EcranPlusActivity : Activity() {
         setIntent(i)
         val a = i.getStringExtra("murEssai") ?: return
         i.removeExtra("murEssai")
+        if (a.startsWith("liaison-")) { LiaisonEssai.executer(a, i.getStringExtra("url") ?: ""); return }
         val m = Mur.moteur ?: return
         when (a) {
             "zoom-client" -> {

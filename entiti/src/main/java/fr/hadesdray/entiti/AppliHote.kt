@@ -33,8 +33,11 @@ interface AbonneVideo {
 }
 
 /** File d'attente bornée : si le lecteur est en retard, on jette les images différentielles et on attend la prochaine image complète. */
-class FileVideo(capacite: Int) {
+class FileVideo(private val capacite: Int) {
     private val q = ArrayBlockingQueue<PaquetVideo>(capacite)
+
+    /** De 0 (vide) à 1 (pleine) : au-delà de 0,4 le réseau ou la tablette ne suit plus tout à fait, on baisse le débit avant de perdre des images. */
+    fun remplissage(): Double = q.size.toDouble() / capacite
     @Volatile var attendreCle = true
 
     /** Faux : la file a débordé (le lecteur ou le réseau est en retard). */
@@ -64,6 +67,7 @@ class AbonneReseau(private val s: Socket) : AbonneVideo {
     override fun offrir(p: PaquetVideo) {
         if (!vivant) return
         if (!file.offrir(p)) { AppliHote.debordement(); AppliHote.demanderCle() }
+        else if (file.remplissage() > 0.4) AppliHote.ralentir()
     }
 
     private fun ecrire() {
@@ -396,6 +400,17 @@ object AppliHote {
 
     fun demanderCle() {
         try { enc?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) } catch (e: Throwable) { }
+    }
+
+    private var derniereBaisse = 0L
+
+    /** Une file commence à se remplir : le débit baisse d'un cran (au plus un cran toutes les 2,5 s) avant que des images soient perdues. */
+    fun ralentir() {
+        val now = System.currentTimeMillis()
+        if (now - derniereBaisse < 2500) return
+        derniereBaisse = now
+        if (niveauDebit < 3) Log.i(ETIQ, "appli : file qui se remplit, débit réduit (niveau " + (niveauDebit + 1) + ")")
+        debordement()
     }
 
     fun debordement() { derniereAlerte = System.currentTimeMillis(); if (niveauDebit < 3) { niveauDebit++; appliquerDebit() } }

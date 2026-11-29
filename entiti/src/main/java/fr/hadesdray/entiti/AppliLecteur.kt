@@ -113,7 +113,7 @@ class AppliLecteur(private val ctx: Context, private val hote: String, private v
         try {
             s.connect(InetSocketAddress(v.adresse, v.port), 3000)
             s.tcpNoDelay = true
-            s.soTimeout = 10000
+            s.soTimeout = 6000   // l'hôte envoie un battement toutes les 2 s : 6 s de silence, on se reconnecte (image complète demandée à l'arrivée)
             s.getOutputStream().write((JSONObject().put("t", "flux").put("id", moi).toString() + "\n").toByteArray(Charsets.UTF_8))
             s.getOutputStream().flush()
             val i = DataInputStream(BufferedInputStream(s.getInputStream(), 1 shl 16))
