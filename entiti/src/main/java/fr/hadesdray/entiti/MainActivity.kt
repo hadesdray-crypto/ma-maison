@@ -416,6 +416,29 @@ class MainActivity : Activity() {
             val p = getSharedPreferences("entiti", MODE_PRIVATE)
             saisir("Adresses (une par PC ou caméra, séparées par un espace)", p.getString("flux_manuels", "") ?: "") { p.edit().putString("flux_manuels", it.trim()).apply() }
         }
+        texte(c, "Sources réseau et applis", 18f, cAccent)
+        val srcs = (prefs.getString("mur_sources", "") ?: "").split("\n").filter { it.contains("|") }
+        for (ligne in srcs) {
+            val nom = ligne.substringBefore("|"); val adr = ligne.substringAfter("|")
+            bouton(c, "Ouvrir sur le mur : $nom") { murMasque = -1; ch.lancerVideo(adr, nom, false, false) }
+        }
+        bouton(c, "Ajouter une caméra ou un flux (adresse rtsp://, http://…)") {
+            saisir("Nom puis adresse, séparés par un espace (ex : Jardin rtsp://192.168.1.20/flux)", "") { t ->
+                val i = t.trim().lastIndexOf(' ')
+                if (i > 0) { val l = t.trim().substring(0, i).trim() + "|" + t.trim().substring(i + 1); prefs.edit().putString("mur_sources", ((prefs.getString("mur_sources", "") ?: "") + "\n" + l).trim()).apply(); accueil() }
+                else msg("Écris le nom, un espace, puis l'adresse.")
+            }
+        }
+        if (srcs.isNotEmpty()) bouton(c, "Vider la liste des sources") { prefs.edit().remove("mur_sources").apply(); accueil() }
+        bouton(c, "Lancer une appli installée sur cette tablette") {
+            val pm = packageManager
+            val l = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .filter { it.activityInfo.packageName != packageName }.sortedBy { it.loadLabel(pm).toString().lowercase() }
+            val noms = l.map { it.loadLabel(pm).toString() }.toTypedArray()
+            android.app.AlertDialog.Builder(this).setTitle("Quelle appli ?").setItems(noms) { _, i ->
+                try { startActivity(pm.getLaunchIntentForPackage(l[i].activityInfo.packageName)) } catch (e: Throwable) { msg("Impossible de lancer cette appli.") }
+            }.setNegativeButton("Annuler", null).show()
+        }
         bouton(c, "Fermer les vidéos, photos et musiques") { ch.fermerMedias() }
         bouton(c, "Bureau neuf (remet tout en place)") { murMasque = -1; ch.reinitialiserBureau() }
         val sonTous = prefs.getBoolean("mur_son_tous", false)

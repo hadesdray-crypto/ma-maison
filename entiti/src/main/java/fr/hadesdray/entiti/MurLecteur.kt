@@ -35,6 +35,8 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
     val position: Long get() = p?.currentPosition ?: 0L
     val pret: Boolean get() = p?.playbackState == Player.STATE_READY
 
+    private var forcerTcp = false
+
     fun ouvrir(adresse: String, avecSon: Boolean) {
         if (adresse == url && p != null) { volume(avecSon); return }
         liberer()
@@ -52,12 +54,19 @@ class MurLecteur(private val ctx: Context, private val texture: TextureView?, pr
                     surTaille(largeur, hauteur)
                 }
             }
+            override fun onPlayerError(e: com.google.android.exoplayer2.PlaybackException) {
+                Log.i("MaisonMur", "lecteur erreur " + e.errorCodeName)
+                if (adresse.startsWith("rtsp://", true) && !forcerTcp) { forcerTcp = true; url = ""; ouvrir(adresse, avecSon) }
+            }
             override fun onPlaybackStateChanged(etat: Int) {
                 if (etat == Player.STATE_READY) { val d = lecteur.duration; if (d > 0) duree = d }
                 termine = etat == Player.STATE_ENDED
             }
         })
-        lecteur.setMediaItem(MediaItem.fromUri(adresse))
+        if (adresse.startsWith("rtsp://", true)) {
+            // caméra ou flux RTSP : protocole dédié, par UDP puis, si le réseau le bloque, par TCP (lecteur relancé par la veille)
+            lecteur.setMediaSource(com.google.android.exoplayer2.source.rtsp.RtspMediaSource.Factory().setForceUseRtpTcp(forcerTcp).createMediaSource(MediaItem.fromUri(adresse)))
+        } else lecteur.setMediaItem(MediaItem.fromUri(adresse))
         lecteur.playWhenReady = false
         lecteur.prepare()
         p = lecteur

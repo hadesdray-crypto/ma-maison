@@ -11,8 +11,8 @@ android {
         applicationId = "fr.hadesdray.entiti"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
 
     // Même clé fixe que Ma Maison : indispensable pour que les mises à jour s'installent par-dessus
@@ -46,4 +46,5 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     // Lecteur vidéo et audio synchronisé du mur (même lecteur que Ma Maison)
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")
+    implementation("com.google.android.exoplayer:exoplayer-rtsp:2.19.1")
 }

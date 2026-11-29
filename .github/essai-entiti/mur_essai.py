@@ -171,6 +171,13 @@ def essai_chef():
     # --- fermer ---
     v5 = l.fen("video"); l.tap(v5["x"] + v5["w"] - 5, v5["y"] + 5)
     verifie(attendre_bureau(l, lambda b: not any(f["ty"] == "video" for f in b["fen"]), 8), "la croix ferme la fenêtre")
+    # --- caméra RTSP : la fenêtre s'ouvre, l'appli ne plante pas même si la caméra n'existe pas ---
+    lancer(murEssai="video", url="rtsp://10.0.2.2:8554/camera")
+    verifie(attendre_bureau(l, lambda b: any(f["ty"] == "video" and f["u"].startswith("rtsp://") for f in b["fen"]), 10), "une caméra RTSP s'ouvre dans une fenêtre du mur")
+    time.sleep(6); verifie(plantages() == "", "caméra RTSP injoignable : aucun plantage : " + plantages()[:200])
+    v6 = l.fen("video")
+    if v6: l.tap(v6["x"] + v6["w"] - 5, v6["y"] + 5)
+    attendre_bureau(l, lambda b: not any(f["ty"] == "video" for f in b["fen"]), 8)
     # --- photos ---
     lancer(murEssai="photos", url=",".join("http://10.0.2.2:8790/fichier?chemin=/tmp/pc/photos/" + n.replace(" ", "%20") for n in ["Photo rouge.png", "Photo verte.png", "Photo bleue.png"]))
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "photos" and len(f["us"]) == 3 for f in b["fen"]), 15), "diaporama de 3 photos")
