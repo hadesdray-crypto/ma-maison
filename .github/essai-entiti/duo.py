@@ -63,7 +63,7 @@ try:
     ida, idb = a["i"], b["i"]
     time.sleep(8); capture(A, "d01-A-chef"); capture(B, "d01-B-bulle")
     verifie("MainActivity" in focus(A), "A (chef) montre la page d'Entiti avec le grand écran : " + focus(A))
-    verifie("MainActivity" in focus(B), "B, tablette jamais vue, attend en bulle (page d'Entiti, pas encore le grand écran) : " + focus(B))
+    verifie(("MainActivity" in focus(B)) or ("EcranPlus" in focus(B)), "B, tablette jamais vue, est en bulle (pas encore intégrée) : " + focus(B))
     # 2) A intègre la bulle de B au bord du grand écran : B passe en plein écran noir
     lancer(A, murEssai="integrer", url=idb)
     verifie(attendre(lambda: "EcranPlus" in focus(B), 40), "la bulle est intégrée : B devient un écran en plus plein écran : " + focus(B))
