@@ -74,6 +74,9 @@ object Election {
         val ok = tous.filter { it.eligible }
         if (ok.isEmpty()) return ""
         if (cid.isNotEmpty()) ok.firstOrNull { it.id == cid }?.let { return it.id }
+        // deux tablettes qui se croient chefs en même temps (démarrées ensemble, scores proches) : on tranche sans marge, pareil partout
+        val reclame = ok.filter { it.chefVu == it.id }
+        if (reclame.size >= 2) return reclame.sortedWith(compareByDescending<Voisin> { it.score }.thenBy { it.id }).first().id
         val meilleur = ok.sortedWith(compareByDescending<Voisin> { it.score }.thenBy { it.id }).first()
         val en = ok.firstOrNull { it.id == actuel }
         if (en != null && meilleur.score <= en.score * MARGE) return en.id

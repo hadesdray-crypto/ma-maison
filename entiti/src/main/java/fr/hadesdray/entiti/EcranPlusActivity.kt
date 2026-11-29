@@ -69,6 +69,18 @@ class EcranPlusActivity : Activity() {
             true
         }
         h.addView(zone, lp)
+        // bouton rond « ≡ » toujours visible : ouvre le menu (séparer, réglages, quitter)
+        val d = resources.displayMetrics.density
+        val menu = android.widget.TextView(this)
+        menu.text = "≡"; menu.setTextColor(0xFFFFFFFF.toInt()); menu.textSize = 26f; menu.gravity = android.view.Gravity.CENTER
+        menu.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(android.graphics.Color.argb(120, 20, 24, 34)); setStroke((1 * d).toInt(), android.graphics.Color.argb(150, 255, 255, 255)) }
+        menu.contentDescription = "Menu d'Entiti"
+        menu.setOnClickListener { menuCache() }
+        menu.setOnLongClickListener { menuCache(); true }
+        val lm = FrameLayout.LayoutParams((52 * d).toInt(), (52 * d).toInt())
+        lm.gravity = android.view.Gravity.TOP or android.view.Gravity.END
+        lm.setMargins((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+        h.addView(menu, lm)
         immersif()
     }
 
@@ -96,7 +108,6 @@ class EcranPlusActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        PremierPlan.reprise(this)
         immersif()
         ui.removeCallbacks(surveille)
         ui.postDelayed(surveille, 700)
@@ -105,7 +116,6 @@ class EcranPlusActivity : Activity() {
     override fun onWindowFocusChanged(a: Boolean) { super.onWindowFocusChanged(a); if (a) immersif() }
 
     override fun onPause() {
-        PremierPlan.pause(this)
         ui.removeCallbacks(surveille)
         ui.removeCallbacks(appui)
         super.onPause()
@@ -116,8 +126,8 @@ class EcranPlusActivity : Activity() {
         super.onDestroy()
     }
 
-    @Deprecated("Pas de retour : on ne quitte ce mode que par l'appui long caché")
-    override fun onBackPressed() { }
+    @Deprecated("Retour : ouvre le menu d'Entiti, jamais un écran vide")
+    override fun onBackPressed() { menuCache() }
 }
 
 /** Au démarrage de la tablette : un « écran en plus » reprend tout seul sa place (noir, en attente du chef). */

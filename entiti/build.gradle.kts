@@ -12,7 +12,7 @@ android {
         minSdk = 23
         targetSdk = 35
         versionCode = 6
-        versionName = "1.5.0"
+        versionName = "1.4.1"
     }
 
     // Même clé fixe que Ma Maison : indispensable pour que les mises à jour s'installent par-dessus
@@ -43,7 +43,6 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
     implementation("androidx.core:core:1.13.1")
     // Lecteur vidéo et audio synchronisé du mur (même lecteur que Ma Maison)
     implementation("com.google.android.exoplayer:exoplayer-core:2.19.1")

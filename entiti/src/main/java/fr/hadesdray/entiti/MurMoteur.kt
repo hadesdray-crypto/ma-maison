@@ -59,7 +59,6 @@ class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Bool
             "mode" -> { Log.i("MaisonMur", "mode " + o.optString("m")); mode = o.optString("m", mode); surApp?.invoke(JSONObject().put("t", "mode").put("m", if (estBulle) "bulle" else mode)) }
             "quitter" -> surApp?.invoke(o)
             "reveil" -> surApp?.invoke(o)
-            "appli" -> surApp?.invoke(o)
             "plan" -> {
                 Log.i("MaisonMur", "plan : " + (o.optJSONArray("ecrans")?.length() ?: 0) + " ecran(s)")
                 val avant = boite()

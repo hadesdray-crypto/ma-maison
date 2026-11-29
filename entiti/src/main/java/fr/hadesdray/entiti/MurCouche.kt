@@ -85,18 +85,31 @@ class MurCouche(private val ctx: Context, val moteur: MurMoteur, private val fer
         lp.bottomMargin = dp(16)
         barre.visibility = View.GONE
         addView(barre, lp)
-        // petite pastille « Commandes »
-        val pastille = TextView(ctx)
-        pastille.text = "Commandes"
-        pastille.setTextColor(Color.WHITE)
-        pastille.textSize = 13f
-        pastille.setPadding(dp(12), dp(6), dp(12), dp(6))
-        pastille.background = fond(Color.argb(150, 20, 24, 34), 14)
-        pastille.setOnClickListener { ouverte = !ouverte; barre.visibility = if (ouverte) View.VISIBLE else View.GONE; majTextes() }
-        val lp2 = LayoutParams(-2, -2)
+        // bouton rond « ≡ » toujours visible : un toucher ouvre les commandes, un appui long ouvre le menu d'Entiti
+        val menu = TextView(ctx)
+        menu.text = "≡"
+        menu.setTextColor(Color.WHITE)
+        menu.textSize = 26f
+        menu.gravity = Gravity.CENTER
+        menu.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(120, 20, 24, 34)); setStroke(dp(1), Color.argb(150, 255, 255, 255)) }
+        menu.contentDescription = "Menu d'Entiti : toucher pour les commandes, appui long pour le menu"
+        menu.setOnClickListener { ouverte = !ouverte; barre.visibility = if (ouverte) View.VISIBLE else View.GONE; majTextes() }
+        menu.setOnLongClickListener { fermer(); true }
+        val lp2 = LayoutParams(dp(52), dp(52))
         lp2.gravity = Gravity.TOP or Gravity.END
         lp2.setMargins(dp(8), dp(8), dp(8), dp(8))
-        addView(pastille, lp2)
+        addView(menu, lp2)
+        val aide = TextView(ctx)
+        aide.text = "≡ : toucher pour les commandes, appui long pour le menu d'Entiti"
+        aide.setTextColor(Color.WHITE)
+        aide.textSize = 13f
+        aide.setPadding(dp(10), dp(6), dp(10), dp(6))
+        aide.background = fond(Color.argb(150, 20, 24, 34), 12)
+        val lp3 = LayoutParams(-2, -2)
+        lp3.gravity = Gravity.TOP or Gravity.END
+        lp3.setMargins(dp(8), dp(66), dp(8), dp(8))
+        addView(aide, lp3)
+        ui.postDelayed({ aide.visibility = View.GONE }, 8000)
     }
 
     private val tic = object : Runnable { override fun run() { majTextes(); ui.postDelayed(this, 500) } }
