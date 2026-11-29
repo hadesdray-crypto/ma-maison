@@ -61,14 +61,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        // Écran en plus rassemblé : plein écran noir qui attend le chef (pas de menus)
-        if (Mur.role(this) == "ecran" && Mur.mode(this) != "separer") {
-            Mur.demarrer(applicationContext)
-            LiaisonService.synchroniser(applicationContext)
-            startActivity(Intent(this, EcranPlusActivity::class.java))
-            finish()
-            return
-        }
+        Mur.migrer(applicationContext)
         hote = FrameLayout(this)
         hote.setBackgroundColor(cFond)
         setContentView(hote)
@@ -77,7 +70,8 @@ class MainActivity : Activity() {
         Mur.demarrer(applicationContext)
         LiaisonService.synchroniser(applicationContext)
         miseAJour = MiseAJour(this)
-        miseAJour.surResultat = { if (minuteur == null) accueil() }
+        miseAJour.surResultat = { accueil() }
+        Mur.surRole = { surRole() }
         brancherMur()
         accueil()
         demanderAccesUneFois()
@@ -89,6 +83,20 @@ class MainActivity : Activity() {
         super.onNewIntent(i)
         setIntent(i)
         essaiMur(i)
+    }
+
+    override fun onDestroy() {
+        Mur.surRole = null
+        super.onDestroy()
+    }
+
+    /** Le rôle de la tablette a changé (elle devient chef, ou écran en plus d'un autre chef) ou le mode a changé. */
+    private fun surRole() {
+        if (isFinishing || !::hote.isInitialized) return
+        brancherMur()
+        majMurCouche()
+        if (Mur.estEcran() && Mur.moteur?.lie == true && Mur.mode(this) != "separer") try { startActivity(Intent(this, EcranPlusActivity::class.java)) } catch (e: Throwable) { }
+        accueil()
     }
 
     override fun onResume() {
@@ -287,28 +295,43 @@ class MainActivity : Activity() {
         val role = Mur.role(this)
         texte(c, "Entiti relie tes tablettes et mêle leurs interfaces comme un seul grand écran. Ma Maison est le premier contenu accroché dedans.", 15f)
 
-        texte(c, "Rôle de cette tablette", 18f, cAccent)
+        texte(c, "Cette tablette dans le mur", 18f, cAccent)
+        val statut = texte(c, "", 15f, cTexte)
+        val voisins = texte(c, "", 14f, cGris)
+        var roleVu = Mur.chef != null
+        minuteur = object : Runnable {
+            override fun run() {
+                val ch0 = Mur.chef
+                val rl = Mur.role(this@MainActivity)
+                statut.text = (when {
+                    rl.isEmpty() -> "Cette tablette ne fait pas partie du mur."
+                    ch0 != null -> "Cette tablette est le CHEF du grand écran."
+                    Mur.moteur?.lie == true -> "Cette tablette est un écran en plus. Chef : " + (Mur.moteur?.nomChef ?: "")
+                    else -> "Recherche des autres tablettes sur le Wi-Fi… rien à saisir."
+                }) + "\nPuissance de cette tablette : " + Reunion.score +
+                    (if (Reunion.cid.isEmpty()) "\nChef choisi automatiquement : la tablette la plus puissante." else "\nChef imposé d'un geste (toucher « Chef automatique » pour revenir au choix automatique).")
+                val l = Reunion.presents()
+                voisins.text = if (rl.isEmpty()) "" else if (l.isEmpty()) "Aucune autre tablette en vue pour l'instant." else
+                    "Autres tablettes en vue :\n" + l.joinToString("\n") { "• " + it.nom + " — puissance " + it.score + (if (it.id == Reunion.chefId) " — chef" else "") + " — Wi-Fi " + it.qualite + " %" }
+                if ((Mur.chef != null) != roleVu) { roleVu = Mur.chef != null; accueil(); return }
+                ui.postDelayed(this, 1500)
+            }
+        }
+        minuteur?.run()
+        bouton(c, "Devenir le chef maintenant (un geste)") { Mur.definirRole(this, "auto"); Reunion.imposerChef(Reunion.idMoi()); msg("Cette tablette prend la main du grand écran.") }
+        bouton(c, "Chef automatique : la tablette la plus puissante") { Mur.definirRole(this, "auto"); Reunion.imposerChef(""); msg("Le chef est de nouveau choisi tout seul.") }
+        texte(c, "Réglages avancés du rôle", 15f, cGris)
         fun marque(r: String) = if (role == r) "  (choisi)" else ""
-        bouton(c, "Chef : cette tablette commande le grand écran" + marque("chef")) {
-            Mur.definirRole(this, "chef"); brancherMur(); murMasque = -1; accueil()
-        }
-        bouton(c, "Écran en plus : cette tablette montre une partie du grand écran" + marque("ecran")) {
-            AlertDialog.Builder(this).setTitle("Écran en plus")
-                .setMessage("Cette tablette passera en plein écran noir, sans menus, et attendra le chef. Pour en sortir : appui long de 5 secondes dans le coin en bas à droite (ou depuis le chef).")
-                .setPositiveButton("Continuer") { _, _ ->
-                    Mur.definirRole(this, "ecran")
-                    startActivity(Intent(this, EcranPlusActivity::class.java))
-                }
-                .setNegativeButton("Annuler", null).show()
-        }
-        bouton(c, "Aucun : cette tablette ne fait pas partie du mur" + marque("")) { Mur.definirRole(this, ""); majMurCouche(); accueil() }
+        bouton(c, "Toujours chef, même si une tablette plus puissante arrive" + marque("chef")) { Mur.definirRole(this, "chef"); murMasque = -1; accueil() }
+        bouton(c, "Toujours écran en plus, jamais chef" + marque("ecran")) { Mur.definirRole(this, "ecran"); accueil() }
+        bouton(c, "Cette tablette ne fait pas partie du mur" + marque("")) { Mur.definirRole(this, ""); majMurCouche(); accueil() }
+        if (role != "auto") bouton(c, "Rejoindre le mur : tout est automatique") { Mur.definirRole(this, "auto"); accueil() }
+        if (Mur.estEcran()) ecranEnPlus(c)
+        if (Mur.chef != null) chef(c)
 
         texte(c, "Ma Maison", 18f, cAccent)
         texte(c, if (maMaisonInstallee()) "Ma Maison est installée : elle s'ouvre en entier d'un toucher." else "Ma Maison n'est pas installée sur cette tablette.", 15f, cTexte)
         bouton(c, "Ouvrir Ma Maison complète") { ouvrirMaMaison() }
-
-        if (role == "ecran") ecranEnPlus(c)
-        if (role == "chef") chef(c)
 
         texte(c, "PC de la maison", 18f, cAccent)
         texte(c, "Entiti lit les vidéos, photos et musiques du PC de la maison (comme Ma Maison).", 14f)
@@ -335,15 +358,7 @@ class MainActivity : Activity() {
     private fun ecranEnPlus(c: LinearLayout) {
         val rassemble = Mur.mode(this) != "separer"
         texte(c, "Écran en plus", 18f, cAccent)
-        val etat = texte(c, "", 15f, cTexte)
-        minuteur = object : Runnable {
-            override fun run() {
-                etat.text = (if (Mur.moteur?.lie == true) "Relié au chef : " + (Mur.moteur?.nomChef ?: "") else "Chef introuvable pour l'instant : recherche en cours sur le Wi-Fi…") +
-                    "\nMode : " + (if (rassemble) "rassemblé (un seul grand écran)" else "séparé (chaque tablette est indépendante)")
-                ui.postDelayed(this, 1500)
-            }
-        }
-        minuteur?.run()
+        texte(c, "Mode : " + (if (rassemble) "rassemblé (un seul grand écran)" else "séparé (chaque tablette est indépendante)"), 15f, cTexte)
         val gros = bouton(c, if (rassemble) "Séparer les tablettes" else "Rassembler les tablettes") { Mur.demander(if (rassemble) "separer" else "rassembler"); msg("Demande envoyée au chef…") }
         gros.textSize = taille(20f); gros.setPadding(dp(16), dp(22), dp(16), dp(22))
         bouton(c, "Adresse du chef à la main (si la recherche ne trouve rien)") {
@@ -378,10 +393,10 @@ class MainActivity : Activity() {
         bouton(c, "Bords des tablettes : plus larges (+2 mm)") { ch.changerMarge(ch.marge + 2) }
         bouton(c, "Bords des tablettes : plus fins (−2 mm)") { ch.changerMarge(ch.marge - 2) }
         bouton(c, "Retirer l'écran choisi du plan (absent)") {
-            val e = sel(); if (e == null || e.id == "chef") msg("Choisis une tablette absente dans le plan.") else { murSel = null; ch.retirer(e.id) }
+            val e = sel(); if (e == null || e.id == ch.monId) msg("Choisis une tablette absente dans le plan.") else { murSel = null; ch.retirer(e.id) }
         }
         bouton(c, "Libérer l'écran choisi (il quitte le mode « écran en plus »)") {
-            val e = sel(); if (e == null || e.id == "chef") msg("Choisis une tablette connectée dans le plan.") else { murSel = null; ch.liberer(e.id) }
+            val e = sel(); if (e == null || e.id == ch.monId) msg("Choisis une tablette connectée dans le plan.") else { murSel = null; ch.liberer(e.id) }
         }
 
         texte(c, "Le bureau partagé", 18f, cAccent)

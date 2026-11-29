@@ -101,7 +101,7 @@ def essai_chef():
     plan = l.attendre("plan", 10, cond=lambda o: len(o["ecrans"]) == 2)
     verifie(plan is not None, "plan à 2 écrans reçu : " + str(plan and [e["nom"] for e in plan["ecrans"]]))
     if plan:
-        e = [x for x in plan["ecrans"] if x["id"] == "faux1"][0]; c = [x for x in plan["ecrans"] if x["id"] == "chef"][0]
+        e = [x for x in plan["ecrans"] if x["id"] == "faux1"][0]; c = [x for x in plan["ecrans"] if x["id"] != "faux1"][0]
         verifie(e["cx"] > c["cx"], "le nouvel écran est placé à droite du chef")
     verifie(attendre_bureau(l, lambda b: any(f["ty"] == "accueil" for f in b["fen"])), "le bureau partagé arrive avec sa fenêtre d'accueil Ma Maison")
     l.envoyer({"t": "p", "t0": 1234}); time.sleep(3); capture("c01-chef-bureau")
@@ -192,6 +192,81 @@ def essai_chef():
     time.sleep(2)
     verifie(plantages() == "", "aucun plantage : " + plantages()[:300])
 
+
+# ---------------------------------------------------------------- rôle AUTO : élection du chef, reprise, arrivée d'une tablette plus puissante
+def essai_auto():
+    adb("forward", "tcp:47912", "tcp:47912")
+    etat = {"stop": False, "liens": [], "saluts": []}
+    def fiche(): return {"t": "moi", "i": "fort01", "n": "Tablette forte (essai)", "s": 9000, "p": 47921, "e": True, "g": 0, "c": "", "k": "fort01", "r": "auto", "v": 3, "q": 90, "ok": True}
+    def servir(s):
+        l = Lien(s); threading.Thread(target=l.lire, daemon=True).start()
+        fin = time.time() + 5; o = None
+        while time.time() < fin and o is None:
+            for x in list(l.recus):
+                if x.get("t") in ("qui", "salut"): o = x; break
+            time.sleep(0.05)
+        if o is None: return
+        if o["t"] == "qui":
+            l.envoyer(fiche()); time.sleep(0.3); s.close(); return
+        etat["saluts"].append(o); etat["liens"].append(l)
+        pc = (1280 ** 2 + 800 ** 2) ** 0.5 / (7.0 * 25.4); clm = 1280 / pc
+        chef = {"id": "fort01", "nom": "Tablette forte (essai)", "w": 1280, "h": 800, "diag": 7.0, "cx": 0, "cy": 0, "rot": 0, "c": True}
+        mon = {"id": o["id"], "nom": o["nom"], "w": o["w"], "h": o["h"], "diag": o["diag"], "cx": clm / 2 + 90, "cy": 0, "rot": 0, "c": True}
+        l.envoyer({"t": "ok", "chef": "Tablette forte (essai)", "mode": "rassembler"}); l.envoyer({"t": "plan", "marge": 8.0, "ecrans": [chef, mon]})
+        l.envoyer({"t": "bureau", "b": {"fond": True, "graine": 5, "t0": int(time.monotonic() * 1000), "sv": 5, "fen": []}})
+        while not etat["stop"] and l.s.fileno() != -1: time.sleep(0.3)
+    def ecoute(port):
+        srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); srv.bind(("0.0.0.0", port)); srv.listen(8); srv.settimeout(1)
+        def boucle():
+            while not etat["stop"]:
+                try: s, _a = srv.accept()
+                except Exception: continue
+                threading.Thread(target=servir, args=(s,), daemon=True).start()
+            srv.close()
+        threading.Thread(target=boucle, daemon=True).start()
+    def qui_app():
+        try:
+            s = socket.create_connection(("127.0.0.1", 47912), 3); s.settimeout(3)
+            s.sendall(b'{"t":"qui"}\n'); r = s.makefile("r").readline(); s.close(); return json.loads(r)
+        except Exception: return None
+    def attendre_salut(n, delai):
+        fin = time.time() + delai
+        while time.time() < fin and len(etat["saluts"]) < n: time.sleep(0.3)
+        return len(etat["saluts"]) >= n
+    t0 = time.time(); ecoute(47921)
+    verifie(attendre_salut(1, 45), "la tablette trouve toute seule la plus puissante, la choisit comme chef et s'y relie (%.1f s)" % (time.time() - t0))
+    time.sleep(4); capture("a01-auto-ecran")
+    verifie("EcranPlus" in focus(), "devenue écran en plus : plein écran d'attente : " + focus())
+    me = qui_app(); verifie(me is not None and me["i"] != "fort01" and me["s"] == 500 and me["ok"] is False, "elle se présente avec sa puissance (500) et refuse d'être chef : " + str(me))
+    # le chef puissant disparaît
+    etat["stop"] = True
+    for l in etat["liens"]:
+        try: l.s.shutdown(socket.SHUT_RDWR)
+        except Exception: pass
+        try: l.s.close()
+        except Exception: pass
+    t1 = time.time(); chef_moi = False
+    while time.time() - t1 < 40:
+        r = qui_app()
+        if r and r["ok"] is True and r["k"] == r["i"]: chef_moi = True; break
+        time.sleep(1)
+    verifie(chef_moi, "le chef disparaît : la tablette reprend la main toute seule (%.1f s)" % (time.time() - t1))
+    time.sleep(3); capture("a02-auto-chef")
+    verifie("MainActivity" in focus(), "devenue chef : la page d'Entiti avec le grand écran : " + focus())
+    # un faux écran se présente à la nouvelle chef
+    s = socket.create_connection(("127.0.0.1", 47912), 5); lz = Lien(s); threading.Thread(target=lz.lire, daemon=True).start()
+    lz.envoyer({"t": "salut", "id": "faux2", "nom": "Faux écran", "w": 1024, "h": 600, "diag": 10.0, "v": 2})
+    verifie(lz.attendre("ok", 10) is not None, "la nouvelle chef accepte un écran en plus")
+    # la tablette puissante revient : elle reprend la place de chef
+    etat["stop"] = False; etat["saluts"].clear(); etat["liens"].clear(); ecoute(47921)
+    t2 = time.time()
+    verifie(attendre_salut(1, 45), "la tablette puissante revient : l'appli lui cède la place et se relie à elle (%.1f s)" % (time.time() - t2))
+    time.sleep(4); capture("a03-auto-ecran-de-nouveau")
+    me = qui_app(); verifie(me is not None and me["ok"] is False, "elle n'accepte plus d'écrans : " + str(me))
+    verifie("EcranPlus" in focus(), "repassée écran en plus : " + focus())
+    etat["stop"] = True
+    verifie(plantages() == "", "aucun plantage : " + plantages()[:300])
+
 # ---------------------------------------------------------------- rôle ÉCRAN : un faux chef envoie ses ordres à l'émulateur
 def fen(id_, ty, x, y, w, h, z, **k):
     o = {"id": id_, "ty": ty, "x": x, "y": y, "w": w, "h": h, "z": z, "ti": k.get("ti", ty), "u": "", "p0": 0, "t0": 0, "l": True, "iv": 10000, "r": False, "st": False, "ru": "", "ch": "", "pg": 0, "at": False, "in": "", "us": [], "en": []}
@@ -275,7 +350,7 @@ def essai_ecran():
     verifie(plantages() == "", "aucun plantage : " + plantages()[:300])
 
 try:
-    {"chef": essai_chef, "ecran": essai_ecran}[sys.argv[1]]()
+    {"chef": essai_chef, "ecran": essai_ecran, "auto": essai_auto}[sys.argv[1]]()
 except Exception:
     import traceback; log("EXCEPTION", traceback.format_exc()); echecs.append("exception")
 log("RESULTAT", "TOUT BON" if not echecs else "ECHECS : " + "; ".join(echecs))

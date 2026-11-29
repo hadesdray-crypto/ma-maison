@@ -28,11 +28,10 @@ class EcranPlusActivity : Activity() {
 
     private val surveille = object : Runnable {
         override fun run() {
-            // le chef a dit « Séparer » (ou ce rôle a été quitté) : on laisse la place à Ma Maison
-            if (Mur.role(this@EcranPlusActivity) != "ecran" || Mur.mode(this@EcranPlusActivity) == "separer") {
-                if (Mur.role(this@EcranPlusActivity) == "ecran") Mur.lancerSelonMode(applicationContext, "separer")
-                finish(); return
-            }
+            // le chef a dit « Séparer » (ou ce rôle a été quitté, ou cette tablette est devenue chef) : on laisse la place
+            val r = Mur.role(this@EcranPlusActivity)
+            if (r.isEmpty() || Mur.chef != null) { startActivity(Intent(this@EcranPlusActivity, MainActivity::class.java)); finish(); return }
+            if (Mur.mode(this@EcranPlusActivity) == "separer") { Mur.lancerSelonMode(applicationContext, "separer"); finish(); return }
             ui.postDelayed(this, 700)
         }
     }
@@ -42,7 +41,8 @@ class EcranPlusActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        if (Mur.role(this) != "ecran") { startActivity(Intent(this, MainActivity::class.java)); finish(); return }
+        Mur.demarrer(applicationContext)
+        if (Mur.role(this).isEmpty() || Mur.chef != null) { startActivity(Intent(this, MainActivity::class.java)); finish(); return }
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
@@ -50,7 +50,6 @@ class EcranPlusActivity : Activity() {
         h.setBackgroundColor(0xFF000000.toInt())
         setContentView(h)
         hote = h
-        Mur.demarrer(applicationContext)
         val m = Mur.moteur
         if (m != null) {
             val v = MurVue(this, m)
@@ -118,9 +117,9 @@ class EcranPlusActivity : Activity() {
 /** Au démarrage de la tablette : un « écran en plus » reprend tout seul sa place (noir, en attente du chef). */
 class MurDemarrage : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        Mur.migrer(c)
         if (Mur.role(c).isEmpty()) return
         Mur.demarrer(c)
         LiaisonService.synchroniser(c)
-        if (Mur.role(c) == "ecran") Mur.lancerSelonMode(c, Mur.mode(c))
     }
 }

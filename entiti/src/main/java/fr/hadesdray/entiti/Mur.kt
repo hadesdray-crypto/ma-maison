@@ -51,50 +51,51 @@ object Mur {
         return Triple(w, h, diag)
     }
 
-    /** Démarre ce qu'il faut selon le rôle (idempotent). */
+    /** Rôles : « auto » (la tablette trouve les autres et le chef est choisi tout seul), « chef » ou « ecran » (forcés), « » (hors du mur). */
+    fun migrer(c: Context) {
+        val p = prefs(c)
+        if (p.getBoolean("mur_v12", false)) return
+        val r = p.getString("mur_role", "") ?: ""
+        val e = p.edit().putBoolean("mur_v12", true)
+        if (r == "chef" || r == "ecran" || (r.isEmpty() && !p.getBoolean("mur_aucun", false))) e.putString("mur_role", "auto")
+        e.apply()
+    }
+
+    /** Démarre ce qu'il faut selon le rôle (idempotent) : la réunion trouve les autres tablettes et désigne le chef. */
     @Synchronized fun demarrer(c: Context) {
         val app = c.applicationContext
-        when (role(app)) {
-            "chef" -> if (chef == null) {
-                val m = MurMoteur(app, "chef", true)
-                moteur = m
-                chef = MurChef(app, m).also { it.demarrer() }
-            }
-            "ecran" -> if (client == null) {
-                val m = MurMoteur(app, idAppareil(app), false)
-                moteur = m
-                m.surApp = { o -> gererMessageApp(app, o) }
-                val cl = MurClient(app, {
-                    val t = tailleReelle(app, true)
-                    JSONObject().put("t", "salut").put("id", idAppareil(app)).put("nom", nomAppareil(app))
-                        .put("w", t.first).put("h", t.second).put("diag", t.third).put("v", 1)
-                }, { o -> m.recevoir(o) }, { ok -> m.lie = ok }, m.horloge)
-                client = cl
-                cl.demarrer()
-            }
-        }
+        migrer(app)
+        if (role(app).isNotEmpty()) Reunion.demarrer(app)
     }
 
     @Synchronized fun arreter() {
-        try { chef?.arreter() } catch (e: Throwable) { }
-        try { client?.arreter() } catch (e: Throwable) { }
+        Reunion.arreter()
         chef = null; client = null; moteur = null
     }
 
-    /** Choix du rôle dans Réglages > Mur d'écrans : "chef", "ecran" ou "" (tablette hors du mur). */
+    /** Cette tablette est un écran en plus (pas le chef) du mur actuellement rassemblé. */
+    fun estEcran(): Boolean = chef == null && client != null
+
+    /** Le rôle réel a changé (chef <-> écran) : les pages ouvertes se mettent à jour. */
+    @Volatile var surRole: (() -> Unit)? = null
+    fun signalerRole() { ui.post { try { surRole?.invoke() } catch (e: Throwable) { } } }
+
+    /** Choix du rôle : « auto », « chef », « ecran » ou « » (tablette hors du mur). */
     fun definirRole(c: Context, r: String) {
         val app = c.applicationContext
+        if (role(app) == r && (r.isEmpty() || Reunion.enMarche)) return
         arreter()
-        prefs(app).edit().putString("mur_role", r).putString("mur_mode", "rassembler").apply()
+        prefs(app).edit().putString("mur_role", r).putBoolean("mur_aucun", r.isEmpty()).putString("mur_mode", "rassembler").apply()
         if (r.isNotEmpty()) demarrer(app)
         LiaisonService.synchroniser(app)
+        signalerRole()
     }
 
     // ----- écran en plus : ordres du chef -----
 
-    private fun gererMessageApp(c: Context, o: JSONObject) {
+    fun gererMessageApp(c: Context, o: JSONObject) {
         when (o.optString("t")) {
-            "ok", "mode" -> appliquerMode(c, o.optString(if (o.optString("t") == "ok") "mode" else "m", "rassembler"))
+            "ok", "mode" -> { appliquerMode(c, o.optString(if (o.optString("t") == "ok") "mode" else "m", "rassembler")); signalerRole() }
             "quitter" -> quitterRole(c)
         }
     }
@@ -116,7 +117,7 @@ object Mur {
     fun quitterRole(c: Context) {
         val app = c.applicationContext
         arreter()
-        prefs(app).edit().putString("mur_role", "").putString("mur_mode", "rassembler").apply()
+        prefs(app).edit().putString("mur_role", "").putBoolean("mur_aucun", true).putString("mur_mode", "rassembler").apply()
         LiaisonService.synchroniser(app)
         try { app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("retourAccueil", true)) } catch (e: Throwable) { }
     }
@@ -140,13 +141,13 @@ object Mur {
  * Le chef : garde le plan et l'état unique du bureau (fenêtres, positions, lecture) ; tout ce qu'il décide est envoyé à tous (lui compris).
  * Les touchers de n'importe quel écran arrivent ici ; chaque tablette redessine le bureau localement.
  */
-class MurChef(private val ctx: Context, val moteur: MurMoteur) {
+class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: MurServeur) {
     private val prefs = ctx.getSharedPreferences("entiti", Context.MODE_PRIVATE)
     private val ui = Handler(Looper.getMainLooper())
     private val passerelle = Passerelle(ctx)
     val plan: MutableList<EcranMur> = ArrayList()
     var marge = prefs.getFloat("mur_marge", 8f).toDouble()
-    var mode = prefs.getString("mur_mode_chef", "rassembler") ?: "rassembler"
+    var mode = moteur.mode
         private set
     var bureau: Bureau? = null
         private set
@@ -157,21 +158,34 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
     private val piles = HashMap<Int, ArrayList<String>>()
     private val avantPlein = HashMap<Int, DoubleArray>()
     var surChangement: (() -> Unit)? = null
-    private val srv = MurServeur(ctx, Mur.nomAppareil(ctx),
-        { l, o -> ui.post { message(l, o) } }, { l, o -> ui.post { arrivee(l, o) } }, { _ -> ui.post { diffuserPlan() } })
+    val monId: String = Mur.idAppareil(ctx)
+    @Volatile private var vivant = false
 
+    /** Le chef reprend le plan connu (le sien, ou le dernier reçu de l'ancien chef : chaque tablette en garde une copie). */
     fun demarrer() {
-        val sauve = try { MurGeo.planDepuisJson(JSONArray(prefs.getString("mur_plan", "[]"))) } catch (e: Exception) { ArrayList() }
-        plan.clear(); plan.addAll(sauve)
+        vivant = true
+        val sauve: MutableList<EcranMur> = if (moteur.plan.isNotEmpty()) ArrayList(moteur.plan)
+            else try { MurGeo.planDepuisJson(JSONArray(prefs.getString("mur_plan", "[]"))) } catch (e: Exception) { ArrayList() }
+        plan.clear(); plan.addAll(sauve.filter { it.id != "chef" })
         majTailleChef(false)
-        for (e in plan) e.connecte = e.id == "chef"
+        for (e in plan) e.connecte = e.id == monId
         moteur.mode = mode
-        srv.demarrer()
+        srv.surMessage = { l, o -> ui.post { if (vivant) message(l, o) } }
+        srv.surArrivee = { l, o -> ui.post { if (vivant) arrivee(l, o) } }
+        srv.surDepart = { _ -> ui.post { if (vivant) diffuserPlan() } }
+        srv.accepte = true
         diffuserPlan()
         if (mode == "rassembler") ouvrirBureau()
     }
 
-    fun arreter() { srv.arreter() }
+    /** Le chef cède sa place (une tablette plus puissante arrive) : les écrans en plus se reconnectent au nouveau chef. */
+    fun arreter() {
+        vivant = false
+        srv.accepte = false
+        srv.surMessage = { _, _ -> }; srv.surArrivee = { _, _ -> }; srv.surDepart = { }
+        srv.fermerLiaisons()
+        surChangement = null
+    }
 
     fun connectes(): Set<String> = srv.connectes()
     fun portTcp(): Int = srv.port
@@ -179,9 +193,13 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
     /** La taille de l'écran du chef peut changer (rotation) : le plan est mis à jour. */
     fun majTailleChef(diffuser: Boolean = true) {
         val t = Mur.tailleReelle(ctx, false)
-        val e = plan.firstOrNull { it.id == "chef" }
-        if (e == null) plan.add(0, EcranMur("chef", "Chef (" + Mur.nomAppareil(ctx) + ")", t.first, t.second, t.third, 0.0, 0.0, 0, true))
-        else { e.wPx = t.first; e.hPx = t.second }
+        val e = plan.firstOrNull { it.id == monId }
+        if (e == null) {
+            val droite = plan.maxOfOrNull { it.externe(marge)[2] }
+            val n = EcranMur(monId, Mur.nomAppareil(ctx), t.first, t.second, t.third, 0.0, 0.0, 0, true)
+            if (droite != null) { n.cx = droite + 20.0 + n.largeurMm / 2 + marge }
+            plan.add(0, n)
+        } else { e.nom = Mur.nomAppareil(ctx); e.wPx = t.first; e.hPx = t.second }
         if (diffuser) diffuserPlan()
     }
 
@@ -189,7 +207,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
         prefs.edit().putString("mur_plan", MurGeo.planVersJson(plan).toString()).putFloat("mur_marge", marge.toFloat()).apply()
     }
 
-    private fun marquer() { val c = srv.connectes(); for (e in plan) e.connecte = e.id == "chef" || c.contains(e.id) }
+    private fun marquer() { val c = srv.connectes(); for (e in plan) e.connecte = e.id == monId || c.contains(e.id) }
 
     private fun messagePlan(): JSONObject {
         marquer()
@@ -216,13 +234,13 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
             val droite = plan.maxOfOrNull { it.externe(marge)[2] } ?: 0.0
             e = EcranMur(id, s.optString("nom", "Tablette"), s.optInt("w", 1280), s.optInt("h", 800), s.optDouble("diag", 7.0), 0.0, 0.0, 0, true)
             e.cx = droite + 20.0 + e.largeurMm / 2 + marge
-            e.cy = plan.firstOrNull { it.id == "chef" }?.cy ?: 0.0
+            e.cy = plan.firstOrNull { it.id == monId }?.cy ?: 0.0
             plan.add(e)
         } else {
             e.nom = s.optString("nom", e.nom); e.wPx = s.optInt("w", e.wPx); e.hPx = s.optInt("h", e.hPx)
         }
         e.connecte = true
-        l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode))
+        l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode).put("cid", monId))
         l.envoyer(messagePlan())
         bureau?.let { b ->
             l.envoyer(JSONObject().put("t", "bureau").put("b", b.versJson()))
@@ -591,6 +609,6 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur) {
     fun tourner(id: String) { plan.firstOrNull { it.id == id }?.let { it.rot = (it.rot + 90) % 360 }; diffuserPlan() }
     fun tailleReelle(id: String, diag: Double) { plan.firstOrNull { it.id == id }?.let { it.diag = diag.coerceIn(3.0, 32.0) }; diffuserPlan() }
     fun changerMarge(m: Double) { marge = m.coerceIn(0.0, 40.0); diffuserPlan() }
-    fun retirer(id: String) { if (id != "chef") { plan.removeAll { it.id == id }; diffuserPlan() } }
-    fun liberer(id: String) { if (id != "chef") { srv.envoyerA(id, JSONObject().put("t", "quitter")); plan.removeAll { it.id == id }; diffuserPlan() } }
+    fun retirer(id: String) { if (id != monId) { plan.removeAll { it.id == id }; diffuserPlan() } }
+    fun liberer(id: String) { if (id != monId) { srv.envoyerA(id, JSONObject().put("t", "quitter")); plan.removeAll { it.id == id }; diffuserPlan() } }
 }

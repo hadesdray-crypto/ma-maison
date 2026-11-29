@@ -10,6 +10,7 @@ prefs() {
 cat > entiti-prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
+    <boolean name="mur_v12" value="true" />
     <string name="passerelle_manuelle">10.0.2.2</string>
 $1
 </map>
@@ -49,4 +50,16 @@ adb shell dumpsys window | grep mCurrentFocus > mur-ecran-redemarrage.txt
 adb shell input swipe $((W-40)) $((H-40)) $((W-40)) $((H-40)) 5600; sleep 2
 adb exec-out screencap -p > m05-appui-long.png
 adb shell "run-as $PKG grep mur_ shared_prefs/entiti.xml" > mur-prefs-final.txt 2>&1
+# ===== 3) rôle AUTO : une tablette plus puissante apparaît, disparaît, revient (adresse saisie une seule fois pour l'essai) =====
+prefs '    <string name="mur_role">auto</string>
+    <int name="mur_score_force" value="500" />
+    <string name="mur_pairs_manuels">10.0.2.2:47921</string>'
+adb logcat -c
+python3 ../.github/essai-entiti/mur_essai.py auto > mur-auto-sortie.txt 2>&1 &
+PAU=$!
+sleep 1
+adb shell am start -n $PKG/.MainActivity
+wait $PAU || true
+adb logcat -d -s MaisonMur:I > mur-auto-logcat.txt 2>&1
+adb logcat -d | grep -c "FATAL" > fatal-auto.txt || true
 adb shell settings put system accelerometer_rotation 1

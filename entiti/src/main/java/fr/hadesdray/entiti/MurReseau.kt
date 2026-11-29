@@ -37,6 +37,11 @@ class LiaisonMur(val socket: Socket) {
         return true
     }
 
+    /** Écriture immédiate (réponses courtes d'annuaire, avant fermeture de la liaison). */
+    fun ecrireDirect(o: JSONObject) {
+        try { synchronized(ecrit) { ecrit.write(o.toString()); ecrit.write("\n"); ecrit.flush() } } catch (e: Exception) { }
+    }
+
     fun fermer() {
         vivant = false
         try { socket.close() } catch (e: Exception) { }
@@ -73,28 +78,26 @@ object MurProto {
 }
 
 /**
- * Côté chef : accepte les écrans en plus (TCP), répond à leurs appels de découverte (UDP) et s'annonce (NSD/mDNS).
+ * Serveur de liaison TCP de la tablette : toujours à l'écoute (annuaire « qui es-tu ? »), n'accepte les écrans en plus que
+ * lorsque cette tablette est le chef. La découverte (UDP, NSD, balayage) est dans Reunion.
  */
-class MurServeur(private val ctx: Context, private val nom: String,
-                 private val surMessage: (LiaisonMur, JSONObject) -> Unit,
-                 private val surArrivee: (LiaisonMur, JSONObject) -> Unit,
-                 private val surDepart: (LiaisonMur) -> Unit) {
+class MurServeur(private val ctx: Context) {
     private val liaisons = ConcurrentHashMap<String, LiaisonMur>()
     @Volatile private var actif = false
+    @Volatile var accepte = false
     @Volatile var port = MurProto.PORT_TCP
         private set
+    @Volatile var surMessage: (LiaisonMur, JSONObject) -> Unit = { _, _ -> }
+    @Volatile var surArrivee: (LiaisonMur, JSONObject) -> Unit = { _, _ -> }
+    @Volatile var surDepart: (LiaisonMur) -> Unit = { }
+    @Volatile var infoMoi: () -> JSONObject = { JSONObject() }
     private var serveur: ServerSocket? = null
-    private var udp: DatagramSocket? = null
-    private var verrou: WifiManager.MulticastLock? = null
-    private var nsd: NsdManager? = null
-    private var nsdEcouteur: NsdManager.RegistrationListener? = null
 
     fun connectes(): Set<String> = liaisons.filterValues { it.vivant }.keys
 
     fun demarrer() {
         if (actif) return
         actif = true
-        verrou = MurProto.verrouMulticast(ctx)
         try {
             val s = try { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(MurProto.PORT_TCP)) } }
             catch (e: Exception) { ServerSocket(0) }
@@ -102,18 +105,17 @@ class MurServeur(private val ctx: Context, private val nom: String,
             port = s.localPort
         } catch (e: Exception) { actif = false; return }
         Thread({ accepter() }, "mur-accept").apply { isDaemon = true }.start()
-        Thread({ repondreUdp() }, "mur-udp").apply { isDaemon = true }.start()
-        annoncer()
     }
 
     fun arreter() {
         actif = false
         try { serveur?.close() } catch (e: Exception) { }
-        try { udp?.close() } catch (e: Exception) { }
+        fermerLiaisons()
+    }
+
+    fun fermerLiaisons() {
         for (l in liaisons.values) l.fermer()
         liaisons.clear()
-        try { nsdEcouteur?.let { nsd?.unregisterService(it) } } catch (e: Exception) { }
-        try { verrou?.release() } catch (e: Exception) { }
     }
 
     fun envoyerA(id: String, o: JSONObject) { liaisons[id]?.envoyer(o) }
@@ -137,7 +139,9 @@ class MurServeur(private val ctx: Context, private val nom: String,
                 val ligne = lecteur.readLine() ?: break
                 val o = try { JSONObject(ligne) } catch (e: Exception) { continue }
                 when (o.optString("t")) {
+                    "qui" -> { l.ecrireDirect(infoMoi().put("t", "moi").put("ok", accepte)); break }
                     "salut" -> {
+                        if (!accepte) { l.ecrireDirect(JSONObject().put("t", "pas-chef")); break }
                         val id = o.optString("id")
                         if (id.isEmpty()) continue
                         l.id = id
@@ -154,60 +158,20 @@ class MurServeur(private val ctx: Context, private val nom: String,
             if (l.id.isNotEmpty() && liaisons.remove(l.id, l)) surDepart(l)
         }
     }
-
-    private fun repondreUdp() {
-        try {
-            val d = DatagramSocket(null)
-            d.reuseAddress = true
-            d.bind(InetSocketAddress(MurProto.PORT_UDP))
-            d.broadcast = true
-            udp = d
-            val buf = ByteArray(256)
-            while (actif) {
-                val p = DatagramPacket(buf, buf.size)
-                d.receive(p)
-                val t = String(p.data, 0, p.length, Charsets.UTF_8)
-                if (t.startsWith("MM-MUR?")) {
-                    val r = ("MM-MUR!|$port|$nom").toByteArray(Charsets.UTF_8)
-                    d.send(DatagramPacket(r, r.size, p.address, p.port))
-                }
-            }
-        } catch (e: Exception) { }
-    }
-
-    private fun annoncer() {
-        try {
-            val m = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as NsdManager
-            nsd = m
-            val info = NsdServiceInfo()
-            info.serviceName = "MaMaisonMur"
-            info.serviceType = MurProto.SERVICE
-            info.port = port
-            val ec = object : NsdManager.RegistrationListener {
-                override fun onServiceRegistered(i: NsdServiceInfo) {}
-                override fun onRegistrationFailed(i: NsdServiceInfo, c: Int) {}
-                override fun onServiceUnregistered(i: NsdServiceInfo) {}
-                override fun onUnregistrationFailed(i: NsdServiceInfo, c: Int) {}
-            }
-            nsdEcouteur = ec
-            m.registerService(info, NsdManager.PROTOCOL_DNS_SD, ec)
-        } catch (e: Throwable) { }
-    }
 }
 
 /**
- * Côté écran en plus : cherche le chef tout seul (adresse retenue, UDP, NSD), se connecte, se reconnecte après chaque coupure.
+ * Côté écran en plus : se connecte au chef que lui désigne la réunion (adresse fournie), se reconnecte après chaque coupure.
  */
 class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
                 private val surMessage: (JSONObject) -> Unit,
                 private val surEtat: (Boolean) -> Unit,
-                private val horloge: EstimHorloge) {
+                private val horloge: EstimHorloge,
+                private val fournisseur: () -> Pair<String, Int>?) {
     @Volatile private var actif = false
     @Volatile private var liaison: LiaisonMur? = null
-    @Volatile private var nsdTrouve: Pair<String, Int>? = null
-    private var verrou: WifiManager.MulticastLock? = null
-    private var nsd: NsdManager? = null
-    private var nsdEcoute: NsdManager.DiscoveryListener? = null
+    @Volatile var adresseCourante: Pair<String, Int>? = null
+        private set
     private val prefs = ctx.getSharedPreferences("entiti", Context.MODE_PRIVATE)
 
     val connecte: Boolean get() = liaison?.vivant == true
@@ -217,22 +181,21 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
     fun demarrer() {
         if (actif) return
         actif = true
-        verrou = MurProto.verrouMulticast(ctx)
-        chercherNsd()
         Thread({ boucle() }, "mur-client").apply { isDaemon = true }.start()
     }
 
     fun arreter() {
         actif = false
         liaison?.fermer()
-        try { nsdEcoute?.let { nsd?.stopServiceDiscovery(it) } } catch (e: Exception) { }
-        try { verrou?.release() } catch (e: Exception) { }
     }
+
+    /** Coupe la liaison actuelle (le chef a changé) : la boucle se reconnecte à la bonne adresse. */
+    fun couper() { liaison?.fermer() }
 
     private fun boucle() {
         while (actif) {
-            val adr = trouver()
-            if (adr == null) { dormir(1200); continue }
+            val adr = fournisseur()
+            if (adr == null || !joignable(adr, 1500)) { dormir(1000); continue }
             var s: Socket? = null
             try {
                 s = Socket()
@@ -241,6 +204,7 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
                 s.soTimeout = 12000
                 val l = LiaisonMur(s)
                 liaison = l
+                adresseCourante = adr
                 horloge.reinitialiser()
                 l.envoyer(salut())
                 prefs.edit().putString("mur_chef_derniere", adr.first + ":" + adr.second).apply()
@@ -263,6 +227,7 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
             } finally {
                 liaison?.fermer()
                 liaison = null
+                adresseCourante = null
                 try { s?.close() } catch (e: Exception) { }
                 surEtat(false)
             }
@@ -272,66 +237,8 @@ class MurClient(private val ctx: Context, private val salut: () -> JSONObject,
 
     private fun dormir(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) { } }
 
-    private fun lireAdresse(t: String?): Pair<String, Int>? {
-        if (t.isNullOrBlank()) return null
-        val p = t.trim().removePrefix("http://").split(":")
-        val port = p.getOrNull(1)?.toIntOrNull() ?: MurProto.PORT_TCP
-        return Pair(p[0], port)
-    }
-
     private fun joignable(a: Pair<String, Int>, ms: Int): Boolean = try {
         Socket().use { it.connect(InetSocketAddress(a.first, a.second), ms) }
         true
     } catch (e: Exception) { false }
-
-    /** Adresse du chef : réglage manuel, adresse déjà connue, NSD, puis appel en diffusion UDP. */
-    private fun trouver(): Pair<String, Int>? {
-        lireAdresse(prefs.getString("mur_chef_adresse", null))?.let { if (joignable(it, 1500)) return it }
-        nsdTrouve?.let { if (joignable(it, 1500)) return it }
-        lireAdresse(prefs.getString("mur_chef_derniere", null))?.let { if (joignable(it, 1000)) return it }
-        try {
-            val d = DatagramSocket()
-            d.broadcast = true
-            d.soTimeout = 1500
-            val q = "MM-MUR?".toByteArray(Charsets.UTF_8)
-            for (a in MurProto.diffusions(ctx)) try { d.send(DatagramPacket(q, q.size, a, MurProto.PORT_UDP)) } catch (e: Exception) { }
-            val buf = ByteArray(256)
-            val fin = SystemClock.elapsedRealtime() + 1500
-            while (SystemClock.elapsedRealtime() < fin) {
-                val p = DatagramPacket(buf, buf.size)
-                try { d.receive(p) } catch (e: Exception) { break }
-                val t = String(p.data, 0, p.length, Charsets.UTF_8).split("|")
-                if (t.size >= 2 && t[0] == "MM-MUR!") { d.close(); return Pair(p.address.hostAddress ?: continue, t[1].toIntOrNull() ?: MurProto.PORT_TCP) }
-            }
-            d.close()
-        } catch (e: Exception) { }
-        return null
-    }
-
-    private fun chercherNsd() {
-        try {
-            val m = ctx.applicationContext.getSystemService(Context.NSD_SERVICE) as NsdManager
-            nsd = m
-            val ec = object : NsdManager.DiscoveryListener {
-                override fun onStartDiscoveryFailed(t: String, c: Int) {}
-                override fun onStopDiscoveryFailed(t: String, c: Int) {}
-                override fun onDiscoveryStarted(t: String) {}
-                override fun onDiscoveryStopped(t: String) {}
-                override fun onServiceLost(i: NsdServiceInfo) { nsdTrouve = null }
-                override fun onServiceFound(i: NsdServiceInfo) {
-                    try {
-                        m.resolveService(i, object : NsdManager.ResolveListener {
-                            override fun onResolveFailed(x: NsdServiceInfo, c: Int) {}
-                            override fun onServiceResolved(x: NsdServiceInfo) {
-                                val h = x.host?.hostAddress ?: return
-                                nsdTrouve = Pair(h, x.port)
-                            }
-                        })
-                    } catch (e: Throwable) { }
-                }
-            }
-            nsdEcoute = ec
-            m.discoverServices(MurProto.SERVICE, NsdManager.PROTOCOL_DNS_SD, ec)
-        } catch (e: Throwable) { }
-    }
 }

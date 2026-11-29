@@ -12,7 +12,7 @@ import org.json.JSONObject
  * Le chef tient l'état unique du bureau ; chaque tablette le dessine localement (pas de flux vidéo d'écran).
  * Tout est modifié sur le fil de l'écran ; les messages arrivent de n'importe quel fil par recevoir().
  */
-class MurMoteur(val ctx: Context, var monId: String, val estChef: Boolean) {
+class MurMoteur(val ctx: Context, var monId: String, @Volatile var estChef: Boolean) {
     private val ui = Handler(Looper.getMainLooper())
     val horloge = EstimHorloge()
     var plan: MutableList<EcranMur> = ArrayList()
@@ -51,6 +51,8 @@ class MurMoteur(val ctx: Context, var monId: String, val estChef: Boolean) {
                 val avant = boite()
                 marge = o.optDouble("marge", marge)
                 plan = MurGeo.planDepuisJson(o.optJSONArray("ecrans"))
+                // chaque tablette garde une copie du plan : si le chef disparaît, le suivant reprend la même disposition
+                try { ctx.getSharedPreferences("entiti", Context.MODE_PRIVATE).edit().putString("mur_plan", MurGeo.planVersJson(plan).toString()).putFloat("mur_marge", marge.toFloat()).apply() } catch (e: Throwable) { }
                 val apres = boite()
                 if (sim != null && (Math.abs(avant[0] - apres[0]) > 0.5 || Math.abs(avant[2] - apres[2]) > 0.5 || Math.abs(avant[1] - apres[1]) > 0.5 || Math.abs(avant[3] - apres[3]) > 0.5)) sim = creerSim()
                 surPlan?.invoke()

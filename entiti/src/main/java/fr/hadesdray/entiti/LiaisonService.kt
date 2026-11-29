@@ -22,6 +22,7 @@ class LiaisonService : Service() {
             val app = c.applicationContext
             val i = Intent(app, LiaisonService::class.java)
             try {
+                Mur.migrer(app)
                 if (Mur.role(app).isEmpty()) app.stopService(i)
                 else if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(i) else app.startService(i)
             } catch (e: Throwable) { }
@@ -31,9 +32,10 @@ class LiaisonService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        Mur.migrer(applicationContext)
         if (Mur.role(this).isEmpty()) { stopSelf(); return START_NOT_STICKY }
         Mur.demarrer(applicationContext)
-        val role = if (Mur.role(this) == "chef") "chef du mur d'écrans" else "écran en plus"
+        val role = if (Mur.chef != null) "chef du mur d'écrans" else "écran en plus"
         val n: Notification = if (Build.VERSION.SDK_INT >= 26) {
             val m = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             m.createNotificationChannel(NotificationChannel(CANAL, "Liaison du mur d'écrans", NotificationManager.IMPORTANCE_MIN))
