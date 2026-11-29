@@ -11,8 +11,8 @@ android {
         applicationId = "fr.hadesdray.entiti"
         minSdk = 23
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.6.0"
+        versionCode = (project.findProperty("codeEssai") as String?)?.toInt() ?: 9
+        versionName = (project.findProperty("nomEssai") as String?) ?: "1.6.0"
     }
 
     // Même clé fixe que Ma Maison : indispensable pour que les mises à jour s'installent par-dessus

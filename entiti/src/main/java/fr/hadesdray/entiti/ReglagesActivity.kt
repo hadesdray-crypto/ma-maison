@@ -173,7 +173,14 @@ class ReglagesActivity : Activity() {
 
         // ----- diagnostic à distance -----
         texte(c, "Diagnostic à distance (réseau local)", 18f, cAccent)
-        texte(c, "Depuis le PC, dans un navigateur : http://" + Diagnostic.adresseIp() + ":" + Diagnostic.PORT + "/etat?code=" + Diagnostic.code(this) + "\nAutres pages : /journal, /relancer (ajouter &dur=1 pour relancer toute l'appli), /zoom1. Code : " + Diagnostic.code(this), 14f)
+        texte(c, "Depuis le PC, dans un navigateur : http://" + Diagnostic.adresseIp() + ":" + Diagnostic.PORT + "/etat?code=" + Diagnostic.code(this) + "\nAutres pages : /journal, /relancer (ajouter &dur=1 pour relancer toute l'appli), /zoom1, /autotest (état : autotest, réparations, mise à jour). Code : " + Diagnostic.code(this), 14f)
+
+        // ----- page État -----
+        texte(c, "État de cette tablette", 18f, cAccent)
+        texte(c, Suivi.texte(this), 14f)
+        bouton(c, "Lancer un autotest maintenant") { Autotest.lancer(this); msg("Autotest lancé : rouvre la page dans quelques secondes."); }
+        bouton(c, "Chercher une mise à jour maintenant") { AutoMaj.verifier(this, true); msg("Vérification lancée.") }
+        if (AutoMaj.enAttente(this)) bouton(c, "Installer la mise à jour prête") { AutoMaj.proposer(this) }
 
         // ----- zone abîmée de cette tablette -----
         texte(c, "Zone abîmée de cette tablette", 18f, cAccent)

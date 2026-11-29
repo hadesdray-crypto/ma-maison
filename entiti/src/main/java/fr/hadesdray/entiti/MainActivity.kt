@@ -193,6 +193,8 @@ class MainActivity : Activity() {
     /** Commandes pour les essais automatiques (adb). */
     private fun essaiMur(i: Intent?) {
         val a = i?.getStringExtra("murEssai") ?: return
+        if (a == "maj") { i.removeExtra("murEssai"); AutoMaj.verifier(applicationContext, true); return }
+        if (a == "autotest") { i.removeExtra("murEssai"); Autotest.lancer(applicationContext); return }
         val ch = Mur.chef ?: return
         i.removeExtra("murEssai")
         val u = i.getStringExtra("url") ?: ""
@@ -212,7 +214,6 @@ class MainActivity : Activity() {
             "zoom" -> ch.fixerZoom(u.toDoubleOrNull() ?: 1.0, 0.0, 0.0)
             "pince2", "trait", "glisser-rect", "peche", "tap-circuit" -> ch.essaiGestes(a, u)
             "scene" -> ch.fixerScene(u)
-            "maj" -> AutoMaj.verifier(applicationContext)
             "theme" -> ch.hubClient(ch.monId, org.json.JSONObject().put("a", "theme").put("v", u))
             "hub-prof" -> ch.hubClient(ch.monId, org.json.JSONObject().put("a", "prof").put("v", u.toDoubleOrNull() ?: 0.0))
             // essais : ouvrir une appli (url = paquet, hote = tablette, par défaut le chef), liste des applis, fenêtre posée à un endroit du mur

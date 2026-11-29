@@ -33,6 +33,10 @@ jobs:
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/entiti-arm64.apk
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/entiti-arm32.apk
           cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-x86_64.apk
+          # version précédente (code 8) pour l'essai réel de mise à jour
+          gradle :entiti:assembleDebug -PcodeEssai=8 -PnomEssai=1.5.9 --no-daemon --console=plain > fabrication-precedente.txt 2>&1 || true
+          cp entiti/build/outputs/apk/debug/entiti-debug.apk sortie/essai-precedent-x86_64.apk
+          cp fabrication-precedente.txt sortie/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -105,12 +109,13 @@ jobs:
             adb shell am start -n fr.hadesdray.entiti/.MainActivity
             sleep 25
             sh ../.github/essai-entiti/scenario.sh > pilote.txt 2>&1 || true
+            sh ../.github/essai-entiti/maj.sh > maj-pilote.txt 2>&1 || true
             adb logcat -d -s AndroidRuntime:E > plantages.txt || true
             adb shell dumpsys gfxinfo fr.hadesdray.entiti | head -40 > fluidite.txt || true
       - name: Ranger les résultats
         if: always()
         run: |
-          cd sortie && rm -f *.apk essai.mp4 Essai*
+          cd sortie && rm -f *.apk srv/*.apk essai.mp4 Essai*
           git init -q && git checkout -q -b resultat-entiti-${{ matrix.nom }}
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git add -A && git commit -qm "Essai Entiti ${{ matrix.nom }}" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-entiti-${{ matrix.nom }}
@@ -145,7 +150,7 @@ jobs:
       - name: Ranger les résultats
         if: always()
         run: |
-          cd sortie && rm -f *.apk essai.mp4 Essai*
+          cd sortie && rm -f *.apk srv/*.apk essai.mp4 Essai*
           git init -q && git checkout -q -b resultat-entiti-duo
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git add -A && git commit -qm "Essai Entiti duo" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-entiti-duo
@@ -191,8 +196,15 @@ jobs:
         run: |
           cp sortie/entiti-arm64.apk entiti-arm64.apk
           cp sortie/entiti-arm32.apk entiti-arm32.apk
+          python3 - <<'PY'
+          import hashlib, json
+          d = open('entiti-arm32.apk', 'rb').read()
+          o = json.load(open('entiti-version.json', encoding='utf-8'))
+          o['taille'] = len(d); o['sha256'] = hashlib.sha256(d).hexdigest()
+          json.dump(o, open('entiti-version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          PY
           git config user.name fabrication && git config user.email fabrication@users.noreply.github.com
           cp pc/entiti-pc.exe entiti-pc/entiti-pc.exe
-          git add entiti-arm64.apk entiti-arm32.apk entiti-pc/entiti-pc.exe
+          git add entiti-arm64.apk entiti-arm32.apk entiti-version.json entiti-pc/entiti-pc.exe
           git commit -qm "Entiti $(grep -o '"nom": *"[^"]*"' entiti-version.json | cut -d'"' -f4) : fichiers d'installation"
           git push origin HEAD:main

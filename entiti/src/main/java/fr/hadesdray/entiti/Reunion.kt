@@ -515,7 +515,7 @@ object Reunion {
             val c = MurClient(a, {
                 val t = Mur.tailleReelle(a, true)
                 JSONObject().put("t", "salut").put("id", Mur.idAppareil(a)).put("nom", Mur.nomAppareil(a))
-                    .put("w", t.first).put("h", t.second).put("diag", t.third).put("v", 2)
+                    .put("w", t.first).put("h", t.second).put("diag", t.third).put("v", 2).put("vc", MiseAJour.installee(a))
             }, { o -> m.recevoir(o) }, { ok -> m.lie = ok }, m.horloge, { adresseChef() }, { Sante.rapport(a, m, Mur.client?.rtt ?: 0L) })
             Mur.client = c
             c.demarrer()

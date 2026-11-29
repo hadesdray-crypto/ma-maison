@@ -122,6 +122,7 @@ object Mur {
             "ok", "mode" -> { appliquerMode(c, o.optString(if (o.optString("t") == "ok") "mode" else "m", "rassembler")); signalerRole() }
             "quitter" -> quitterRole(c)
             "reveil" -> reveiller(c)
+            "maj" -> { Log.i("EntitiMaj", "le chef signale une version plus récente"); AutoMaj.verifier(c, true) }
             "appli" -> AppliHote.ordre(c, o)
         }
     }
@@ -176,6 +177,8 @@ object Mur {
     }
 
     /** Une tablette en veille reçoit « réveil » du chef : elle ouvre la page qui correspond à son état (grand écran, Ma Maison, bulle). */
+    fun rouvrirMur(c: Context) { lancerSelonMode(c, if (moteur?.estBulle == true) "bulle" else mode(c)) }
+
     private fun reveiller(c: Context) {
         if (!prefs(c).getBoolean("mur_reveil", true) || reveilSuspendu()) return
         val m = moteur
@@ -330,6 +333,7 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
         e.connecte = true
         l.envoyer(JSONObject().put("t", "ok").put("chef", Mur.nomAppareil(ctx)).put("mode", mode).put("cid", monId).put("b", e.detache))
         l.envoyer(messagePlan())
+        if (s.optInt("vc", 0) in 1 until MiseAJour.installee(ctx)) l.envoyer(JSONObject().put("t", "maj"))
         l.envoyer(JSONObject().put("t", "vue").put("s", moteur.zoom).put("ax", moteur.zoomAx).put("ay", moteur.zoomAy))
         if (moteur.scene != "bureau") l.envoyer(messageScene())
         if (moteur.scene == "robot" && moteur.rob.role(id).isEmpty()) l.envoyer(JSONObject().put("t", "rob").put("a", "propose").put("id", id))
@@ -389,6 +393,9 @@ class MurChef(private val ctx: Context, val moteur: MurMoteur, private val srv: 
     }
 
     // ----- le bureau -----
+
+    /** Le chef a une version plus récente prête : il prévient les autres tablettes, qui la prennent sur lui (réseau local). */
+    fun pousserMaj() { srv.diffuser(JSONObject().put("t", "maj")) }
 
     private fun diffuserBureau() {
         val b = bureau ?: return

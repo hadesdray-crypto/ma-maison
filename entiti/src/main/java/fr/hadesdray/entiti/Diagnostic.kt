@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import org.json.JSONObject
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
@@ -23,6 +24,8 @@ import java.net.Socket
  *   /journal?code=...   300 dernières lignes du journal de l'appli
  *   /relancer?code=...  relance la liaison du mur (ajoute &dur=1 pour relancer toute l'appli)
  *   /zoom1?code=...     remet le zoom à 1 sur tout le mur
+ *   /autotest?code=...  lance un autotest tout de suite et donne l'état (autotest, réparations, mise à jour)
+ *   /version, /apk      (chef seulement, sans code, réseau local) version et fichier de l'application pour les autres tablettes
  */
 object Diagnostic {
     const val PORT = 47950
@@ -86,6 +89,7 @@ object Diagnostic {
             val chemin = url.substringBefore("?")
             val q = HashMap<String, String>()
             url.substringAfter("?", "").split("&").forEach { val k = it.substringBefore("="); if (k.isNotEmpty()) q[k] = it.substringAfter("=", "") }
+            if (chemin == "/version" || chemin == "/apk") { servirApk(c, x, chemin, ligne); return }
             val now = System.currentTimeMillis()
             synchronized(echecs) {
                 val l = echecs.getOrPut(ip) { ArrayList() }; l.removeAll { now - it > 60000 }
@@ -96,10 +100,40 @@ object Diagnostic {
                 "/etat" -> reponse(x, 200, "application/json", etat(c).toString(2))
                 "/journal" -> reponse(x, 200, "text/plain", journal())
                 "/relancer" -> { reponse(x, 200, "text/plain", "relance"); relancer(c, q["dur"] == "1") }
+                "/autotest" -> { Autotest.lancer(c); Thread.sleep(1500); reponse(x, 200, "application/json", Suivi.json(c).toString(2)) }
                 "/zoom1" -> { ui.post { zoom1() }; reponse(x, 200, "text/plain", "zoom remis a 1") }
-                else -> reponse(x, 404, "text/plain", "/etat /journal /relancer /zoom1")
+                else -> reponse(x, 404, "text/plain", "/etat /journal /relancer /zoom1 /autotest")
             }
         } catch (e: Throwable) { } finally { try { x.close() } catch (e: Exception) { } }
+    }
+
+    /** Le chef offre sa propre application aux autres tablettes (réseau local, sans code) : /version puis /apk (reprise par Range). */
+    private fun servirApk(c: Context, x: Socket, chemin: String, ligne: String) {
+        if (Mur.chef == null) { reponse(x, 404, "text/plain", "pas le chef"); return }
+        val f = File(c.applicationInfo.sourceDir)
+        if (chemin == "/version") {
+            val o = JSONObject().put("code", MiseAJour.installee(c)).put("nom", try { c.packageManager.getPackageInfo(c.packageName, 0).versionName } catch (e: Throwable) { "?" })
+                .put("taille", f.length()).put("sha256", sha(f))
+            reponse(x, 200, "application/json", o.toString()); return
+        }
+        var debut = 0L
+        val ent = x.getInputStream().bufferedReader()
+        while (true) { val l = ent.readLine() ?: break; if (l.isEmpty()) break; if (l.lowercase().startsWith("range: bytes=")) debut = l.substringAfter("=").substringBefore("-").trim().toLongOrNull() ?: 0L }
+        val total = f.length()
+        if (debut >= total) debut = 0L
+        val o = x.getOutputStream()
+        val tete = (if (debut > 0) "HTTP/1.1 206 X\r\nContent-Range: bytes " + debut + "-" + (total - 1) + "/" + total + "\r\n" else "HTTP/1.1 200 X\r\n") +
+            "Content-Type: application/vnd.android.package-archive\r\nContent-Length: " + (total - debut) + "\r\nConnection: close\r\n\r\n"
+        o.write(tete.toByteArray())
+        f.inputStream().use { i -> i.skip(debut); val b = ByteArray(32768); var n: Int; while (i.read(b).also { n = it } > 0) o.write(b, 0, n) }
+        o.flush()
+        Log.i("EntitiDiag", "application envoyée à " + (x.inetAddress.hostAddress ?: "") + " (à partir de " + debut + ")")
+    }
+
+    private fun sha(f: File): String {
+        val d = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { i -> val b = ByteArray(65536); var n: Int; while (i.read(b).also { n = it } > 0) d.update(b, 0, n) }
+        return d.digest().joinToString("") { String.format("%02x", it) }
     }
 
     fun etat(c: Context): JSONObject {
@@ -114,7 +148,7 @@ object Diagnostic {
             .put("zoom", m?.zoom ?: 1.0).put("ip", adresseIp())
             .put("memoireLibreMo", mi.availMem / 1048576).put("memoireTotaleMo", mi.totalMem / 1048576).put("tasUtiliseMo", (rt.totalMemory() - rt.freeMemory()) / 1048576)
             .put("posture", Posture.courante).put("zoneAbimee", ZoneAbimee.fraction(c.applicationContext).toDouble())
-            .put("tablettes", m?.plan?.count { it.connecte } ?: 0)
+            .put("tablettes", m?.plan?.count { it.connecte } ?: 0).put("etat", Suivi.json(c))
     }
 
     fun journal(): String {
@@ -126,7 +160,7 @@ object Diagnostic {
         return Journal.dernieres(300).reversed().joinToString("\n")
     }
 
-    private fun zoom1() {
+    fun zoom1() {
         val ch = Mur.chef; val m = Mur.moteur ?: return
         Log.i("EntitiZoom", "diagnostic : zoom remis à 1")
         m.zoom = 1.0; m.zoomLocalJusqua = 0L; m.surGeom?.invoke()
@@ -152,56 +186,5 @@ object Diagnostic {
                 }
             } catch (e: Throwable) { }
         }
-    }
-}
-
-/** Mise à jour automatique : au démarrage du service puis toutes les 30 minutes, sans action de l'utilisateur (sauf la confirmation d'installation d'Android). */
-object AutoMaj {
-    private val ui = Handler(Looper.getMainLooper())
-    @Volatile private var boucle = false
-    private const val PERIODE = 30 * 60 * 1000L
-
-    fun demarrer(c: Context) {
-        if (boucle) return
-        boucle = true
-        val app = c.applicationContext
-        val r = object : Runnable { override fun run() { if (!boucle) return; verifier(app); ui.postDelayed(this, PERIODE) } }
-        ui.postDelayed(r, 20000)
-    }
-
-    fun arreter() { boucle = false }
-
-    fun urlApk(o: JSONObject): String {
-        val abis = Build.SUPPORTED_ABIS.toList()
-        val cle = if (abis.contains("arm64-v8a")) "apk_arm64-v8a" else if (abis.contains("armeabi-v7a")) "apk_armeabi-v7a" else "apk"
-        return o.optString(cle).ifEmpty { o.optString("apk") }
-    }
-
-    fun verifier(c: Context) {
-        Thread {
-            try {
-                Log.i("EntitiMaj", "vérification automatique de la version (installée : " + MiseAJour.installee(c) + ")")
-                val o = MiseAJour.controlerEnFond(c)
-                if (o == null) { Log.i("EntitiMaj", "à jour (ou pas de connexion)"); return@Thread }
-                val p = c.getSharedPreferences("entiti", Context.MODE_PRIVATE)
-                val code = o.optInt("code")
-                // une tentative par version et par heure au plus
-                if (p.getInt("maj_auto_code", 0) == code && System.currentTimeMillis() - p.getLong("maj_auto_t", 0L) < 3600000L) return@Thread
-                p.edit().putInt("maj_auto_code", code).putLong("maj_auto_t", System.currentTimeMillis()).apply()
-                val u = urlApk(o)
-                Log.i("EntitiMaj", "nouvelle version " + o.optString("nom") + " : téléchargement")
-                val octets = Reseau.octets(u, 60000) ?: run { Log.i("EntitiMaj", "téléchargement impossible"); return@Thread }
-                if (octets.size < 1000000) { Log.i("EntitiMaj", "fichier trop petit, ignoré"); return@Thread }
-                val d = java.io.File(c.cacheDir, "maj"); d.mkdirs(); val f = java.io.File(d, "entiti-maj.apk")
-                f.writeBytes(octets)
-                if (Build.VERSION.SDK_INT >= 26 && !c.packageManager.canRequestPackageInstalls()) { Log.i("EntitiMaj", "installation non autorisée : ouvrir Réglages > Entiti > installer des applis inconnues"); Journal.ajouter("Mise à jour prête mais installation non autorisée pour Entiti"); return@Thread }
-                val uri = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".fichiers", f)
-                val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                Journal.ajouter("Mise à jour automatique " + o.optString("nom") + " : installation proposée")
-                Log.i("EntitiMaj", "installation proposée")
-                ui.post { Mur.ouvrirDepuisFond(c, i) }
-            } catch (e: Throwable) { Log.i("EntitiMaj", "erreur : " + e) }
-        }.apply { isDaemon = true }.start()
     }
 }

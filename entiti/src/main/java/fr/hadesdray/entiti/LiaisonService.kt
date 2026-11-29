@@ -16,6 +16,7 @@ import android.os.IBinder
 class LiaisonService : Service() {
     companion object {
         private const val CANAL = "liaison"
+        @Volatile var vivant = false
 
         /** Démarre le service si cette tablette a un rôle dans le mur, l'arrête sinon. */
         fun synchroniser(c: Context) {
@@ -31,7 +32,7 @@ class LiaisonService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
-    override fun onDestroy() { Diagnostic.arreter(); AutoMaj.arreter(); super.onDestroy() }
+    override fun onDestroy() { vivant = false; Diagnostic.arreter(); AutoMaj.arreter(); Autotest.arreter(); super.onDestroy() }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         Mur.migrer(applicationContext)
@@ -39,6 +40,8 @@ class LiaisonService : Service() {
         Mur.demarrer(applicationContext)
         Diagnostic.demarrer(applicationContext)
         AutoMaj.demarrer(applicationContext)
+        Autotest.demarrer(applicationContext)
+        vivant = true
         val role = if (Mur.chef != null) "chef du mur d'écrans" else "écran en plus"
         val n: Notification = if (Build.VERSION.SDK_INT >= 26) {
             val m = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
