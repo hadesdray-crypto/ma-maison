@@ -1,0 +1,4 @@
+essai-precedent-170-x86_64.apk: 1 file pushed, 0 skipped. 218.6 MB/s (5814111 bytes in 0.025s)
+Performing Push Install
+	pkg: /data/local/tmp/essai-precedent-170-x86_64.apk
+Success

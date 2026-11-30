@@ -1,0 +1,4 @@
+maj-recupere-170.apk: 1 file pushed, 0 skipped. 533.3 MB/s (5814109 bytes in 0.010s)
+Performing Push Install
+	pkg: /data/local/tmp/maj-recupere-170.apk
+Success

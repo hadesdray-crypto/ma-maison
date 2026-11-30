@@ -1,0 +1,1 @@
+  mCurrentFocus=Window{b3bf943 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.InstallerActivity}

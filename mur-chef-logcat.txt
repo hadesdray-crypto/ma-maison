@@ -1,0 +1,115 @@
+--------- beginning of main
+--------- beginning of system
+11-29 23:56:32.202  4651  4651 I MaisonMur: reunion : puissance 673
+11-29 23:56:32.241  4651  4672 I MaisonMur: chef choisi : moi
+11-29 23:56:32.551  4651  4651 I MaisonMur: je deviens chef
+11-29 23:56:32.597  4651  4651 I MaisonMur: journal : Cette tablette est le chef du grand écran
+11-29 23:56:32.784  4651  4651 I MaisonMur: plan : 1 ecran(s)
+11-29 23:56:32.785  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:56:35.033  4651  4651 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+11-29 23:56:40.246  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:56:40.247  4651  4673 I MaisonMur: journal : Veille : la liaison reste vivante écran éteint
+11-29 23:56:40.491  4651  4671 I MaisonMur: balayage du reseau 10.0.2.0/24
+11-29 23:56:42.459  4651  4651 I MaisonMur: journal : Nouvelle tablette : Faux écran (intégrée au grand écran, à droite)
+11-29 23:56:42.461  4651  4651 I MaisonMur: plan : 2 ecran(s)
+11-29 23:56:46.014  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:56:46.144  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:56:46.535  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:56:46.655  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:56:50.248  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:56:50.378  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:56:50.508  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:56:50.552  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:56:52.541  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:56:52.650  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:56:52.681  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:56:53.047  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:56:53.179  4651  4651 I MaisonMur: le chef passe devant pour montrer sa part du mur
+11-29 23:56:53.191  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:56:53.199  4651  4651 I MaisonMur: video ouverte (chef)
+11-29 23:56:53.530  4651  4651 I MaisonMur: appli : flux en pause (Entiti est devant)
+11-29 23:56:55.738  4651  4651 I MaisonMur: lecteur pos=0 attendue=48 ecart=-48 vitesse=1.0 etat=3 lecture=false
+11-29 23:56:55.880  4651  4651 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+11-29 23:56:58.179  4651  4651 I MaisonMur: lecteur pos=2386 attendue=2489 ecart=-103 vitesse=1.06 etat=3 lecture=true
+11-29 23:57:00.252  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:57:00.621  4651  4651 I MaisonMur: lecteur pos=4921 attendue=4931 ecart=-10 vitesse=1.0 etat=3 lecture=true
+11-29 23:57:01.959  4651  4651 I MaisonMur: video : aucune image après 5 contrôles, décodage logiciel en repli
+11-29 23:57:03.061  4651  4651 I MaisonMur: lecteur pos=7218 attendue=7371 ecart=-153 vitesse=1.06 etat=3 lecture=true
+11-29 23:57:03.652  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:04.497  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:05.548  4651  4651 I MaisonMur: lecteur pos=9842 attendue=9858 ecart=-16 vitesse=1.0213333 etat=3 lecture=true
+11-29 23:57:07.483  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:08.050  4651  4651 I MaisonMur: lecteur pos=12350 attendue=12360 ecart=-10 vitesse=1.0 etat=3 lecture=true
+11-29 23:57:08.246  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:09.357  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:09.475  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:10.254  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:57:10.557  4651  4651 I MaisonMur: lecteur pos=14856 attendue=14866 ecart=-10 vitesse=1.0 etat=3 lecture=true
+11-29 23:57:10.879  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:11.038  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:11.554  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#3
+11-29 23:57:11.702  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:57:12.234  4651  4651 I MaisonMur: le chef passe devant pour montrer sa part du mur
+11-29 23:57:12.247  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#4
+11-29 23:57:12.247  4651  4651 I MaisonMur: video ouverte (chef)
+11-29 23:57:12.260  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 1)
+11-29 23:57:12.268  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 1)
+11-29 23:57:12.610  4651  4671 I MaisonMur: balayage du reseau 10.0.2.0/24
+11-29 23:57:13.085  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 2)
+11-29 23:57:14.711  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 3)
+11-29 23:57:14.741  4651  4651 I MaisonMur: lecteur pos=0 attendue=6 ecart=-6 vitesse=1.0 etat=1 lecture=false
+11-29 23:57:17.114  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 4)
+11-29 23:57:17.233  4651  4651 I MaisonMur: lecteur pos=256 attendue=2498 ecart=-2242 vitesse=1.0 etat=1 lecture=true
+11-29 23:57:18.536  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,video#4
+11-29 23:57:18.658  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:57:19.227  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+11-29 23:57:19.272  4651  4651 I MaisonMur: photo chargée 2 : 320x200 png
+11-29 23:57:19.480  4651  4651 I MaisonMur: photo chargée 0 : 320x200 png
+11-29 23:57:20.256  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:57:21.182  4651  4651 I MaisonMur: photo chargée 1 : 320x200 png
+11-29 23:57:21.758  4651  4651 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+11-29 23:57:24.617  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+11-29 23:57:24.745  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+11-29 23:57:25.046  4651  4651 I MaisonMur: photo chargée 2 : 320x200 png
+11-29 23:57:25.331  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,photos#5,musique#6
+11-29 23:57:25.371  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 1)
+11-29 23:57:26.196  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 2)
+11-29 23:57:27.765  4651  4651 I MaisonMur: lecteur pos=0 attendue=-65 ecart=65 vitesse=1.0 etat=1 lecture=false
+11-29 23:57:27.900  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 3)
+11-29 23:57:28.562  4651  4651 I MaisonMur: le chef passe devant pour montrer sa part du mur
+11-29 23:57:28.567  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,photos#5,musique#6,flux#7
+11-29 23:57:28.939  4651  5967 I MaisonMur: flux image : première image reçue 1280x720
+11-29 23:57:30.262  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:57:30.374  4651  4651 I MaisonMur: lecteur pos=405 attendue=2543 ecart=-2138 vitesse=1.0 etat=2 lecture=true
+11-29 23:57:30.374  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 4)
+11-29 23:57:33.095  4651  4651 I MaisonMur: lecteur pos=405 attendue=5264 ecart=-4859 vitesse=1.0 etat=1 lecture=true
+11-29 23:57:33.777  4651  4651 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 5)
+11-29 23:57:35.138  4651  4651 I MaisonMur: photo chargée 0 : 320x200 png
+11-29 23:57:35.737  4651  4651 I MaisonMur: lecteur pos=405 attendue=7907 ecart=-7502 vitesse=1.0 etat=1 lecture=true
+11-29 23:57:37.836  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,flux#7
+11-29 23:57:38.048  4651  4651 I MaisonMur: bureau : accueil#1,nav#2,flux#7
+11-29 23:57:38.196  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:57:38.571  4651  4651 I MaisonMur: bureau : accueil#1,nav#2
+11-29 23:57:38.691  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:57:39.074  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:57:39.219  4651  4651 I MaisonMur: bureau ferme
+11-29 23:57:39.256  4651  4651 I MaisonMur: mode separer
+11-29 23:57:40.264  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:57:43.636  4651  4671 I MaisonMur: balayage du reseau 10.0.2.0/24
+11-29 23:57:43.661  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:57:43.722  4651  4651 I MaisonMur: mode rassembler
+11-29 23:57:46.014  4651  4651 I MaisonMur: bureau ferme
+11-29 23:57:46.022  4651  4651 I MaisonMur: mode separer
+11-29 23:57:46.468  4651  4651 I MaisonMur: bureau : accueil#1
+11-29 23:57:46.543  4651  4651 I MaisonMur: mode rassembler
+11-29 23:57:48.516  4651  4651 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+11-29 23:57:49.001  4651  4651 I MaisonMur: journal : Faux écran détachée du grand écran : essai
+11-29 23:57:49.015  4651  4651 I MaisonMur: plan : 2 ecran(s)
+11-29 23:57:49.565  4651  4651 I MaisonMur: journal : Faux écran glissée dans le grand écran, côté gauche
+11-29 23:57:49.589  4651  4651 I MaisonMur: plan : 2 ecran(s)
+11-29 23:57:50.265  4651  4673 I MaisonMur: journal : Réparation : Wi-Fi coupé, rallumé
+11-29 23:57:52.412  4651  4651 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+11-29 23:57:53.634  4651  4651 I MaisonMur: plan : 2 ecran(s)
+11-29 23:57:57.833  4651  4651 I MaisonMur: journal : Tablette revenue : Faux écran (reprend sa place)
+11-29 23:57:57.835  4651  4651 I MaisonMur: plan : 2 ecran(s)
+11-29 23:58:00.096  4651  4651 I MaisonMur: plan : 2 ecran(s)

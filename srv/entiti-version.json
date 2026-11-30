@@ -1,0 +1,4 @@
+{"code": 13, "nom": "1.7.1", "apk": "http://10.0.2.2:8801/leurre-commun.apk", "taille": 111, "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+ "apk_arm64-v8a": "http://10.0.2.2:8801/leurre-arm64.apk", "taille_arm64-v8a": 222, "sha256_arm64-v8a": "2222222222222222222222222222222222222222222222222222222222222222",
+ "apk_armeabi-v7a": "http://10.0.2.2:8801/leurre-arm32.apk", "taille_armeabi-v7a": 333, "sha256_armeabi-v7a": "3333333333333333333333333333333333333333333333333333333333333333",
+ "apk_x86_64": "http://10.0.2.2:8801/entiti-essai.apk", "taille_x86_64": 5814109, "sha256_x86_64": "3254a069335bee854946b9a0b8b6f1ecbdb681f2f0cab26b600ace49d52e4e4a", "changements": ["essai"]}
