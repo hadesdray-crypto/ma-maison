@@ -1,0 +1,11 @@
+--------- beginning of main
+11-30 00:01:23.632  8041  8071 I EntitiMaj: vérification automatique de la version (installée : 11)
+11-30 00:01:24.363  8041  8071 I EntitiMaj: choix du fichier : apk_x86_64 (architectures de l'appareil : x86_64,arm64-v8a)
+11-30 00:01:24.369  8041  8071 I EntitiMaj: nouvelle version 1.7.1 (Internet) : téléchargement
+11-30 00:01:25.591  8041  8071 I EntitiMaj: essai 1 échoué : unexpected end of stream
+11-30 00:01:28.094  8041  8071 I EntitiMaj: reprise à 1500000 octets
+11-30 00:01:28.158  8041  8071 I EntitiMaj: reçu 1957 Ko
+11-30 00:01:28.332  8041  8071 I EntitiMaj: reçu 3910 Ko
+11-30 00:01:28.508  8041  8071 I EntitiMaj: somme vérifiée (5814109 octets, sha256 3254a069335b, conforme)
+11-30 00:01:28.509  8041  8071 I EntitiMaj: en cours : version 1.7.1 prête, installation à confirmer (bouton plein écran)
+11-30 00:01:28.509  8041  8071 I EntitiMaj: installation proposée

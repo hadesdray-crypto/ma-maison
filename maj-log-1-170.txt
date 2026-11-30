@@ -1,0 +1,7 @@
+--------- beginning of main
+11-29 23:58:33.396  6651  6691 I EntitiMaj: vérification automatique de la version (installée : 12)
+11-29 23:58:34.196  6651  6691 I EntitiMaj: choix du fichier : apk_x86_64 (architectures de l'appareil : x86_64,arm64-v8a)
+11-29 23:58:34.197  6651  6691 I EntitiMaj: nouvelle version 1.7.1 (Internet) : téléchargement
+11-29 23:58:35.454  6651  6691 I EntitiMaj: reçu 1958 Ko
+11-29 23:58:35.570  6651  6691 I EntitiMaj: reçu 3917 Ko
+11-29 23:58:35.719  6651  6691 I EntitiMaj: échec : somme sha256 incorrecte : 3254a069335b au lieu de 000000000000

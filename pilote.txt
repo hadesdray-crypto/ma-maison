@@ -1,0 +1,4 @@
+entiti-prefs.xml: 1 file pushed, 0 skipped. 2.9 MB/s (258 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.entiti/.MainActivity }
+Starting: Intent { flg=0x20000000 cmp=fr.hadesdray.entiti/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.

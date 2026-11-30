@@ -1,0 +1,16 @@
+GET entiti-version.json Range=None
+GET entiti-version.json Range=None
+GET entiti-essai.apk Range=None
+GET entiti-version.json Range=None
+GET entiti-version.json Range=None
+GET entiti-essai.apk Range=None
+coupure volontaire apres 1500000 octets
+GET entiti-essai.apk Range=bytes=1500000-
+GET entiti-version.json Range=None
+GET entiti-version.json Range=None
+GET entiti-essai.apk Range=None
+GET entiti-version.json Range=None
+GET entiti-version.json Range=None
+GET entiti-essai.apk Range=None
+coupure volontaire apres 1500000 octets
+GET entiti-essai.apk Range=bytes=1500000-

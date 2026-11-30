@@ -1,0 +1,49 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :entiti:preBuild UP-TO-DATE
+> Task :entiti:preDebugBuild UP-TO-DATE
+> Task :entiti:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :entiti:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :entiti:checkDebugAarMetadata UP-TO-DATE
+> Task :entiti:generateDebugResValues UP-TO-DATE
+> Task :entiti:mapDebugSourceSetPaths UP-TO-DATE
+> Task :entiti:generateDebugResources UP-TO-DATE
+> Task :entiti:mergeDebugResources UP-TO-DATE
+> Task :entiti:packageDebugResources UP-TO-DATE
+> Task :entiti:parseDebugLocalResources UP-TO-DATE
+> Task :entiti:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :entiti:extractDeepLinksDebug UP-TO-DATE
+> Task :entiti:processDebugMainManifest UP-TO-DATE
+> Task :entiti:processDebugManifest UP-TO-DATE
+> Task :entiti:processDebugManifestForPackage UP-TO-DATE
+> Task :entiti:processDebugResources UP-TO-DATE
+> Task :entiti:compileDebugKotlin UP-TO-DATE
+> Task :entiti:javaPreCompileDebug UP-TO-DATE
+> Task :entiti:compileDebugJavaWithJavac NO-SOURCE
+> Task :entiti:mergeDebugShaders
+> Task :entiti:compileDebugShaders NO-SOURCE
+> Task :entiti:generateDebugAssets UP-TO-DATE
+> Task :entiti:mergeDebugAssets
+> Task :entiti:compressDebugAssets
+> Task :entiti:desugarDebugFileDependencies
+> Task :entiti:dexBuilderDebug
+> Task :entiti:mergeDebugGlobalSynthetics
+> Task :entiti:processDebugJavaRes UP-TO-DATE
+> Task :entiti:mergeDebugJniLibFolders
+> Task :entiti:checkDebugDuplicateClasses
+> Task :entiti:mergeDebugNativeLibs NO-SOURCE
+> Task :entiti:mergeLibDexDebug
+> Task :entiti:stripDebugDebugSymbols NO-SOURCE
+> Task :entiti:validateSigningDebug
+> Task :entiti:writeDebugAppMetadata
+> Task :entiti:writeDebugSigningConfigVersions
+> Task :entiti:mergeDebugJavaResource
+> Task :entiti:mergeProjectDexDebug
+> Task :entiti:mergeExtDexDebug
+> Task :entiti:packageDebug
+> Task :entiti:createDebugApkListingFileRedirect
+> Task :entiti:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1795996306138.json
+
+BUILD SUCCESSFUL in 41s
+33 actionable tasks: 17 executed, 16 up-to-date
