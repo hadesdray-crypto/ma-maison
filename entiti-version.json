@@ -1,18 +1,18 @@
 {
-  "code": 13,
-  "nom": "1.7.1",
+  "code": 14,
+  "nom": "1.7.2",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
   "changements": [
-    "Chaque tablette est remplie à 100 % (la zone abîmée du Note 9 n'est plus appliquée à l'image des autres tablettes).",
-    "Les services Google Play ne sont plus appelés sur un appareil où ils sont absents ou désactivés (plus de fenêtre d'erreur du Play Store).",
-    "Le chef redemande toutes les 10 minutes aux tablettes restées sur une ancienne version de se mettre à jour."
+    "Le Note 9 garde le Wi-Fi à pleine vitesse même écran éteint : les images arrivent de nouveau en continu sur les tablettes.",
+    "Sur un réseau lent, l'image baisse en qualité au lieu de se figer (plus de rafales d'images clés qui saturent la liaison).",
+    "La posture d'une tablette posée à la limite (penchée ou verticale) ne bascule plus sans cesse."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/entiti-arm32.apk",
-  "taille_armeabi-v7a": 5813382,
-  "sha256_armeabi-v7a": "861a6b908c384250ba82259d7af866c829706644c272be8087c8b2f1e8214ec2",
-  "taille_arm64-v8a": 5813382,
-  "sha256_arm64-v8a": "861a6b908c384250ba82259d7af866c829706644c272be8087c8b2f1e8214ec2",
-  "taille": 5813382,
-  "sha256": "861a6b908c384250ba82259d7af866c829706644c272be8087c8b2f1e8214ec2"
+  "taille_armeabi-v7a": 5814109,
+  "sha256_armeabi-v7a": "3254a069335bee854946b9a0b8b6f1ecbdb681f2f0cab26b600ace49d52e4e4a",
+  "taille_arm64-v8a": 5814109,
+  "sha256_arm64-v8a": "3254a069335bee854946b9a0b8b6f1ecbdb681f2f0cab26b600ace49d52e4e4a",
+  "taille": 5814109,
+  "sha256": "3254a069335bee854946b9a0b8b6f1ecbdb681f2f0cab26b600ace49d52e4e4a"
 }
