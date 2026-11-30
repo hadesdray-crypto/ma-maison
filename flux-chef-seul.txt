@@ -1,0 +1,5 @@
+--------- beginning of main
+--------- beginning of system
+11-29 23:57:01.123  5818  5818 I EntitiFlux: chef : exclu de l'économie de batterie : false ; service de premier plan : false
+11-29 23:57:01.161  5818  5818 I EntitiFlux: encodeur H.264 OMX.google.h264.encoder : matériel ?, flux simultanés au plus 32
+11-29 23:57:01.162  5818  5851 I EntitiFlux: chef : prêt à envoyer le flux des tablettes (port 47960, verrou de réveil true)
