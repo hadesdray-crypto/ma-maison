@@ -1,0 +1,71 @@
+   8.84 OK  les deux applis se trouvent, A (puissance 3000) est élue chef et B (500) la reconnaît : ('c6c02b1d', 'c6c02b1d')
+  27.14 OK  A (chef) montre la page d'Entiti avec le grand écran : mCurrentFocus=Window{98f45fc u0 fr.hadesdray.entiti/fr.hadesdray.entiti.MainActivity}
+  27.90 OK  B, tablette jamais vue, est en bulle (pas encore intégrée) : mCurrentFocus=Window{bfe9ab2 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+  28.19 OK  la bulle est intégrée : B devient un écran en plus plein écran : mCurrentFocus=Window{bfe9ab2 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+  42.71 OK  zoom du chef : B reçoit l'échelle 0,60
+  42.82 OK  zoom du chef : A applique aussi l'échelle 0,60
+  44.53 OK  retour à l'échelle 1 : B
+  44.63 OK  retour à l'échelle 1 : A
+  45.11 OK  pincement sur B : le chef A reçoit la demande
+  45.24 OK  pincement sur B : le chef A fixe l'échelle : I EntitiZoom: zoom demandé par 799331a8 (final)
+11-29 23:57:32.217  5201  5201 I EntitiZoom: chef : échelle 0.70 diffusée à tous (minimum 0.46)
+11-29 23:57:32.218  5201  5201 I EntitiZoom: vue reçue du chef : échelle 0.70
+11-29 23:57:32.218  5201  5201 I EntitiZoom: vue reçue du chef : échelle 0.70
+
+  45.60 OK  retour à 1 demandé depuis B : le chef A l'applique
+  46.04 OK  bouton ≡ de B : le chef place l'accueil sur B
+  51.96 OK  B reste sur son écran en plus après le zoom et le menu : mCurrentFocus=Window{998cc07 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+  69.82 OK  flux : le chef démarre le dessin hors écran et l'encodeur pour B :  23:57:54.909  5201  6043 I EntitiFlux: chef : flux de 799331a8 arrêté (remplacée par une nouvelle connexion) | 11-29 23:57:56.319  5201  5201 I EntitiFlux: chef : flux démarré pour 799331a8 [sdk_gphone64_x86_64] 2560x1800 (320 dpi), encodeur c2.android.avc.encoder, débit 6000 kbit/s, écran virtuel 3 | 
+  72.41 OK  flux : B décode et affiche la première image : ecoder (matériel) 2560x1800 | 11-29 23:57:56.707  2074  2547 I EntitiFlux: terminal : aller-retour avec le chef 67 ms | 11-29 23:57:58.660  2074  2547 I EntitiFlux: terminal : 52 paquets reçus, 0 images affichées | 11-29 23:57:59.257  2074  2547 I EntitiFlux: terminal : première image décodée et affichée (matériel) | 11-29 23:57:59.436  2074  2547 I EntitiFlux: terminal : aller-retour avec le chef 293 ms | 
+  72.67 INFO encodeur du chef : chef : flux démarré pour 799331a8 [sdk_gphone64_x86_64] 2560x1800 (320 dpi), encodeur c2.android.avc.encoder, débit 6000 kbit/s, écran virtuel 3
+  72.80 INFO décodeur de B : terminal : décodeur c2.goldfish.h264.decoder (matériel) 2560x1800
+  83.12 OK  flux : la moitié basse de B est remplie aussi alors que la zone abîmée du chef est réglée à 50 % (pixels non noirs dans le bas : 0.87)
+  83.63 OK  flux : l'écran de B montre l'image calculée par le chef (pixels non noirs 0.88)
+  97.07 INFO cadence : B affiche 1.5 images/s (relevés 18 -> 37)
+  97.07 OK  flux : les images continuent d'arriver et de s'afficher sur B (18 -> 37)
+ 114.46 OK  flux : la scène du chef change sur B (écart d'image 27.7, pixels non noirs 0.88)
+ 120.46 OK  toucher : un toucher fait sur B arrive au chef et est rejoué sur l'écran virtuel de B : --------- beginning of main | 11-29 23:58:46.416  5201  5201 I EntitiFlux: chef : toucher de 799331a8 rejoué sur son écran virtuel (1 doigt(s), n° 1) | 
+ 120.61 OK  toucher : la vue du chef l'interprète (geste reçu) : 48 mm | 11-29 23:58:46.417  5201  5201 I EntitiGeste: doigt : ACTION_UP, 1 doigt(s) sur sdk_gphone64_x86_64 (écran en plus) | 11-29 23:58:46.417  5201  5201 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (799331a8) : doigt levé en 142, -48 mm | 
+ 120.85 OK  toucher : B mesure la latence toucher -> image :   2547 I EntitiFlux: terminal : latence toucher n° 2 -> image reçue : 797 ms (moyenne 797 ms, max 798 ms, 2 mesures) | 11-29 23:58:47.368  2074  2547 I EntitiFlux: terminal : 121 paquets reçus, 69 images affichées | 11-29 23:58:48.212  2074  2547 I EntitiFlux: terminal : aller-retour avec le chef 85 ms | 
+ 122.17 OK  toucher : un vrai toucher d'Android (adb input) sur B arrive aussi au chef
+ 125.40 INFO latence toucher -> image (ms) : ['1447', '1424', '1106', '743'] | aller-retour réseau : ['132']
+ 125.40 OK  toucher : latence mesurée sous 1,5 s (émulateurs logiciels) : ['1447', '1424', '1106', '743']
+ 125.83 OK  toucher : le chef journalise chaque toucher reçu, avec le nom et l'identifiant de la tablette (balise EntitiGeste) :  mm | 11-29 23:58:49.090  5201  5201 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (799331a8) : doigt posé en 142, -48 mm | 11-29 23:58:49.328  5201  5201 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (799331a8) : doigt levé en 173, -32 mm | 
+ 132.26 OK  interface : le bouton « Accueil » est présent sur B, grand ((300, 48) px)
+ 132.57 OK  interface : le toucher sur « Accueil » agit : le chef place l'accueil sur B : --------- beginning of main | 11-29 23:58:59.516  5201  5201 I EntitiGeste: menu ≡ de sdk_gphone64_x86_64 : l'accueil vient sur cette tablette | 
+ 133.42 OK  vue d'ensemble : B reçoit le zoom arrière (échelle 0,60)
+ 148.63 OK  vue d'ensemble : contours et noms des tablettes visibles sur B (pixels verts 0.000, jaunes 0.008)
+ 165.13 OK  vue d'ensemble : un toucher sur la miniature d'une tablette y envoie l'accueil :  (799331a8) : doigt posé en 312, 0 mm | 11-29 23:59:30.100  5201  5201 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (799331a8) : doigt levé en 312, 0 mm | 11-29 23:59:30.106  5201  5201 I EntitiGeste: vue d'ensemble : toucher sur la miniature de sdk_gphone64_x86_64 : l'accueil y est envoyé | 
+ 168.88 OK  B reste en plein écran terminal : mCurrentFocus=Window{bfe9ab2 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+ 169.36 OK  terminal : aucune scène dessinée sur B (pas d'OpenGL du hublot)
+ 196.48 ECHEC vidéo mp4 jouée sur le chef, vue sur B (pixels non noirs 0.09)
+ 198.95 OK  diagnostic : le code est généré
+ 199.51 OK  diagnostic : /etat donne version, rôle et zoom : {   "version": "1.7.2",   "code": 14,   "appareil": "sdk_gphone64_x86_64",   "android": 31,   "role": "chef",   "roleChoisi": "auto",   "chef": "",   "mode": "rassembler",   "scene": "bureau",   "zoom
+ 199.64 OK  diagnostic : un mauvais code est refusé
+ 199.83 OK  diagnostic : le journal renvoie des lignes
+ 202.49 OK  diagnostic : /zoom1 remet le zoom à 1
+ 203.25 OK  chef : /version donne taille et sha256 (sans code, réseau local) : {"code":14,"nom":"1.7.2","taille":5814109,"sha256":"3254a069335bee854946b9a0b8b6f1ecbdb681f2f0cab26b600ace49d52e4e4a"}
+ 206.38 OK  autotest : lancé à la demande, résultat dans l'état : {   "autotest": "30\/11 00:00:12 : tout va bien (réseau 10.0.2.15, chef, mémoire 948 Mo libres)",   "reparations": [],   "miseAJour": "aucune mise à jour tentée",   "installee": 14,   "prete": 0,   "disponible": "" }
+ 206.54 OK  état : la page /etat contient autotest, réparations et mise à jour
+ 206.94 OK  mise à jour automatique : le service vérifie la version tout seul
+ 207.34 OK  latence : B mesure son aller-retour avec le chef et le journalise : --------- beginning of main | 11-29 23:59:54.709  2074  2250 I EntitiLiaison: latence : dernière 54 ms, moyenne 58 ms, maximum 372 ms (90 mesures), coupures récentes 0, qualité 0 | 
+ 207.61 OK  latence moyenne B -> chef sous 500 ms (émulateurs sur la même machine) : ['58']
+ 209.94 OK  verrous Wi-Fi (haute performance) et multicast tenus par le service de liaison sur B : s, maximum 372 ms (90 mesures), coupures récentes 0, qualité 0 | 11-30 00:00:15.545  2074  2074 I EntitiLiaison: essai : état : 0 message(s) en attente, qualité bonne, verrou Wi-Fi true, multicast true | 
+ 210.45 OK  coupure simulée : B constate la perte de la liaison
+ 214.63 OK  pendant la coupure rien n'est livré (les messages attendent) : : écran : liaison coupée, reconnexion immédiate (0 message(s) important(s) en attente) | 11-30 00:00:18.005  2074  2074 I EntitiLiaison: essai : 5 message(s) important(s) envoyé(s) à partir du numéro 1 | 
+ 284.60 OK  après la coupure : B reçoit les 5 messages du chef envoyés pendant la coupure : 11-30 00:00:34.492  2074  2250 I EntitiLiaison: latence : dernière 16 ms, moyenne 76 ms, maximum 372 ms (105 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:04.585  2074  2250 I EntitiLiaison: latence : dernière 43 ms, moyenne 37 ms, maximum 372 ms (120 mesures), coupures récentes 1, qualité 0 | 
+ 284.90 ECHEC après la coupure : le chef reçoit les 5 messages de B envoyés pendant la coupure : chef --------- beginning of main | 11-30 00:00:18.214  5201  5201 I EntitiLiaison: essai : 5 message(s) important(s) envoyé(s) à partir du numéro 101 | 11-30 00:00:29.997  5201  7581 I EntitiLiaison: chef : 5 message(s) important(s) remis à 799331a8 après la coupure |  ## B .2.2 | 11-30 00:00:30.263  2074  2250 I EntitiLiaison: écran : essai 101 reçu du chef | 11-30 00:00:30.263  2074  2250 I EntitiLiaison: écran : essai 102 reçu du chef | 11-30 00:00:30.267  2074  2250 I EntitiLiaison: écran : essai 103 reçu du chef | 11-30 00:00:30.278  2074  2250 I EntitiLiaison: écran : essai 104 reçu du chef | 11-30 00:00:30.278  2074  2250 I EntitiLiaison: écran : essai 105 reçu du chef | 11-30 00:00:34.492  2074  2250 I EntitiLiaison: latence : dernière 16 ms, moyenne 76 ms, maximum 372 ms (105 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:04.585  2074  2250 I EntitiLiaison: latence : dernière 43 ms, moyenne 37 ms, maximum 372 ms (120 mesures), coupures récentes 1, qualité 0 | 
+ 290.26 ECHEC chaque message est arrivé une seule fois (même après les renvois)
+ 290.26 OK  arrivés dans l'ordre d'envoi
+ 290.26 ECHEC les journaux notent la remise après la coupure : 11-30 00:01:04.585  2074  2250 I EntitiLiaison: latence : dernière 43 ms, moyenne 37 ms, maximum 372 ms (120 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:34.590  2074  2250 I EntitiLiaison: latence : dernière 28 ms, moyenne 20 ms, maximum 372 ms (135 mesures), coupures récentes 1, qualité 0 | 
+ 296.88 OK  doublons forcés (tout renvoyé une 2e fois) : toujours une seule livraison : B [1, 1, 1, 1, 1] chef [1, 1, 1, 1, 1] | 04.585  2074  2250 I EntitiLiaison: latence : dernière 43 ms, moyenne 37 ms, maximum 372 ms (120 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:34.590  2074  2250 I EntitiLiaison: latence : dernière 28 ms, moyenne 20 ms, maximum 372 ms (135 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:37.799  2074  2074 I EntitiLiaison: essai : derniers messages renvoyés une deuxième fois (doublons) | 
+ 299.89 OK  tout est acquitté : plus rien en attente des deux côtés : 01:37.799  2074  2074 I EntitiLiaison: essai : derniers messages renvoyés une deuxième fois (doublons) | 11-30 00:01:44.411  2074  2074 I EntitiLiaison: essai : état : 0 message(s) en attente, qualité bonne, verrou Wi-Fi true, multicast true | 
+ 302.20 OK  Séparer : B redevient indépendante : mFocusedApp=ActivityRecord{5b99e70 u0 fr.hadesdray.entiti/.MainActivity t13}
+ 305.57 OK  Rassembler : B se remet en plein écran : mFocusedApp=ActivityRecord{5b99e72 u0 fr.hadesdray.entiti/.EcranPlusActivity t13}
+ 314.22 OK  A disparaît : B reprend la main toute seule (7.5 s)
+ 320.16 OK  B devenue chef montre la page d'Entiti : mCurrentFocus=Window{ce11b44 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.MainActivity}
+ 327.07 OK  A revient : elle reprend la place de chef, B se relie à elle (6.8 s)
+ 327.28 OK  B retrouve sa place dans le grand écran (plan gardé) : mCurrentFocus=Window{1ce524f u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+ 329.61 OK  flux : après le retour du chef, B reçoit de nouveau une image complète tout de suite : tériel) 2560x1800 | 11-30 00:02:15.436  2074  7465 I EntitiFlux: terminal : aller-retour avec le chef 97 ms | 11-30 00:02:15.969  2074  7465 I EntitiFlux: terminal : 2 paquets reçus, 0 images affichées | 11-30 00:02:16.538  2074  7465 I EntitiFlux: terminal : première image décodée et affichée (matériel) | 
+ 337.54 OK  aucun plantage sur les deux tablettes : 
+ 337.54 RESULTAT ECHECS : vidéo mp4 jouée sur le chef, vue sur B (pixels non noirs 0.09); après la coupure : le chef reçoit les 5 messages de B envoyés pendant la coupure : chef --------- beginning of main | 11-30 00:00:18.214  5201  5201 I EntitiLiaison: essai : 5 message(s) important(s) envoyé(s) à partir du numéro 101 | 11-30 00:00:29.997  5201  7581 I EntitiLiaison: chef : 5 message(s) important(s) remis à 799331a8 après la coupure |  ## B .2.2 | 11-30 00:00:30.263  2074  2250 I EntitiLiaison: écran : essai 101 reçu du chef | 11-30 00:00:30.263  2074  2250 I EntitiLiaison: écran : essai 102 reçu du chef | 11-30 00:00:30.267  2074  2250 I EntitiLiaison: écran : essai 103 reçu du chef | 11-30 00:00:30.278  2074  2250 I EntitiLiaison: écran : essai 104 reçu du chef | 11-30 00:00:30.278  2074  2250 I EntitiLiaison: écran : essai 105 reçu du chef | 11-30 00:00:34.492  2074  2250 I EntitiLiaison: latence : dernière 16 ms, moyenne 76 ms, maximum 372 ms (105 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:04.585  2074  2250 I EntitiLiaison: latence : dernière 43 ms, moyenne 37 ms, maximum 372 ms (120 mesures), coupures récentes 1, qualité 0 | ; chaque message est arrivé une seule fois (même après les renvois); les journaux notent la remise après la coupure : 11-30 00:01:04.585  2074  2250 I EntitiLiaison: latence : dernière 43 ms, moyenne 37 ms, maximum 372 ms (120 mesures), coupures récentes 1, qualité 0 | 11-30 00:01:34.590  2074  2250 I EntitiLiaison: latence : dernière 28 ms, moyenne 20 ms, maximum 372 ms (135 mesures), coupures récentes 1, qualité 0 | 

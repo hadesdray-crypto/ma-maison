@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+<boolean name="mur_v12" value="true" />
+<boolean name="mur_v151" value="true" />
+<string name="mur_role">auto</string>
+<int name="mur_score_force" value="500" />
+<string name="mur_pairs_manuels">10.0.2.2:47931</string><string name="flux_adresse">10.0.2.2:47961</string>
+</map>

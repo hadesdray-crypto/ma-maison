@@ -1,0 +1,33 @@
+--------- beginning of main
+11-30 00:00:17.879  5201  5201 I MaisonMur: plan : 2 ecran(s)
+11-30 00:00:30.023  5201  5201 I MaisonMur: journal : Tablette revenue : sdk_gphone64_x86_64 (reprend sa place)
+11-30 00:00:30.225  5201  5201 I MaisonMur: relie au chef, mode rassembler
+11-30 00:00:30.225  5201  5201 I MaisonMur: plan : 2 ecran(s)
+11-30 00:00:30.226  5201  5201 I MaisonMur: bureau : accueil#1
+11-30 00:00:30.226  5201  5201 I MaisonMur: qualite des effets : niveau 1
+11-30 00:00:30.226  5201  5201 I MaisonMur: plan : 2 ecran(s)
+11-30 00:00:30.227  5201  5201 I MaisonMur: plan : 2 ecran(s)
+11-30 00:01:40.511  5201  5201 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+11-30 00:01:47.513  5201  5201 I MaisonMur: bureau ferme
+11-30 00:01:47.514  5201  5201 I MaisonMur: bureau ferme
+11-30 00:01:48.076  5201  5201 I MaisonMur: mode separer
+11-30 00:01:50.230  5201  5201 I MaisonMur: bureau : accueil#1
+11-30 00:01:50.249  5201  5201 I MaisonMur: bureau : accueil#1
+11-30 00:01:50.330  5201  5201 I MaisonMur: mode rassembler
+11-30 00:02:09.715  8679  8679 I MaisonMur: reunion : puissance 3000
+11-30 00:02:10.202  8679  8710 I MaisonMur: voisin trouve : sdk_gphone64_x86_64 puissance 500 (10.0.2.2)
+11-30 00:02:12.052  8679  8737 I MaisonMur: balayage du reseau 10.0.2.0/24
+11-30 00:02:12.253  8679  8679 I MaisonMur: appli : flux en pause (Entiti est devant)
+11-30 00:02:12.764  8679  8706 I MaisonMur: chef choisi : moi
+11-30 00:02:13.146  8679  8679 I MaisonMur: je deviens chef
+11-30 00:02:13.189  8679  8679 I MaisonMur: journal : Cette tablette est le chef du grand écran
+11-30 00:02:13.249  8679  8679 I MaisonMur: plan : 2 ecran(s)
+11-30 00:02:13.250  8679  8679 I MaisonMur: bureau : accueil#1
+11-30 00:02:13.251  8679  8679 I MaisonMur: journal : Tablette revenue : sdk_gphone64_x86_64 (reprend sa place)
+11-30 00:02:13.514  8679  8679 I MaisonMur: plan : 2 ecran(s)
+11-30 00:02:15.045  8679  8679 I MaisonMur: journal : Tablette sdk_gphone64_x86_64 : flux vidéo démarré (2560x1800)
+11-30 00:02:15.233  8679  8679 I MaisonMur: plan : 2 ecran(s)
+11-30 00:02:15.239  8679  8679 I MaisonMur: bureau : accueil#1
+11-30 00:02:15.239  8679  8679 I MaisonMur: qualite des effets : niveau 0
+11-30 00:02:17.866  8679  8707 I MaisonMur: journal : Veille : la liaison reste vivante écran éteint
+11-30 00:02:20.028  8679  8679 I MaisonMur: journal : Effets de sdk_gphone64_x86_64 : niveau 1 (réglé tout seul d'après la fluidité)
