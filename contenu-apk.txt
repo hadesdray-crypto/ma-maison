@@ -1,0 +1,29 @@
+== contenu de entiti-arm64.apk : bibliothèques natives (lib/) ==
+(aucune bibliothèque native)
+== contenu de entiti-arm32.apk : bibliothèques natives (lib/) ==
+(aucune bibliothèque native)
+10478828  Defl:N  4258856  59% 1981-01-01 01:01 265d0910  classes.dex
+ 1877688  Defl:N   732133  61% 1981-01-01 01:01 4917cdb2  classes4.dex
+  842636  Defl:N   402552  52% 1981-01-01 01:01 ca446448  classes3.dex
+  236432  Stored   236432   0% 1981-01-01 01:01 3fd9a639  resources.arsc
+   80100  Defl:N    22912  71% 1981-01-01 01:01 c71faefe  classes2.dex
+   11892  Stored    11892   0% 1981-01-01 01:01 f88f1bf7  res/mipmap-xxxhdpi-v4/ic_launcher.png
+    9925  Stored     9925   0% 1981-01-01 01:01 6e553823  res/mipmap-xxhdpi-v4/ic_launcher.png
+   22322  Defl:N     8689  61% 1981-01-01 01:01 83597931  META-INF/CERT.SF
+   22248  Defl:N     7369  67% 1981-01-01 01:01 e2367f78  META-INF/MANIFEST.MF
+    6290  Stored     6290   0% 1981-01-01 01:01 a431f20f  res/mipmap-xhdpi-v4/ic_launcher.png
+   18661  Defl:N     5257  72% 1981-01-01 01:01 b623e8f5  kotlin/kotlin.kotlin_builtins
+    4480  Stored     4480   0% 1981-01-01 01:01 45ec58fa  res/mipmap-hdpi-v4/ic_launcher.png
+   17668  Defl:N     4033  77% 1981-01-01 01:01 813ecc43  AndroidManifest.xml
+    2708  Stored     2708   0% 1981-01-01 01:01 174e101a  res/mipmap-mdpi-v4/ic_launcher.png
+    1638  Stored     1638   0% 1981-01-01 01:01 89e3a379  res/drawable-xxhdpi-v4/common_google_signin_btn_text_dark_normal_background.9.png
+    3685  Defl:N     1521  59% 1981-01-01 01:01 f41c30cf  kotlin/collections/collections.kotlin_builtins
+    1510  Stored     1510   0% 1981-01-01 01:01 30b789c3  res/drawable-xxhdpi-v4/common_google_signin_btn_icon_dark_normal_background.9.png
+    1441  Stored     1441   0% 1981-01-01 01:01 e1b2a1fb  res/drawable-xxhdpi-v4/googleg_standard_color_18.png
+    3399  Defl:N     1292  62% 1981-01-01 01:01 cb3b8aed  kotlin/ranges/ranges.kotlin_builtins
+    2426  Defl:N     1286  47% 1981-01-01 01:01 7e3e3d18  kotlin/reflect/reflect.kotlin_builtins
+    1255  Stored     1255   0% 1981-01-01 01:01 3dae25e9  res/drawable-xxhdpi-v4/common_google_signin_btn_text_light_normal_background.9.png
+    1171  Stored     1171   0% 1981-01-01 01:01 0d1f216a  res/drawable-xxxhdpi-v4/ic_call_answer_low.png
+    1171  Stored     1171   0% 1981-01-01 01:01 0d1f216a  res/drawable-xxxhdpi-v4/ic_call_answer.png
+    1138  Stored     1138   0% 1981-01-01 01:01 aefcba59  res/drawable-xxhdpi-v4/common_google_signin_btn_icon_light_normal_background.9.png
+    1086  Stored     1086   0% 1981-01-01 01:01 fecc21a4  res/drawable-xhdpi-v4/common_google_signin_btn_text_dark_normal_background.9.png

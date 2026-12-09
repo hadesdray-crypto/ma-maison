@@ -1,0 +1,245 @@
+   0.02 recu fx {'k': 'vague'}
+   0.02 recu ok {'mode': 'rassembler'}
+   0.02 recu plan {}
+   0.02 recu vue {}
+   0.02 recu bureau {}
+   0.02 recu qualite {}
+   0.02 recu plan {}
+   0.16 OK  le chef répond « ok » au salut, mode rassemblé
+   0.16 OK  une tablette jamais vue rejoint tout de suite le grand écran (plus de bulle à glisser)
+   0.16 OK  plan à 2 écrans reçu : ['Android SDK built for x86_64', 'Faux écran']
+   0.16 OK  la nouvelle tablette est intégrée, pas en bulle
+   0.16 OK  elle se place à droite du dernier écran
+   0.16 OK  le bureau partagé arrive avec sa fenêtre d'accueil Ma Maison
+   0.16 recu r {}
+   3.26 recu vue {}
+   3.41 OK  le zoom arrière est tenu par le chef et diffusé : 0.2774363323209376
+   3.42 recu vue {}
+   3.56 OK  le rezoom revient à la taille réelle
+   3.58 recu bureau {}
+   3.69 recu bureau {}
+   4.01 recu r {}
+   4.08 OK  toucher distant : la tuile Écosystème éteint/allume le fond
+   4.09 recu bureau {}
+   4.21 recu bureau {}
+   4.61 OK  …et le rallume
+   4.75 recu ev {'k': 'toucher'}
+   5.13 OK  toucher sur le fond : remous partout
+   5.32 recu ev {'k': 'lancer'}
+   5.81 OK  geste lancé sur le fond : objet lancé qui voyage d'un écran à l'autre
+   7.93 recu bureau {}
+   8.01 recu r {}
+   8.05 recu bureau {}
+   8.10 recu bureau {}
+   8.44 OK  la fenêtre « Vidéos du PC » liste les disques
+  10.09 racines : ['Films essai', 'Vidéos essai', 'Films du disque externe (non connecté)', 'Tout le disque Z: (non connecté)']
+  10.10 recu bureau {}
+  10.22 recu bureau {}
+  10.26 recu bureau {}
+  10.61 OK  le dossier s'ouvre : Essai.mp4 est dans la liste
+  10.63 recu bureau {}
+  10.76 recu bureau {}
+  11.13 OK  un toucher sur la vidéo l'ouvre dans une fenêtre
+  12.01 recu r {}
+  13.26 recu reveil {}
+  16.01 recu r {}
+  16.77 recu reveil {}
+  19.78 recu reveil {}
+  20.01 recu r {}
+  21.22 OK  la vidéo s'étale d'abord sur tout le mur : 331
+  21.23 recu bureau {}
+  21.25 recu fen {}
+  21.31 recu fen {}
+  21.35 recu fen {}
+  21.39 recu fen {}
+  21.44 recu fen {}
+  21.49 recu fen {}
+  21.52 recu fen {}
+  22.07 recu bureau {}
+  22.78 recu reveil {}
+  24.01 recu r {}
+  25.05 OK  glisser la fenêtre : elle suit le doigt, et continue sur sa lancée si le geste est rapide (-60 mm)
+  25.05 recu bureau {}
+  25.07 recu fen {}
+  25.11 recu fen {}
+  25.14 recu fen {}
+  25.18 recu fen {}
+  25.22 recu fen {}
+  25.26 recu fen {}
+  25.78 recu reveil {}
+  25.82 recu bureau {}
+  26.79 OK  agrandir/réduire par le coin doré (331 → 281 mm)
+  26.92 recu bureau {}
+  27.03 recu bureau {}
+  28.01 recu r {}
+  28.43 OK  le carré de la barre étale la fenêtre sur tout le mur
+  28.45 recu bureau {}
+  28.56 recu bureau {}
+  28.78 recu reveil {}
+  28.95 OK  un toucher met la vidéo en pause pour tout le monde
+  29.07 recu bureau {}
+  29.20 recu bureau {}
+  29.58 OK  la croix ferme la fenêtre
+  29.76 recu bureau {}
+  29.95 OK  une caméra RTSP s'ouvre dans une fenêtre du mur
+  31.79 recu reveil {}
+  32.01 recu r {}
+  34.79 recu reveil {}
+  36.02 recu r {}
+  36.06 OK  caméra RTSP injoignable : aucun plantage : 
+  36.07 recu bureau {}
+  36.19 recu bureau {}
+  36.75 recu bureau {}
+  36.96 OK  diaporama de 3 photos
+  37.79 recu reveil {}
+  39.27 recu reveil {}
+  40.02 recu r {}
+  40.80 recu reveil {}
+  42.09 recu bureau {}
+  42.23 recu bureau {}
+  42.61 OK  un toucher passe à la photo suivante
+  42.79 recu bureau {}
+  42.80 recu reveil {}
+  42.83 recu spectre {}
+  42.99 OK  fenêtre musique
+  42.99 OK  le chef diffuse le spectre de la musique (visualisation étalée)
+  43.06 recu spectre {}
+  43.27 recu spectre {}
+  43.49 recu spectre {}
+  43.71 recu spectre {}
+  43.92 recu spectre {}
+  44.02 recu r {}
+  44.14 recu spectre {}
+  44.36 recu spectre {}
+  44.58 recu spectre {}
+  44.80 recu spectre {}
+  45.02 recu spectre {}
+  45.23 recu spectre {}
+  45.44 recu spectre {}
+  45.68 recu spectre {}
+  45.80 recu reveil {}
+  45.83 recu bureau {}
+  45.91 recu spectre {}
+  46.01 OK  fenêtre « écran d'un PC » (programme Entiti PC)
+  46.13 recu spectre {}
+  46.33 recu spectre {}
+  46.55 recu spectre {}
+  46.78 recu spectre {}
+  47.03 recu spectre {}
+  47.26 recu spectre {}
+  47.47 recu spectre {}
+  47.70 recu spectre {}
+  47.94 recu spectre {}
+  48.02 recu r {}
+  48.17 recu spectre {}
+  48.39 recu spectre {}
+  48.59 recu spectre {}
+  48.79 recu spectre {}
+  48.80 recu reveil {}
+  49.02 recu spectre {}
+  49.24 recu spectre {}
+  49.46 recu spectre {}
+  49.68 recu spectre {}
+  49.89 recu spectre {}
+  50.11 recu spectre {}
+  50.35 recu spectre {}
+  50.55 recu spectre {}
+  50.79 recu spectre {}
+  51.02 recu spectre {}
+  51.27 recu spectre {}
+  51.52 recu spectre {}
+  51.72 recu spectre {}
+  51.81 recu reveil {}
+  51.94 recu spectre {}
+  52.03 recu r {}
+  52.14 recu spectre {}
+  52.34 recu spectre {}
+  52.38 recu id {}
+  52.55 recu spectre {}
+  52.58 OK  ordre « identifier » reçu
+  52.76 recu spectre {}
+  53.00 recu spectre {}
+  53.24 recu spectre {}
+  53.49 recu spectre {}
+  53.71 recu spectre {}
+  53.95 recu spectre {}
+  54.18 recu spectre {}
+  54.40 recu spectre {}
+  54.64 recu spectre {}
+  54.81 recu reveil {}
+  54.87 recu spectre {}
+  55.01 recu bureau {}
+  55.21 recu bureau {}
+  55.33 recu bureau {}
+  55.73 recu bureau {}
+  55.86 recu bureau {}
+  56.02 recu r {}
+  56.27 recu bureau {}
+  56.37 recu bureau {'vide': True}
+  56.38 recu mode {'m': 'separer'}
+  56.76 OK  la tuile Séparer, touchée sur un écran, sépare toutes les tablettes
+  57.81 recu reveil {}
+  59.82 recu mode {'m': 'separer'}
+  59.84 OK  bureau fermé en séparé
+  60.02 recu r {}
+  60.82 recu reveil {}
+  60.85 recu vue {}
+  60.85 recu bureau {}
+  60.85 recu mode {'m': 'rassembler'}
+  60.99 OK  un écran demande « Rassembler » : le chef rassemble
+  60.99 OK  le bureau revient
+  62.82 recu mode {'m': 'separer'}
+  63.21 recu bureau {'vide': True}
+  63.21 recu mode {'m': 'separer'}
+  63.43 OK  séparer depuis le chef (instantané)
+  63.59 recu vue {}
+  63.59 recu bureau {}
+  63.59 recu mode {'m': 'rassembler'}
+  63.82 recu reveil {}
+  64.02 recu r {}
+  64.82 recu mode {'m': 'rassembler'}
+  65.71 recu reveil {}
+  65.82 recu mode {'m': 'separer'}
+  66.14 recu fx {'k': 'detache'}
+  66.14 recu plan {}
+  66.31 OK  détacher : la tablette redevient une bulle
+  66.31 OK  détachement doux : l'effet de goutte est envoyé
+  66.36 recu bl {}
+  66.44 recu bl {}
+  66.50 recu bl {}
+  66.53 recu bl {}
+  66.61 recu bl {}
+  66.72 recu fx {'k': 'vague'}
+  66.72 recu plan {}
+  66.82 recu reveil {}
+  66.82 recu mode {'m': 'separer'}
+  66.82 recu mode {'m': 'rassembler'}
+  67.14 OK  glisser la bulle vers le bord gauche : la tablette s'y intègre
+  67.14 OK  elle se place à gauche du chef, bord contre bord
+  67.82 recu mode {'m': 'rassembler'}
+  68.02 recu r {}
+  68.82 recu mode {'m': 'separer'}
+  68.82 recu reveil {}
+  69.46 recu reveil {}
+  69.67 OK  réveil à distance : le chef envoie « réveil » à toutes les tablettes
+  69.83 recu mode {'m': 'separer'}
+  69.83 recu mode {'m': 'rassembler'}
+  72.02 envoi impossible [Errno 32] Broken pipe
+  74.90 OK  aucun plantage après le départ brutal d'un écran : 
+  74.91 recu mode {'m': 'separer'}
+  74.91 recu mode {'m': 'rassembler'}
+  74.91 recu mode {'m': 'separer'}
+  74.91 recu mode {'m': 'rassembler'}
+  74.91 recu reveil {}
+  74.91 recu reveil {}
+  74.91 recu ok {'mode': 'rassembler'}
+  74.91 recu plan {}
+  74.91 recu vue {}
+  74.91 recu bureau {}
+  74.91 recu qualite {}
+  74.91 recu plan {}
+  75.05 OK  l'écran revient et retrouve sa place
+  75.05 OK  l'écran qui revient reçoit le bureau en cours
+  76.02 envoi impossible [Errno 32] Broken pipe
+  77.17 OK  aucun plantage : 
+  77.17 RESULTAT TOUT BON

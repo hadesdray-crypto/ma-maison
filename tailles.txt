@@ -1,0 +1,5 @@
+-rw-r--r-- 1 runner runner 5814586 Dec  9 12:52 sortie/entiti-arm32.apk
+-rw-r--r-- 1 runner runner 5814586 Dec  9 12:52 sortie/entiti-arm64.apk
+-rw-r--r-- 1 runner runner 5814600 Dec  9 12:53 sortie/essai-precedent-162-x86_64.apk
+-rw-r--r-- 1 runner runner 5814594 Dec  9 12:52 sortie/essai-precedent-170-x86_64.apk
+-rw-r--r-- 1 runner runner 5814586 Dec  9 12:52 sortie/essai-x86_64.apk

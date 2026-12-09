@@ -1,0 +1,4 @@
+essai-x86_64.apk: 1 file pushed, 0 skipped. 264.7 MB/s (5814586 bytes in 0.021s)
+Performing Push Install
+	pkg: /data/local/tmp/essai-x86_64.apk
+Success

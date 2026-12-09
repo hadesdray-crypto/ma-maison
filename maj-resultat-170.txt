@@ -1,0 +1,17 @@
+installee avant : code 12
+OK detection : nouvelle version reperee (code 13 > 12)
+OK choix de l'architecture : l'appli a pris le fichier apk_x86_64 (et non arm64, arm32 ou commun) : choix du fichier : apk_x86_64 (architectures de l'appareil : x86_64,x86)
+OK somme incorrecte refusee
+OK coupure du telechargement constatee
+OK reprise du telechargement (Range)
+OK taille et sha256 verifies
+OK installation proposee
+OK bouton plein ecran affiche (InstallerActivity au premier plan)
+bouton touche
+fenetre d'Android : bouton Installer touche
+installation par l'interface non aboutie (code 15) : repli adb install
+-rw-r--r-- 1 runner runner 5814586 Dec  9 13:01 maj-recupere-170.apk
+adb install : maj-recupere-170.apk: 1 file pushed, 0 skipped. 369.9 MB/s (5814586 bytes in 0.015s) Performing Push Install 	pkg: /data/local/tmp/maj-recupere-170.apk Success 
+ECHEC installation : code 15
+    versionCode=15 targetSdk=35
+    versionName=1.7.3
