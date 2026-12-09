@@ -1,0 +1,5 @@
+  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw900dp w1280dp h820dp 320dpi xlrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2560, 1800) mAppBounds=Rect(0, 0 - 2560, 1688) mMaxBounds=Rect(0, 0 - 2560, 1800) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.10 fontWeightAdjustment=0}
+  mCurrentFocus=Window{4f5ef9f u0 fr.hadesdray.mamaison/fr.hadesdray.mamaison.MainActivity}
+    mRotation=0 mDeferredRotationPauseCount=0
+    mUserRotationMode=USER_ROTATION_LOCKED mUserRotation=ROTATION_0 mCameraRotationMode=0 mAllowAllRotations=true
+  mGlobalConfiguration={1.0 310mcc260mnc [en_US] ldltr sw900dp w1280dp h820dp 320dpi xlrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2560, 1800) mAppBounds=Rect(0, 0 - 2560, 1688) mMaxBounds=Rect(0, 0 - 2560, 1800) mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.10 fontWeightAdjustment=0}

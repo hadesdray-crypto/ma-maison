@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="passerelle_manuelle">10.0.2.2</string>
+    <string name="maj_adresse_essai">http://10.0.2.2:8790/fichier?chemin=/tmp/pc/videos/version-essai.json</string>
+    <boolean name="youpub_tv_propose" value="true" />
+    <int name="maj_verifiee_x" value="0" />
+    <boolean name="salon" value="true" />
+    <int name="salon_heure_essai" value="12" />
+</map>

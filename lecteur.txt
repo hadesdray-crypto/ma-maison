@@ -1,0 +1,35 @@
+--------- beginning of main
+12-09 13:18:29.093  8486  8486 I MaisonLecteur: etat=2 position=0 reserve=0
+12-09 13:18:30.174  8486  8486 I MaisonLecteur: sous-titres automatiques : i:g3
+12-09 13:18:30.698  8486  8486 I MaisonLecteur: etat=3 position=0 reserve=71076
+12-09 13:18:57.679  8486  8486 I MaisonLecteur: etat=2 position=51559 reserve=129938
+12-09 13:18:57.679  8486  8486 I MaisonLecteur: indication : +30 s   0:51
+12-09 13:18:58.206  8486  8486 I MaisonLecteur: etat=3 position=51559 reserve=129939
+12-09 13:18:58.745  8486  8486 I MaisonLecteur: etat=2 position=42043 reserve=42043
+12-09 13:18:58.746  8486  8486 I MaisonLecteur: indication : −10 s   0:42
+12-09 13:18:59.234  8486  8486 I MaisonLecteur: etat=3 position=42043 reserve=157431
+12-09 13:19:10.346  8486  8486 I MaisonLecteur: indication : Luminosité 41 %
+12-09 13:19:10.364  8486  8486 I MaisonLecteur: indication : Luminosité 42 %
+12-09 13:19:10.528  8486  8486 I MaisonLecteur: indication : Luminosité 43 %
+12-09 13:19:10.703  8486  8486 I MaisonLecteur: indication : Luminosité 54 %
+12-09 13:19:10.835  8486  8486 I MaisonLecteur: indication : Luminosité 61 %
+12-09 13:19:12.029  8486  8486 I MaisonLecteur: indication : Volume 33 %
+12-09 13:19:12.284  8486  8486 I MaisonLecteur: indication : Volume 40 %
+12-09 13:19:12.488  8486  8486 I MaisonLecteur: indication : Volume 47 %
+12-09 13:19:55.748  8486  8486 I MaisonLecteur: indication : Mise en veille dans 16 min
+12-09 13:20:19.512  8486  8486 I MaisonLecteur: indication : Minuterie annulée
+12-09 13:20:24.859  8486  8486 I MaisonLecteur: indication : Écran verrouillé
+12-09 13:20:35.367  8486  8486 I MaisonLecteur: indication : Écran déverrouillé
+12-09 13:20:43.606  8486  8486 I MaisonLecteur: etat=2 position=164286 reserve=169876
+12-09 13:20:43.607  8486  8486 I MaisonLecteur: indication : +30 s   2:44
+12-09 13:20:44.305  8486  8486 I MaisonLecteur: etat=3 position=164304 reserve=299746
+12-09 13:20:44.717  8486  8486 I MaisonLecteur: etat=2 position=194694 reserve=299745
+12-09 13:20:44.718  8486  8486 I MaisonLecteur: indication : +30 s   3:14
+12-09 13:20:45.222  8486  8486 I MaisonLecteur: etat=3 position=194694 reserve=299746
+12-09 13:20:55.762  8486  8486 I MaisonLecteur: reprise : 196288 ms
+12-09 13:20:55.775  8486  8486 I MaisonLecteur: etat=2 position=196288 reserve=196288
+12-09 13:20:56.966  8486  8486 I MaisonLecteur: sous-titres automatiques : i:g3
+12-09 13:20:57.639  8486  8486 I MaisonLecteur: etat=3 position=196288 reserve=300023
+12-09 13:21:29.032  8486  8486 I MaisonLecteur: sous-titres automatiques : none
+12-09 13:21:52.431  8486  8486 I MaisonLecteur: indication : +10 s   0:33
+12-09 13:22:01.552  8486  8486 I MaisonLecteur: indication : Minuterie annulée
