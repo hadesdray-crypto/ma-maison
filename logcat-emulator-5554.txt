@@ -1,0 +1,40 @@
+--------- beginning of main
+12-09 13:02:58.697  5427  5427 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:10.913  5427  5427 I MaisonMur: journal : Tablette revenue : sdk_gphone64_x86_64 (reprend sa place)
+12-09 13:03:11.095  5427  5427 I MaisonMur: relie au chef, mode rassembler
+12-09 13:03:11.095  5427  5427 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:11.096  5427  5427 I MaisonMur: bureau : accueil#1
+12-09 13:03:11.096  5427  5427 I MaisonMur: qualite des effets : niveau 1
+12-09 13:03:11.096  5427  5427 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:11.096  5427  5427 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:19.535  5427  5427 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:03:25.736  5427  5427 I MaisonMur: bureau ferme
+12-09 13:03:25.736  5427  5427 I MaisonMur: bureau ferme
+12-09 13:03:26.195  5427  5427 I MaisonMur: mode separer
+12-09 13:03:28.967  5427  5427 I MaisonMur: bureau : accueil#1
+12-09 13:03:28.967  5427  5427 I MaisonMur: bureau : accueil#1
+12-09 13:03:29.140  5427  5427 I MaisonMur: mode rassembler
+12-09 13:03:32.401  5427  5427 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:03:45.777  8065  8065 I MaisonMur: reunion : puissance 3000
+12-09 13:03:46.155  8065  8096 I MaisonMur: voisin trouve : sdk_gphone64_x86_64 puissance 500 (10.0.2.2)
+12-09 13:03:47.342  8065  8114 I MaisonMur: balayage du reseau 10.0.2.0/24
+12-09 13:03:47.344  8065  8065 I MaisonMur: appli : flux en pause (Entiti est devant)
+12-09 13:03:48.827  8065  8092 I MaisonMur: chef choisi : moi
+12-09 13:03:48.828  8065  8065 I MaisonMur: je deviens chef
+12-09 13:03:48.850  8065  8065 I MaisonMur: journal : Cette tablette est le chef du grand écran
+12-09 13:03:48.877  8065  8065 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:48.879  8065  8065 I MaisonMur: bureau : accueil#1
+12-09 13:03:48.883  8065  8065 I MaisonMur: journal : Tablette revenue : sdk_gphone64_x86_64 (reprend sa place)
+12-09 13:03:48.900  8065  8065 I MaisonMur: protection : la tablette s'est arrêtée pendant le dessin, passage en dessin logiciel
+12-09 13:03:48.901  8065  8065 I MaisonMur: journal : Protection : dessin logiciel activé (l'application s'était arrêtée en dessinant)
+12-09 13:03:49.045  8065  8065 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:50.348  8065  8065 I MaisonMur: journal : Tablette sdk_gphone64_x86_64 : flux vidéo démarré (2560x1800)
+12-09 13:03:50.741  8065  8065 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:50.744  8065  8065 I MaisonMur: bureau : accueil#1
+12-09 13:03:50.744  8065  8065 I MaisonMur: qualite des effets : niveau 0
+12-09 13:03:53.827  8065  8093 I MaisonMur: journal : Veille : la liaison reste vivante écran éteint
+12-09 13:03:55.080  8065  8065 I MaisonMur: journal : Effets de sdk_gphone64_x86_64 : niveau 1 (réglé tout seul d'après la fluidité)
+12-09 13:03:56.898  8065  8065 I MaisonMur: journal : Tablette sdk_gphone64_x86_64 : flux vidéo démarré (2560x1800)
+12-09 13:03:57.047  8065  8065 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:57.061  8065  8065 I MaisonMur: bureau : accueil#1
+12-09 13:03:57.061  8065  8065 I MaisonMur: qualite des effets : niveau 0

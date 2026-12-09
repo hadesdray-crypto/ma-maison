@@ -1,0 +1,82 @@
+   7.33 OK  les deux applis se trouvent, A (puissance 3000) est élue chef et B (500) la reconnaît : ('4823e440', '4823e440')
+  20.80 OK  A (chef) montre la page d'Entiti avec le grand écran : mCurrentFocus=Window{3285f10 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.MainActivity}
+  24.02 OK  B, tablette jamais vue, est en bulle (pas encore intégrée) : mCurrentFocus=Window{abcd75c u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+  24.94 OK  la bulle est intégrée : B devient un écran en plus plein écran : mCurrentFocus=Window{abcd75c u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+  37.28 OK  zoom du chef : B reçoit l'échelle 0,60
+  37.38 OK  zoom du chef : A applique aussi l'échelle 0,60
+  39.05 OK  retour à l'échelle 1 : B
+  39.28 OK  retour à l'échelle 1 : A
+  39.74 OK  pincement sur B : le chef A reçoit la demande
+  39.93 OK  pincement sur B : le chef A fixe l'échelle : --------- beginning of main
+12-09 12:59:36.824  5427  5427 I EntitiZoom: zoom demandé par 2f3e42a9 (final)
+12-09 12:59:36.824  5427  5427 I EntitiZoom: chef : échelle 0.70 diffusée à tous (minimum 0.46)
+
+  41.23 OK  retour à 1 demandé depuis B : le chef A l'applique
+  42.76 OK  bouton ≡ de B : le chef place l'accueil sur B
+  49.47 OK  B reste sur son écran en plus après le zoom et le menu : mCurrentFocus=Window{a6dfa99 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+ 114.21 ECHEC flux : le chef démarre le dessin hors écran et l'encodeur pour B :  pas encore mesurée, état : bon | 12-09 13:00:49.316  5427  5427 I EntitiFlux: chef : tablette sdk_gphone64_x86_64 (2f3e42a9) : relié, affiche 154 images, 155 images envoyées (3 clés), 0 abandonnées, 3866 Ko, débit 6000 kbit/s, touchers rejoués 0, latence toucher->image pas encore mesurée, état : bon | 
+ 114.64 OK  flux : B décode et affiche la première image : minal : aller-retour avec le chef 27 ms | 12-09 13:00:46.640  2081  2674 I EntitiFlux: terminal : aller-retour avec le chef 33 ms | 12-09 13:00:47.505  2081  2674 I EntitiFlux: terminal : 199 paquets reçus, 152 images affichées | 12-09 13:00:48.644  2081  2674 I EntitiFlux: terminal : aller-retour avec le chef 34 ms | 12-09 13:00:50.742  2081  2674 I EntitiFlux: terminal : aller-retour avec le chef 12 ms | 
+ 114.76 INFO encodeur du chef : 
+ 114.91 INFO décodeur de B : terminal : décodeur c2.goldfish.h264.decoder (matériel) 2560x1800
+/home/runner/work/ma-maison/ma-maison/sortie/../.github/essai-entiti/duo170.py:102: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  im = Image.open(png).convert("L").resize((64, 40)); px = list(im.getdata()); return sum(1 for v in px if v > 24) / len(px)
+/home/runner/work/ma-maison/ma-maison/sortie/../.github/essai-entiti/duo170.py:127: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  _bas = _im.crop((0, _h * 3 // 5, _w, _h - 200)).resize((64, 20)); _px = list(_bas.getdata())
+ 119.06 OK  flux : la moitié basse de B est remplie aussi alors que la zone abîmée du chef est réglée à 50 % (pixels non noirs dans le bas : 0.87)
+ 119.46 OK  flux : l'écran de B montre l'image calculée par le chef (pixels non noirs 0.88)
+ 132.09 INFO cadence : B affiche 3.3 images/s (relevés 165 -> 206)
+ 132.09 OK  flux : les images continuent d'arriver et de s'afficher sur B (165 -> 206)
+/home/runner/work/ma-maison/ma-maison/sortie/../.github/essai-entiti/duo170.py:107: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  a_ = list(Image.open(p1).convert("L").resize((64, 40)).getdata()); b_ = list(Image.open(p2).convert("L").resize((64, 40)).getdata())
+/home/runner/work/ma-maison/ma-maison/sortie/../.github/essai-entiti/duo170.py:102: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  im = Image.open(png).convert("L").resize((64, 40)); px = list(im.getdata()); return sum(1 for v in px if v > 24) / len(px)
+ 150.06 OK  flux : la scène du chef change sur B (écart d'image 26.1, pixels non noirs 0.88)
+ 156.04 OK  toucher : un toucher fait sur B arrive au chef et est rejoué sur l'écran virtuel de B : --------- beginning of main | 12-09 13:01:32.038  5427  5427 I EntitiFlux: chef : toucher de 2f3e42a9 rejoué sur son écran virtuel (1 doigt(s), n° 1) | 
+ 156.17 OK  toucher : la vue du chef l'interprète (geste reçu) : 48 mm | 12-09 13:01:32.038  5427  5427 I EntitiGeste: doigt : ACTION_UP, 1 doigt(s) sur sdk_gphone64_x86_64 (écran en plus) | 12-09 13:01:32.038  5427  5427 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (2f3e42a9) : doigt levé en 142, -48 mm | 
+ 156.32 OK  toucher : B mesure la latence toucher -> image : -> image reçue : 1072 ms (moyenne 1072 ms, max 1072 ms, 1 mesures) | 12-09 13:01:32.276  2081  2674 I EntitiFlux: terminal : latence toucher n° 2 -> image reçue : 1072 ms (moyenne 1072 ms, max 1072 ms, 2 mesures) | 12-09 13:01:32.367  2081  2674 I EntitiFlux: terminal : aller-retour avec le chef 132 ms | 
+ 157.46 OK  toucher : un vrai toucher d'Android (adb input) sur B arrive aussi au chef
+ 160.63 INFO latence toucher -> image (ms) : ['1209', '1191', '944', '535'] | aller-retour réseau : ['92', '191']
+ 160.63 OK  toucher : latence mesurée sous 1,5 s (émulateurs logiciels) : ['1209', '1191', '944', '535']
+ 160.91 OK  toucher : le chef journalise chaque toucher reçu, avec le nom et l'identifiant de la tablette (balise EntitiGeste) :  mm | 12-09 13:01:34.408  5427  5427 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (2f3e42a9) : doigt posé en 142, -48 mm | 12-09 13:01:34.829  5427  5427 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (2f3e42a9) : doigt levé en 173, -32 mm | 
+ 165.37 OK  interface : le bouton « Accueil » est présent sur B, grand ((300, 48) px)
+ 166.66 OK  interface : le toucher sur « Accueil » agit : le chef place l'accueil sur B : --------- beginning of main | 12-09 13:01:42.643  5427  5427 I EntitiGeste: menu ≡ de sdk_gphone64_x86_64 : l'accueil vient sur cette tablette | 
+ 167.01 OK  vue d'ensemble : B reçoit le zoom arrière (échelle 0,60)
+/home/runner/work/ma-maison/ma-maison/sortie/../.github/essai-entiti/duo170.py:176: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  im_ = Image.open("s05-B-ensemble.png").convert("RGB").resize((128, 80)); px_ = list(im_.getdata())
+ 179.46 OK  vue d'ensemble : contours et noms des tablettes visibles sur B (pixels verts 0.000, jaunes 0.000)
+ 196.72 OK  vue d'ensemble : un toucher sur la miniature d'une tablette y envoie l'accueil :  (2f3e42a9) : doigt posé en 312, 0 mm | 12-09 13:02:11.569  5427  5427 I EntitiGeste: chef : toucher reçu de sdk_gphone64_x86_64 (2f3e42a9) : doigt levé en 312, 0 mm | 12-09 13:02:11.569  5427  5427 I EntitiGeste: vue d'ensemble : toucher sur la miniature de sdk_gphone64_x86_64 : l'accueil y est envoyé | 
+ 200.75 OK  B reste en plein écran terminal : mCurrentFocus=Window{abcd75c u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+ 200.95 OK  terminal : aucune scène dessinée sur B (pas d'OpenGL du hublot)
+/home/runner/work/ma-maison/ma-maison/sortie/../.github/essai-entiti/duo170.py:102: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  im = Image.open(png).convert("L").resize((64, 40)); px = list(im.getdata()); return sum(1 for v in px if v > 24) / len(px)
+ 227.26 ECHEC vidéo mp4 jouée sur le chef, vue sur B (pixels non noirs 0.09)
+ 229.57 OK  diagnostic : le code est généré
+ 229.67 OK  diagnostic : /etat donne version, rôle et zoom : {   "version": "1.7.3",   "code": 15,   "appareil": "sdk_gphone64_x86_64",   "android": 31,   "role": "chef",   "roleChoisi": "auto",   "chef": "",   "mode": "rassembler",   "scene": "bureau",   "zoom
+ 229.70 OK  diagnostic : un mauvais code est refusé
+ 230.12 OK  diagnostic : le journal renvoie des lignes
+ 233.65 OK  diagnostic : /zoom1 remet le zoom à 1
+ 234.02 OK  chef : /version donne taille et sha256 (sans code, réseau local) : {"code":15,"nom":"1.7.3","taille":5814586,"sha256":"e4c273d836e5b5db3cbe5016a7dd7e252b0630dfe3998763c096df9ae62d64b5"}
+ 237.22 OK  autotest : lancé à la demande, résultat dans l'état : {   "autotest": "09\/12 13:02:52 : tout va bien (réseau 10.0.2.15, chef, mémoire 974 Mo libres)",   "reparations": [],   "miseAJour": "aucune mise à jour tentée",   "installee": 15,   "prete": 0,   "disponible": "" }
+ 237.38 OK  état : la page /etat contient autotest, réparations et mise à jour
+ 238.67 OK  mise à jour automatique : le service vérifie la version tout seul
+ 239.40 OK  latence : B mesure son aller-retour avec le chef et le journalise : --------- beginning of main | 12-09 13:02:29.677  2081  2614 I EntitiLiaison: latence : dernière 3 ms, moyenne 79 ms, maximum 662 ms (105 mesures), coupures récentes 0, qualité 0 | 
+ 239.82 OK  latence moyenne B -> chef sous 500 ms (émulateurs sur la même machine) : ['79']
+ 241.19 OK  verrous Wi-Fi (haute performance) et multicast tenus par le service de liaison sur B : , maximum 662 ms (105 mesures), coupures récentes 0, qualité 0 | 12-09 13:02:56.504  2081  2081 I EntitiLiaison: essai : état : 0 message(s) en attente, qualité bonne, verrou Wi-Fi true, multicast true | 
+ 241.47 OK  coupure simulée : B constate la perte de la liaison
+ 245.08 OK  pendant la coupure rien n'est livré (les messages attendent) : : écran : liaison coupée, reconnexion immédiate (0 message(s) important(s) en attente) | 12-09 13:02:58.101  2081  2081 I EntitiLiaison: essai : 5 message(s) important(s) envoyé(s) à partir du numéro 1 | 
+ 254.22 OK  après la coupure : B reçoit les 5 messages du chef envoyés pendant la coupure : :03:10.166  2081  2614 I EntitiLiaison: écran : essai 104 reçu du chef | 12-09 13:03:10.166  2081  2614 I EntitiLiaison: écran : essai 105 reçu du chef | 12-09 13:03:10.175  2081  2614 I EntitiLiaison: latence : dernière 31 ms, moyenne 77 ms, maximum 662 ms (120 mesures), coupures récentes 1, qualité 0 | 
+ 254.33 OK  après la coupure : le chef reçoit les 5 messages de B envoyés pendant la coupure : chef 709  5427  7654 I EntitiLiaison: chef : 5 message(s) important(s) remis à 2f3e42a9 après la coupure | 12-09 13:03:10.711  5427  7654 I EntitiLiaison: chef : essai 1 reçu de 2f3e42a9 | 12-09 13:03:10.711  5427  7654 I EntitiLiaison: chef : essai 2 reçu de 2f3e42a9 | 12-09 13:03:10.712  5427  7654 I EntitiLiaison: chef : essai 3 reçu de 2f3e42a9 | 12-09 13:03:10.712  5427  7654 I EntitiLiaison: chef : essai 4 reçu de 2f3e42a9 | 12-09 13:03:10.712  5427  7654 I EntitiLiaison: chef : essai 5 reçu de 2f3e42a9 |  ## B iLiaison: écran : 5 message(s) important(s) remis au chef après la coupure | 12-09 13:03:10.135  2081  2614 I EntitiLiaison: écran : relié au chef 10.0.2.16 | 12-09 13:03:10.164  2081  2614 I EntitiLiaison: écran : essai 101 reçu du chef | 12-09 13:03:10.165  2081  2614 I EntitiLiaison: écran : essai 102 reçu du chef | 12-09 13:03:10.165  2081  2614 I EntitiLiaison: écran : essai 103 reçu du chef | 12-09 13:03:10.166  2081  2614 I EntitiLiaison: écran : essai 104 reçu du chef | 12-09 13:03:10.166  2081  2614 I EntitiLiaison: écran : essai 105 reçu du chef | 12-09 13:03:10.175  2081  2614 I EntitiLiaison: latence : dernière 31 ms, moyenne 77 ms, maximum 662 ms (120 mesures), coupures récentes 1, qualité 0 | 
+ 259.48 OK  chaque message est arrivé une seule fois (même après les renvois)
+ 259.48 OK  arrivés dans l'ordre d'envoi
+ 259.48 OK  les journaux notent la remise après la coupure : :03:10.166  2081  2614 I EntitiLiaison: écran : essai 104 reçu du chef | 12-09 13:03:10.166  2081  2614 I EntitiLiaison: écran : essai 105 reçu du chef | 12-09 13:03:10.175  2081  2614 I EntitiLiaison: latence : dernière 31 ms, moyenne 77 ms, maximum 662 ms (120 mesures), coupures récentes 1, qualité 0 | 
+ 265.92 OK  doublons forcés (tout renvoyé une 2e fois) : toujours une seule livraison : B [1, 1, 1, 1, 1] chef [1, 1, 1, 1, 1] | 2081  2614 I EntitiLiaison: écran : essai 104 reçu du chef | 12-09 13:03:10.166  2081  2614 I EntitiLiaison: écran : essai 105 reçu du chef | 12-09 13:03:10.175  2081  2614 I EntitiLiaison: latence : dernière 31 ms, moyenne 77 ms, maximum 662 ms (120 mesures), coupures récentes 1, qualité 0 | 12-09 13:03:16.098  2081  2081 I EntitiLiaison: essai : derniers messages renvoyés une deuxième fois (doublons) | 
+ 268.33 OK  tout est acquitté : plus rien en attente des deux côtés : 03:16.098  2081  2081 I EntitiLiaison: essai : derniers messages renvoyés une deuxième fois (doublons) | 12-09 13:03:22.536  2081  2081 I EntitiLiaison: essai : état : 0 message(s) en attente, qualité bonne, verrou Wi-Fi true, multicast true | 
+ 271.65 OK  Séparer : B redevient indépendante : mFocusedApp=ActivityRecord{d60ae53 u0 fr.hadesdray.entiti/.MainActivity t12}
+ 275.22 OK  Rassembler : B se remet en plein écran : mFocusedApp=ActivityRecord{cafde71 u0 fr.hadesdray.entiti/.EcranPlusActivity t12}
+ 281.85 OK  A disparaît : B reprend la main toute seule (6.2 s)
+ 286.96 OK  B devenue chef montre la page d'Entiti : mCurrentFocus=Window{1b9b9c6 u0 fr.hadesdray.entiti/fr.hadesdray.entiti.MainActivity}
+ 292.78 OK  A revient : elle reprend la place de chef, B se relie à elle (5.6 s)
+ 293.24 OK  B retrouve sa place dans le grand écran (plan gardé) : mCurrentFocus=Window{ac3394b u0 fr.hadesdray.entiti/fr.hadesdray.entiti.EcranPlusActivity}
+ 295.65 OK  flux : après le retour du chef, B reçoit de nouveau une image complète tout de suite : ec le chef 275 ms | 12-09 13:03:50.574  2081  7782 I EntitiFlux: terminal : 2 paquets reçus, 0 images affichées | 12-09 13:03:51.141  2081  7782 I EntitiFlux: terminal : première image décodée et affichée (matériel) | 12-09 13:03:52.061  2081  7782 I EntitiFlux: terminal : aller-retour avec le chef 25 ms | 
+ 302.99 OK  aucun plantage sur les deux tablettes : 
+ 302.99 RESULTAT ECHECS : flux : le chef démarre le dessin hors écran et l'encodeur pour B :  pas encore mesurée, état : bon | 12-09 13:00:49.316  5427  5427 I EntitiFlux: chef : tablette sdk_gphone64_x86_64 (2f3e42a9) : relié, affiche 154 images, 155 images envoyées (3 clés), 0 abandonnées, 3866 Ko, débit 6000 kbit/s, touchers rejoués 0, latence toucher->image pas encore mesurée, état : bon | ; vidéo mp4 jouée sur le chef, vue sur B (pixels non noirs 0.09)

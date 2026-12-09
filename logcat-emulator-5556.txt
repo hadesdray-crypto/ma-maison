@@ -1,0 +1,35 @@
+--------- beginning of main
+12-09 13:02:58.029  2081  2614 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:10.398  2081  2081 I MaisonMur: relie au chef, mode rassembler
+12-09 13:03:10.542  2081  2081 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:10.543  2081  2081 I MaisonMur: bureau : accueil#1
+12-09 13:03:10.543  2081  2081 I MaisonMur: qualite des effets : niveau 1
+12-09 13:03:10.543  2081  2081 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:19.000  2081  2081 I MaisonMur: journal : Réveil demandé par le chef
+12-09 13:03:25.346  2081  2081 I MaisonMur: bureau ferme
+12-09 13:03:25.346  2081  2081 I MaisonMur: mode separer
+12-09 13:03:28.013  2081  2081 I MaisonMur: appli : flux repris (l'appli est devant)
+12-09 13:03:29.183  2081  2081 I MaisonMur: appli : flux en pause (Entiti est devant)
+12-09 13:03:29.199  2081  2081 I MaisonMur: bureau : accueil#1
+12-09 13:03:29.202  2081  2081 I MaisonMur: mode rassembler
+12-09 13:03:32.151  2081  2614 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:32.977  2081  2081 I MaisonMur: journal : Réveil demandé par le chef
+12-09 13:03:38.214  2081  2285 I MaisonMur: chef choisi : moi
+12-09 13:03:38.214  2081  2081 I MaisonMur: je deviens chef
+12-09 13:03:38.219  2081  2081 I MaisonMur: journal : Cette tablette est le chef du grand écran
+12-09 13:03:38.229  2081  2081 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:38.230  2081  2081 I MaisonMur: bureau : accueil#1
+12-09 13:03:39.104  2081  2284 I MaisonMur: balayage du reseau 10.0.2.0/24
+12-09 13:03:44.374  2081  2081 I MaisonMur: journal : Effets de sdk_gphone64_x86_64 : niveau 1 (réglé tout seul d'après la fluidité)
+12-09 13:03:46.276  2081  2285 I MaisonMur: chef choisi : sdk_gphone64_x86_64
+12-09 13:03:46.359  2081  2081 I MaisonMur: je ne suis plus chef
+12-09 13:03:47.063  2081  7755 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:47.592  2081  7755 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:47.750  2081  7755 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:47.907  2081  7755 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:48.064  2081  7755 I MaisonMur: journal : Liaison avec le chef coupée : reconnexion automatique
+12-09 13:03:48.494  2081  2081 I MaisonMur: relie au chef, mode rassembler
+12-09 13:03:48.494  2081  2081 I MaisonMur: plan : 2 ecran(s)
+12-09 13:03:48.495  2081  2081 I MaisonMur: bureau : accueil#1
+12-09 13:03:48.495  2081  2081 I MaisonMur: qualite des effets : niveau 1
+12-09 13:03:48.495  2081  2081 I MaisonMur: plan : 2 ecran(s)
