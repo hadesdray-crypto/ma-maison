@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="passerelle_manuelle">10.0.2.2</string>
+    <string name="maj_adresse_essai">http://10.0.2.2:8790/fichier?chemin=/tmp/pc/videos/version-essai.json</string>
+</map>

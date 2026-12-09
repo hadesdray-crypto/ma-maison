@@ -1,0 +1,40 @@
+Applications Graphics Acceleration Info:
+Uptime: 744618 Realtime: 744618
+
+** Graphics info for pid 8331 [fr.hadesdray.mamaison] **
+
+Stats since: 32696123398ns
+Total frames rendered: 3395
+Janky frames: 1501 (44.21%)
+50th percentile: 15ms
+90th percentile: 32ms
+95th percentile: 40ms
+99th percentile: 150ms
+Number Missed Vsync: 194
+Number High input latency: 3
+Number Slow UI thread: 347
+Number Slow bitmap uploads: 22
+Number Slow issue draw commands: 1366
+HISTOGRAM: 5ms=165 6ms=50 7ms=54 8ms=99 9ms=128 10ms=204 11ms=351 12ms=201 13ms=127 14ms=190 15ms=224 16ms=161 17ms=401 18ms=130 19ms=84 20ms=98 21ms=53 22ms=57 23ms=40 24ms=44 25ms=30 26ms=19 27ms=21 28ms=25 29ms=29 30ms=19 31ms=33 32ms=58 34ms=40 36ms=38 38ms=37 40ms=25 42ms=20 44ms=20 46ms=11 48ms=19 53ms=11 57ms=3 61ms=5 65ms=5 69ms=4 73ms=5 77ms=9 81ms=3 85ms=3 89ms=2 93ms=0 97ms=1 101ms=0 105ms=1 109ms=1 113ms=0 117ms=0 121ms=0 125ms=0 129ms=0 133ms=0 150ms=12 200ms=3 250ms=1 300ms=3 350ms=0 400ms=2 450ms=0 500ms=3 550ms=1 600ms=4 650ms=1 700ms=2 750ms=3 800ms=1 850ms=1 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+
+Caches:
+Current memory usage / total memory usage (bytes):
+  TextureCache            85716 / 75497472
+  LayerCache                  0 / 50331648 (numLayers = 0)
+  Layers total          0 (numLayers = 0)
+  RenderBufferCache           0 /  8388608
+  GradientCache               0 /  1048576
+  PathCache                   0 / 33554432
+  TessellationCache       70128 /  1048576
+  TextDropShadowCache    287008 /  6291456
+  PatchCache                256 /   131072
+  FontRenderer A8        242355 /  1048576
+    A8   texture 0       242355 /  1048576
+  FontRenderer RGBA           0 /        0
+  FontRenderer total     242355 /  1048576
+Other:
+  FboCache                    0 /        0
+Total memory usage:
+  1491684 bytes, 1.42 MB
+
+

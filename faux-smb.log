@@ -1,0 +1,32 @@
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+
+	Sharename       Type      Comment
+	---------       ----      -------
+	D_fixe          Disk      
+	C_fixe          Disk      
+	IPC$            IPC       IPC Service (Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4)
+SMB1 disabled -- no workgroup available
+  .                                   D        0  Wed Dec  9 13:06:14 2026
+  ..                                  D        0  Wed Dec  9 13:06:14 2026
+  psx                                 D        0  Wed Dec  9 13:06:14 2026
+  megadrive                           D        0  Wed Dec  9 13:06:14 2026
+  psp                                 D        0  Wed Dec  9 13:06:14 2026
+  nes                                 D        0  Wed Dec  9 13:06:14 2026
+  n64                                 D        0  Wed Dec  9 13:06:14 2026
+  gb                                  D        0  Wed Dec  9 13:06:14 2026
+  snes                                D        0  Wed Dec  9 13:06:14 2026
+  gba                                 D        0  Wed Dec  9 13:06:14 2026
+
+		151361008 blocks of size 1024. 90109472 blocks available

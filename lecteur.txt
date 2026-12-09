@@ -1,0 +1,5 @@
+--------- beginning of main
+--------- beginning of system
+12-09 13:19:24.788  8331  8331 I MaisonLecteur: sous-titres automatiques : none
+12-09 13:19:46.353  8331  8331 I MaisonLecteur: indication : +10 s   0:32
+12-09 13:19:51.991  8331  8331 I MaisonLecteur: indication : Minuterie annulée
