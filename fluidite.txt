@@ -1,0 +1,13 @@
+Applications Graphics Acceleration Info:
+Uptime: 329466 Realtime: 329466
+
+** Graphics info for pid 6937 [fr.hadesdray.entiti] **
+Profile data in ms:
+
+View hierarchy:
+
+
+Total ViewRootImpl: 0
+Total Views:        0
+Total DisplayList:  0.00 kB
+

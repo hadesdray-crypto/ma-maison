@@ -1,0 +1,107 @@
+--------- beginning of main
+--------- beginning of system
+12-09 13:01:23.924  5628  5628 I MaisonMur: reunion : puissance 689
+12-09 13:01:23.954  5628  5651 I MaisonMur: chef choisi : moi
+12-09 13:01:24.099  5628  5628 I MaisonMur: je deviens chef
+12-09 13:01:24.196  5628  5628 I MaisonMur: journal : Cette tablette est le chef du grand écran
+12-09 13:01:24.559  5628  5628 I MaisonMur: plan : 1 ecran(s)
+12-09 13:01:24.563  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:01:26.556  5628  5628 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:01:31.962  5628  5652 I MaisonMur: journal : Veille : la liaison reste vivante écran éteint
+12-09 13:01:31.985  5628  5650 I MaisonMur: balayage du reseau 192.168.232.0/24
+12-09 13:01:33.723  5628  5628 I MaisonMur: journal : Nouvelle tablette : Faux écran (intégrée au grand écran, à droite)
+12-09 13:01:33.725  5628  5628 I MaisonMur: plan : 2 ecran(s)
+12-09 13:01:37.306  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:01:37.429  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:01:37.815  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:01:37.933  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:01:41.660  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:01:41.802  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:41.883  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:43.831  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:43.932  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:44.152  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:44.354  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:44.465  5628  5628 I MaisonMur: le chef passe devant pour montrer sa part du mur
+12-09 13:01:44.559  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:01:44.563  5628  5628 I MaisonMur: video ouverte (chef)
+12-09 13:01:44.712  5628  5628 I MaisonMur: appli : flux en pause (Entiti est devant)
+12-09 13:01:46.918  5628  5628 I MaisonMur: lecteur pos=0 attendue=-89 ecart=89 vitesse=1.0 etat=3 lecture=false
+12-09 13:01:47.059  5628  5628 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:01:49.343  5628  5628 I MaisonMur: lecteur pos=2244 attendue=2336 ecart=-92 vitesse=1.06 etat=3 lecture=true
+12-09 13:01:51.763  5628  5628 I MaisonMur: lecteur pos=4749 attendue=4757 ecart=-8 vitesse=1.0 etat=3 lecture=true
+12-09 13:01:53.228  5628  5628 I MaisonMur: video : aucune image après 5 contrôles, décodage logiciel en repli
+12-09 13:01:54.177  5628  5628 I MaisonMur: lecteur pos=6971 attendue=7170 ecart=-199 vitesse=1.06 etat=3 lecture=true
+12-09 13:01:54.931  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:01:55.778  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:01:56.644  5628  5628 I MaisonMur: lecteur pos=9558 attendue=9637 ecart=-79 vitesse=1.06 etat=3 lecture=true
+12-09 13:01:58.761  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:01:59.076  5628  5628 I MaisonMur: lecteur pos=12053 attendue=12069 ecart=-16 vitesse=1.0 etat=3 lecture=true
+12-09 13:01:59.508  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:02:00.603  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:02:00.726  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:02:01.530  5628  5628 I MaisonMur: lecteur pos=14512 attendue=14524 ecart=-12 vitesse=1.0 etat=3 lecture=true
+12-09 13:02:02.125  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:02:02.254  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:02:02.775  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:02:02.891  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:02:03.333  5628  5650 I MaisonMur: balayage du reseau 192.168.232.0/24
+12-09 13:02:03.523  5628  5628 I MaisonMur: le chef passe devant pour montrer sa part du mur
+12-09 13:02:03.526  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#4
+12-09 13:02:03.526  5628  5628 I MaisonMur: video ouverte (chef)
+12-09 13:02:03.561  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 1)
+12-09 13:02:03.571  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 1)
+12-09 13:02:04.378  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 2)
+12-09 13:02:05.806  5628  5628 I MaisonMur: lecteur pos=0 attendue=-220 ecart=220 vitesse=1.0 etat=1 lecture=false
+12-09 13:02:05.983  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 3)
+12-09 13:02:08.228  5628  5628 I MaisonMur: lecteur pos=430 attendue=2202 ecart=-1772 vitesse=1.0 etat=1 lecture=true
+12-09 13:02:08.385  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 4)
+12-09 13:02:09.774  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,video#4
+12-09 13:02:09.894  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:02:10.511  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+12-09 13:02:10.676  5628  5628 I MaisonMur: photo chargée 2 : 320x200 png
+12-09 13:02:10.856  5628  5628 I MaisonMur: photo chargée 0 : 320x200 png
+12-09 13:02:12.325  5628  5628 I MaisonMur: photo chargée 1 : 320x200 png
+12-09 13:02:13.025  5628  5628 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:02:15.647  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+12-09 13:02:15.763  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+12-09 13:02:16.085  5628  5628 I MaisonMur: photo chargée 2 : 320x200 png
+12-09 13:02:16.396  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,photos#5,musique#6
+12-09 13:02:16.445  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 1)
+12-09 13:02:17.282  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 2)
+12-09 13:02:18.790  5628  5628 I MaisonMur: lecteur pos=0 attendue=-73 ecart=73 vitesse=1.0 etat=1 lecture=false
+12-09 13:02:18.895  5628  5628 I MaisonMur: le chef passe devant pour montrer sa part du mur
+12-09 13:02:18.910  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,photos#5,musique#6,flux#7
+12-09 13:02:18.937  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 3)
+12-09 13:02:19.029  5628  5859 I MaisonMur: flux image : première image reçue 1280x720
+12-09 13:02:21.349  5628  5628 I MaisonMur: lecteur pos=389 attendue=2487 ecart=-2098 vitesse=1.0 etat=1 lecture=true
+12-09 13:02:21.383  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 4)
+12-09 13:02:23.903  5628  5628 I MaisonMur: lecteur pos=389 attendue=5040 ecart=-4651 vitesse=1.0 etat=1 lecture=true
+12-09 13:02:24.618  5628  5628 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 5)
+12-09 13:02:26.114  5628  5628 I MaisonMur: photo chargée 0 : 320x200 png
+12-09 13:02:26.534  5628  5628 I MaisonMur: lecteur pos=389 attendue=7671 ecart=-7282 vitesse=1.0 etat=1 lecture=true
+12-09 13:02:27.822  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,flux#7
+12-09 13:02:27.940  5628  5628 I MaisonMur: bureau : accueil#1,nav#2,flux#7
+12-09 13:02:27.941  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:02:28.308  5628  5628 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:02:28.427  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:02:28.841  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:02:28.978  5628  5628 I MaisonMur: bureau ferme
+12-09 13:02:29.022  5628  5628 I MaisonMur: mode separer
+12-09 13:02:33.413  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:02:33.421  5628  5628 I MaisonMur: mode rassembler
+12-09 13:02:34.668  5628  5650 I MaisonMur: balayage du reseau 192.168.232.0/24
+12-09 13:02:35.771  5628  5628 I MaisonMur: bureau ferme
+12-09 13:02:35.786  5628  5628 I MaisonMur: mode separer
+12-09 13:02:36.131  5628  5628 I MaisonMur: bureau : accueil#1
+12-09 13:02:36.140  5628  5628 I MaisonMur: mode rassembler
+12-09 13:02:38.272  5628  5628 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:02:38.295  5628  5628 I MaisonMur: journal : Faux écran détachée du grand écran : essai
+12-09 13:02:38.299  5628  5628 I MaisonMur: plan : 2 ecran(s)
+12-09 13:02:38.655  5628  5628 I MaisonMur: journal : Faux écran glissée dans le grand écran, côté gauche
+12-09 13:02:38.659  5628  5628 I MaisonMur: plan : 2 ecran(s)
+12-09 13:02:41.395  5628  5628 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:02:42.407  5628  5628 I MaisonMur: plan : 2 ecran(s)
+12-09 13:02:46.772  5628  5628 I MaisonMur: journal : Tablette revenue : Faux écran (reprend sa place)
+12-09 13:02:46.773  5628  5628 I MaisonMur: plan : 2 ecran(s)
+12-09 13:02:49.169  5628  5628 I MaisonMur: plan : 2 ecran(s)
