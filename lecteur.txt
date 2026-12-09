@@ -1,0 +1,39 @@
+--------- beginning of main
+12-09 13:19:43.525  9423  9423 I MaisonLecteur: etat=2 position=0 reserve=0
+12-09 13:19:45.037  9423  9423 I MaisonLecteur: sous-titres automatiques : i:g3
+12-09 13:19:45.506  9423  9423 I MaisonLecteur: etat=3 position=0 reserve=74652
+12-09 13:20:11.954  9423  9423 I MaisonLecteur: etat=2 position=54400 reserve=129938
+12-09 13:20:11.954  9423  9423 I MaisonLecteur: indication : +30 s   0:54
+12-09 13:20:12.331  9423  9423 I MaisonLecteur: etat=3 position=54400 reserve=129939
+12-09 13:20:13.014  9423  9423 I MaisonLecteur: etat=2 position=45080 reserve=45080
+12-09 13:20:13.014  9423  9423 I MaisonLecteur: indication : −10 s   0:45
+12-09 13:20:14.159  9423  9423 I MaisonLecteur: etat=3 position=45080 reserve=169877
+12-09 13:20:24.309  9423  9423 I MaisonLecteur: indication : Luminosité 41 %
+12-09 13:20:24.337  9423  9423 I MaisonLecteur: indication : Luminosité 42 %
+12-09 13:20:24.393  9423  9423 I MaisonLecteur: indication : Luminosité 43 %
+12-09 13:20:24.433  9423  9423 I MaisonLecteur: indication : Luminosité 45 %
+12-09 13:20:24.459  9423  9423 I MaisonLecteur: indication : Luminosité 46 %
+12-09 13:20:24.512  9423  9423 I MaisonLecteur: indication : Luminosité 48 %
+12-09 13:20:24.634  9423  9423 I MaisonLecteur: indication : Luminosité 50 %
+12-09 13:20:24.678  9423  9423 I MaisonLecteur: indication : Luminosité 54 %
+12-09 13:20:24.844  9423  9423 I MaisonLecteur: indication : Luminosité 56 %
+12-09 13:20:26.084  9423  9423 I MaisonLecteur: indication : Volume 33 %
+12-09 13:20:26.408  9423  9423 I MaisonLecteur: indication : Volume 40 %
+12-09 13:20:26.482  9423  9423 I MaisonLecteur: indication : Volume 47 %
+12-09 13:21:05.208  9423  9423 I MaisonLecteur: indication : Mise en veille dans 16 min
+12-09 13:21:25.025  9423  9423 I MaisonLecteur: indication : Minuterie annulée
+12-09 13:21:30.096  9423  9423 I MaisonLecteur: indication : Écran verrouillé
+12-09 13:21:37.801  9423  9423 I MaisonLecteur: indication : Écran déverrouillé
+12-09 13:21:44.606  9423  9423 I MaisonLecteur: etat=2 position=163214 reserve=169876
+12-09 13:21:44.606  9423  9423 I MaisonLecteur: indication : +30 s   2:43
+12-09 13:21:45.031  9423  9423 I MaisonLecteur: etat=3 position=163214 reserve=299746
+12-09 13:21:45.630  9423  9423 I MaisonLecteur: etat=2 position=193817 reserve=299745
+12-09 13:21:45.630  9423  9423 I MaisonLecteur: indication : +30 s   3:13
+12-09 13:21:45.978  9423  9423 I MaisonLecteur: etat=3 position=193817 reserve=299746
+12-09 13:21:56.269  9423  9423 I MaisonLecteur: reprise : 195336 ms
+12-09 13:21:56.292  9423  9423 I MaisonLecteur: etat=2 position=195336 reserve=195336
+12-09 13:21:57.077  9423  9423 I MaisonLecteur: sous-titres automatiques : i:g3
+12-09 13:21:58.414  9423  9423 I MaisonLecteur: etat=3 position=195360 reserve=300023
+12-09 13:22:29.334  9423  9423 I MaisonLecteur: sous-titres automatiques : none
+12-09 13:22:50.880  9423  9423 I MaisonLecteur: indication : +10 s   0:30
+12-09 13:22:59.952  9423  9423 I MaisonLecteur: indication : Minuterie annulée

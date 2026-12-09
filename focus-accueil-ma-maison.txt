@@ -1,0 +1,1 @@
+  mCurrentFocus=Window{a2f3970 u0 fr.hadesdray.mamaison/fr.hadesdray.mamaison.MainActivity}

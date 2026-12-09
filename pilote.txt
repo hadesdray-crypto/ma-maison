@@ -1,0 +1,103 @@
+v114-prefs.xml: 1 file pushed, 0 skipped. 5.6 MB/s (434 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.mamaison/.MainActivity }
+toucher Plus tard True
+capture s01-accueil-normal ['Ma Maison', '?', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)', 'Parler à la maison', 'Vidéos', 'Films et vidéos du PC', 'Jeux', 'GeForce Now, Amazon, Xbox…', 'Musique', 'Musiques du PC', 'Photos', 'Images du PC', 'Toutes les vidéos', 'Tous les supports réunis, avec recherche', 'Lumières', 'À relier', 'Télé et enceintes', 'Nest Mini, Freebox, télé', 'YouPub', 'Vidéos, musique et télé sans pub', 'Caméras', 'Dyson']
+toucher exact Réglages True
+toucher exact Régler la tablette de salon True
+capture s02-salon-desactive ['‹ Retour', 'Tablette de salon', '?', "Ma Maison devient l'écran d'accueil de la tablette : grosses tuiles, plein écran, horloge et photos quand on n'y touche pas.", 'Tablette de salon : désactivée (toucher pour activer)', "Une fois activée, Ma Maison peut remplacer l'accueil d'Android. Le petit robot vert, toujours visible dans un coin, ramène à l'accueil d'Android en un toucher."]
+toucher Tablette de salon : désactivée True
+capture s03-salon-active ['‹ Retour', 'Tablette de salon', '?', "Ma Maison devient l'écran d'accueil de la tablette : grosses tuiles, plein écran, horloge et photos quand on n'y touche pas.", 'Tablette de salon : activée (toucher pour désactiver)', "Ma Maison n'est pas encore l'écran d'accueil : touche le bouton ci-dessous, choisis « Ma Maison » puis « Toujours ».", "Choisir Ma Maison comme écran d'accueil", 'Affichage', "Sens de l'écran : paysage bloqué (toucher pour portrait)"]
+capture s04-accueil-salon ['Ma Maison', '?', '13:09', 'Mercredi 9 décembre', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)']
+capture s05-rotation-1 ['Ma Maison', '?', '13:09', 'Mercredi 9 décembre', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)']
+capture s06-rotation-0 ['Ma Maison', '?', '13:09', 'Mercredi 9 décembre', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)']
+toucher exact Vidéos True
+capture s07-videos ['‹ Retour', 'Vidéos', '?', 'Sur le PC de la maison, disque par disque', 'Toutes les vidéos de tous les supports', 'runnervm5g69j', 'connecté', 'Ce PC', 'connecté', 'Films essai', 'Dossier', 'Vidéos essai', 'Dossier']
+toucher exact Jeux True
+capture s08-jeux ['‹ Retour', 'Jeux', '?', 'Tes jeux en streaming : tes comptes et tes parties restent chez chaque service, sur toutes les tablettes.', 'Jeux des PC', "Installer l'appli gratuite Moonlight (une fois)", 'Jeux rétro']
+toucher exact Réseau True
+capture s09-reseau ['‹ Retour', 'Réseau', '?', 'Tout ce qui est branché sur le Wi-Fi de la maison', 'Recherche sur tout le Wi-Fi… (environ 15 secondes)']
+toucher exact Applis True
+capture s10-applis ['‹ Retour', 'Applis', '?', 'Les applis installées sur cet appareil', 'Chrome', 'Calendar', 'Camera', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Maps', 'Messages']
+toucher exact Toutes les vidéos True
+capture s11-toutes ['‹ Retour', 'Toutes les vidéos', '?', '613 vidéo(s) affichée(s) sur 613 — 2 support(s), 1 connecté(s)', 'Chercher une vidéo (titre, support, dossier)', 'Tri : Nom A à Z (toucher pour changer)', 'Support : Tous (toucher pour changer)', 'Voir les supports', 'Actualiser', 'Episode 1.mkv', 'Ce PC   ·   Saison 1']
+Starting: Intent { flg=0x20000000 cmp=fr.hadesdray.mamaison/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+toucher exact Voir la veille maintenant True
+capture s12-veille ['‹ Retour', 'Tablette de salon', '?', "Ma Maison devient l'écran d'accueil de la tablette : grosses tuiles, plein écran, horloge et photos quand on n'y touche pas.", 'Écran toujours allumé quand la tablette charge : oui', 'Veille et nuit', 'Veille après 2 min sans toucher', 'Voir la veille maintenant', 'Écran éteint la nuit : oui', 'Écran éteint de 0 h à 7 h', '13:12', 'Mercredi 9 décembre']
+capture s13-apres-toucher ['‹ Retour', 'Tablette de salon', '?', "Ma Maison devient l'écran d'accueil de la tablette : grosses tuiles, plein écran, horloge et photos quand on n'y touche pas.", 'Écran toujours allumé quand la tablette charge : oui', 'Veille et nuit', 'Veille après 2 min sans toucher', 'Voir la veille maintenant', 'Écran éteint la nuit : oui', 'Écran éteint de 0 h à 7 h']
+capture s14-veille-auto ['‹ Retour', 'Tablette de salon', '?', "Ma Maison devient l'écran d'accueil de la tablette : grosses tuiles, plein écran, horloge et photos quand on n'y touche pas.", 'Écran toujours allumé quand la tablette charge : oui', 'Veille et nuit', 'Veille après 2 min sans toucher', 'Voir la veille maintenant', 'Écran éteint la nuit : oui', 'Écran éteint de 0 h à 7 h', '13:13', 'Mercredi 9 décembre']
+Starting: Intent { flg=0x20000000 cmp=fr.hadesdray.mamaison/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+capture s14b-accueil ['Ma Maison', '?', '13:13', 'Mercredi 9 décembre', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)&#10;Ordinateurs : PC (10.0.2.2) allumé']
+capture s15-robot ['Wed, Dec 9', 'Gmail', 'Photos', 'YouTube', 'Messages', 'Chrome']
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] cmp=fr.hadesdray.mamaison/.AiguillageAccueil }
+capture s16-retour-icone ['Mise à jour 9.9.9', '• Essai : une nouvelle version est proposée toute seule.', 'PLUS TARD', 'METTRE À JOUR']
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] cmp=fr.hadesdray.mamaison/.AiguillageAccueil }
+v114-prefs.xml: 1 file pushed, 0 skipped. 7.6 MB/s (475 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.mamaison/.MainActivity }
+toucher Plus tard True
+capture s17-nuit-noir ['Ma Maison', '?', '13:14', 'Mercredi 9 décembre', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)']
+capture s18-nuit-toucher ['Ma Maison', '?', '13:14', 'Mercredi 9 décembre', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)']
+v114-prefs.xml: 1 file pushed, 0 skipped. 7.3 MB/s (431 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.mamaison/.MainActivity }
+toucher Plus tard True
+INTROUVABLE : Réglages
+toucher exact Réglages False
+INTROUVABLE : Régler la tablette de salon
+toucher exact Régler la tablette de salon False
+INTROUVABLE : Tablette de salon : activée
+toucher Tablette de salon : activée False
+capture s19-desactive ['Ma Maison', '?', 'Relier ton compte Dyson', 'Tout ce qui est sur le Wi-Fi', 'Prises, volets, capteurs, conso., ambiances, plannings', 'Smart Life', 'Google Home', 'Ajouter', 'Réglages', 'Salon', 'Appui long sur une tuile : changer sa taille ou sa place.']
+v113-prefs.xml: 1 file pushed, 0 skipped. 4.0 MB/s (243 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.mamaison/.MainActivity }
+capture m01-proposition ['Mise à jour 9.9.9', '• Essai : une nouvelle version est proposée toute seule.', 'PLUS TARD', 'METTRE À JOUR']
+toucher Plus tard True
+capture m02-accueil-bandeau ['Ma Maison', '?', 'Mise à jour 9.9.9 disponible', "Touche ici : tu vois ce qui change, puis « Mettre à jour » (rien d'autre à faire).", 'PC de la maison : connecté&#10;Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)', 'Parler à la maison', 'Vidéos', 'Films et vidéos du PC', 'Jeux', 'GeForce Now, Amazon, Xbox…', 'Musique', 'Musiques du PC', 'Photos', 'Images du PC', 'Toutes les vidéos', 'Tous les supports réunis, avec recherche', 'Lumières', 'À relier', 'Télé et enceintes', 'Nest Mini, Freebox, télé', 'YouPub', 'Vidéos, musique et télé sans pub', 'Caméras', 'Dyson']
+toucher Mise à jour 9.9.9 True
+capture m03-proposition-2 ['Mise à jour 9.9.9', '• Essai : une nouvelle version est proposée toute seule.', 'PLUS TARD', 'METTRE À JOUR']
+toucher Plus tard True
+toucher exact Réglages True
+toucher exact Mises à jour True
+capture m04-page-maj ['‹ Retour', 'Mises à jour', '?', 'Ma Maison se met à jour toute seule, sans rien retélécharger.', 'Version installée : 1.15.1', 'Dernière vérification : 9 déc. 2026 à 13:16', 'Une nouvelle version est disponible : 9.9.9', 'Voir ce qui change et mettre à jour', 'Vérifier maintenant', 'Vérification automatique', "Ma Maison regarde toute seule, même fermée, s'il existe une nouvelle version (toutes les 6 heures environ, avec du réseau). Elle te la propose ici, sur l'accueil et par une notification."]
+toucher exact Noms des supports True
+capture m05-noms ['‹ Retour', 'Noms des supports', '?', 'Donne un nom clair à chaque disque, serveur ou téléphone : il est repris partout (Vidéos, Photos, Musique, Réseau, Toutes les vidéos).', 'Ce PC', 'Disque du PC  ·  toucher pour renommer', 'Disque Z — EMTEC · 1 To', 'Disque du PC  ·  toucher pour renommer', 'Chercher les supports maintenant']
+toucher Ce PC True
+saisir PC du salon True
+toucher exact Valider True
+capture m06-renomme ['‹ Retour', 'Noms des supports', '?', 'Donne un nom clair à chaque disque, serveur ou téléphone : il est repris partout (Vidéos, Photos, Musique, Réseau, Toutes les vidéos).', 'PC du salon', "Disque du PC — nom d'origine : Ce PC  ·  toucher pour renommer", 'Disque Z — EMTEC · 1 To', 'Disque du PC  ·  toucher pour renommer', "Remettre tous les noms d'origine", 'Chercher les supports maintenant']
+toucher exact Toutes les vidéos True
+capture m07-toutes ['‹ Retour', 'Toutes les vidéos', '?', '613 vidéo(s) affichée(s) sur 613 — 2 support(s), 1 connecté(s)', 'Chercher une vidéo (titre, support, dossier)', 'Tri : Nom A à Z (toucher pour changer)', 'Support : Tous (toucher pour changer)', 'Voir les supports', 'Actualiser', 'Episode 1.mkv', 'PC du salon   ·   Saison 1', 'Episode 2.mkv', 'PC du salon   ·   Saison 1', 'Episode 3.mkv', 'PC du salon   ·   Saison 1', 'Episode 4.mkv', 'PC du salon   ·   Saison 1', 'Episode 5.mkv', 'PC du salon   ·   Saison 1', 'Episode 6.mkv', 'PC du salon   ·   Saison 1', 'Episode 7.mkv', 'PC du salon   ·   Saison 1', 'Episode 8.mkv', 'PC du salon   ·   Saison 1']
+saisir japonais True
+capture m08-recherche ['‹ Retour', 'Toutes les vidéos', '?', '1 vidéo(s) affichée(s) sur 613 — 2 support(s), 1 connecté(s)', 'Chercher une vidéo (titre, support, dossier)', 'japonais', 'Tri : Nom A à Z (toucher pour changer)', 'Support : Tous (toucher pour changer)', 'Voir les supports', 'Actualiser', 'Essai japonais.mkv', 'PC du salon   ·   videos   ·   6 Mo']
+toucher Tri True
+capture m09-tri ['‹ Retour', 'Toutes les vidéos', '?', '1 vidéo(s) affichée(s) sur 613 — 2 support(s), 1 connecté(s)', 'Chercher une vidéo (titre, support, dossier)', 'japonais', 'Tri : Nom Z à A (toucher pour changer)', 'Support : Tous (toucher pour changer)', 'Voir les supports', 'Actualiser', 'Essai japonais.mkv', 'PC du salon   ·   videos   ·   6 Mo']
+toucher Support True
+capture m10-support ['‹ Retour', 'Toutes les vidéos', '?', '1 vidéo(s) affichée(s) sur 613 — 2 support(s), 1 connecté(s)', 'Chercher une vidéo (titre, support, dossier)', 'japonais', 'Tri : Nom Z à A (toucher pour changer)', 'Support : PC du salon (toucher pour changer)', 'Voir les supports', 'Actualiser', 'Essai japonais.mkv', 'PC du salon   ·   videos   ·   6 Mo']
+toucher Voir les supports True
+capture m11-supports ['Supports (toucher pour renommer)', 'PC du salon : connecté, 613 vidéo(s)', 'Disque Z — EMTEC · 1 To : non connecté', 'FERMER']
+toucher Fermer True
+toucher Essai japonais True
+capture p01-commandes ['Essai japonais.mkv', 'Bonjour : sous-titres français intégrés']
+capture p02-sauts ['Essai japonais.mkv']
+capture p03-reglages ['Réglages', 'Langue', 'Japonais', 'Sous-titres', 'Français', 'Taille des sous-titres', 'Moyenne', 'Couleur des sous-titres', 'Blanc', 'Vitesse', 'Normale', "Format de l'image", 'Adapter', 'Épisode suivant automatique', 'Oui : la vidéo suivante démarre toute seule', "Reprise là où je m'étais arrêté", "Oui : la vidéo reprend à l'endroit où tu l'as quittée", 'Minuterie de mise en veille', 'Aucune', "Verrouiller l'écran tactile", 'Fermer']
+toucher Épisode suivant True
+capture p04-suite-non ['Réglages', 'Langue', 'Japonais', 'Sous-titres', 'Français', 'Taille des sous-titres', 'Moyenne', 'Couleur des sous-titres', 'Blanc', 'Vitesse', 'Normale', "Format de l'image", 'Adapter', 'Épisode suivant automatique', "Non : la lecture s'arrête à la fin", "Reprise là où je m'étais arrêté", "Oui : la vidéo reprend à l'endroit où tu l'as quittée", 'Minuterie de mise en veille', 'Aucune', "Verrouiller l'écran tactile", 'Fermer']
+toucher Épisode suivant True
+capture p05-suite-oui ['Réglages', 'Langue', 'Japonais', 'Sous-titres', 'Français', 'Taille des sous-titres', 'Moyenne', 'Couleur des sous-titres', 'Blanc', 'Vitesse', 'Normale', "Format de l'image", 'Adapter', 'Épisode suivant automatique', 'Oui : la vidéo suivante démarre toute seule', "Reprise là où je m'étais arrêté", "Oui : la vidéo reprend à l'endroit où tu l'as quittée", 'Minuterie de mise en veille', 'Aucune', "Verrouiller l'écran tactile", 'Fermer']
+toucher Minuterie de mise en veille True
+capture p06-minuterie ["Mise en veille (la vidéo s'arrête et l'appli se ferme)", 'Aucune', 'Choisi', 'Dans 15 minutes', 'Dans 30 minutes', 'Dans 45 minutes', 'Dans 60 minutes', 'Dans 90 minutes', 'À la fin de cette vidéo', 'Retour', 'Fermer']
+toucher Dans 15 minutes True
+capture p07-minuterie-reglee ['Réglages', 'Langue', 'Japonais', 'Sous-titres', 'Français', 'Taille des sous-titres', 'Moyenne', 'Couleur des sous-titres', 'Blanc', 'Vitesse', 'Normale', "Format de l'image", 'Adapter', 'Épisode suivant automatique', 'Oui : la vidéo suivante démarre toute seule', "Reprise là où je m'étais arrêté", "Oui : la vidéo reprend à l'endroit où tu l'as quittée", 'Minuterie de mise en veille', 'dans 15 min', "Verrouiller l'écran tactile", 'Fermer']
+toucher Minuterie de mise en veille True
+toucher exact Aucune True
+capture p08-verrouille ['Essai japonais.mkv', 'Maintiens ici pour déverrouiller']
+capture p09-toucher-verrouille ['Essai japonais.mkv', 'Maintiens ici pour déverrouiller']
+capture p10-deverrouille ['Essai japonais.mkv', '−30 s', '−10 s', '+10 s', '+30 s', 'Minuterie', 'Verrouiller', 'Réglages']
+capture p11-liste ['‹ Retour', 'Toutes les vidéos', '?', '1 vidéo(s) affichée(s) sur 613 — 2 support(s), 1 connecté(s)', 'Chercher une vidéo (titre, support, dossier)', 'japonais', 'Tri : Nom Z à A (toucher pour changer)', 'Support : PC du salon (toucher pour changer)', 'Voir les supports', 'Actualiser', 'Essai japonais.mkv', 'PC du salon   ·   videos   ·   6 Mo']
+toucher Essai japonais True
+capture p12-reprise ['Essai japonais.mkv']
+saisir vlc True
+toucher Essai vlc True
+capture v01-vlc ['Essai vlc.avi', '−30 s', '−10 s', '+10 s', '+30 s', 'Minuterie', 'Verrouiller', 'Réglages']
+capture v02-vlc-minuterie ["Mise en veille (la vidéo s'arrête et l'appli se ferme)", 'Aucune', 'Choisi', 'Dans 15 minutes', 'Dans 30 minutes', 'Dans 45 minutes', 'Dans 60 minutes', 'Dans 90 minutes', 'À la fin de cette vidéo', 'Retour', 'Fermer']
+toucher Aucune True
