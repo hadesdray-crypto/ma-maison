@@ -133,7 +133,21 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (murCouche != null) { masquerMur(); accueil(); return }
-        super.onBackPressed()
+        proposerQuitter()
+    }
+
+    private var dlgQuitter: AlertDialog? = null
+
+    /** À l'accueil, la flèche retour propose de fermer l'appli. */
+    private fun proposerQuitter() {
+        if (dlgQuitter?.isShowing == true || isFinishing) return
+        dlgQuitter = AlertDialog.Builder(this)
+            .setTitle("Quitter l'application ?")
+            .setMessage("Tu veux fermer Entiti ?")
+            .setNegativeButton("Rester", null)
+            .setPositiveButton("Quitter") { _, _ -> finishAffinity() }
+            .show()
+        dlgQuitter?.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.parseColor("#1565C0"))
     }
 
     // ---------- fenêtre : plein écran quand le grand écran est affiché ----------
