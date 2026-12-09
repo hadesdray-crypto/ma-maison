@@ -198,9 +198,22 @@ class MainActivity : Activity() {
             rafraichir()
             sens = 0
         } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+            proposerQuitter()
         }
+    }
+
+    private var dlgQuitter: AlertDialog? = null
+
+    /** À l'accueil, la flèche retour propose de fermer l'appli. */
+    private fun proposerQuitter() {
+        if (dlgQuitter?.isShowing == true || isFinishing) return
+        dlgQuitter = AlertDialog.Builder(this)
+            .setTitle("Quitter l'application ?")
+            .setMessage("Tu veux fermer Ma Maison ?")
+            .setNegativeButton("Rester", null)
+            .setPositiveButton("Quitter") { _, _ -> finishAffinity() }
+            .show()
+        dlgQuitter?.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.parseColor("#1565C0"))
     }
 
     /** Réaffiche l'écran du dessus de la pile. */

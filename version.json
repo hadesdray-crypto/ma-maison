@@ -1,13 +1,9 @@
 {
-  "code": 19,
-  "nom": "1.15.0",
+  "code": 20,
+  "nom": "1.15.1",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Les deux PC de la maison : Ma Maison trouve maintenant le PC fixe ET le PC portable ROG en même temps. Dans Vidéos, Photos et Musique, chaque PC a son nom et chacun de ses disques est marqué « connecté » ou « non connecté ».",
-    "Nouveau « Transférer » : appui long sur un film, une photo, une musique ou un dossier, puis choix du disque (du même PC) et du dossier. Ma Maison copie, vérifie automatiquement que la copie est identique à l'original, puis affiche « Transfert réussi et vérifié ».",
-    "Après un transfert vérifié, Ma Maison demande « Effacer l'original sur l'autre disque ? Oui / Non ». Si la vérification échoue, rien n'est effacé et la raison est expliquée.",
-    "Un fichier du même nom déjà présent n'est jamais écrasé : la copie prend le nom « (2) ».",
-    "Pour Transférer, le petit serveur du PC doit être à jour (version 4) ; sinon Ma Maison le dit."
+    "Flèche retour : à l'accueil, l'appli propose de quitter."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"
