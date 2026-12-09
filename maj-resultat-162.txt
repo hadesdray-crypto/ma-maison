@@ -1,0 +1,17 @@
+installee avant : code 11
+OK detection : nouvelle version reperee (code 13 > 11)
+OK choix de l'architecture : l'appli a pris le fichier apk_x86_64 (et non arm64, arm32 ou commun) : choix du fichier : apk_x86_64 (architectures de l'appareil : x86_64,arm64-v8a)
+OK somme incorrecte refusee
+OK coupure du telechargement constatee
+OK reprise du telechargement (Range)
+OK taille et sha256 verifies
+OK installation proposee
+OK bouton plein ecran affiche (InstallerActivity au premier plan)
+bouton touche
+fenetre d'Android : bouton Installer touche
+installation par l'interface non aboutie (code 15) : repli adb install
+-rw-r--r-- 1 runner runner 5814586 Dec  9 13:07 maj-recupere-162.apk
+adb install : Performing Streamed Install Success 
+ECHEC installation : code 15
+    versionCode=15 minSdk=23 targetSdk=35
+    versionName=1.7.3

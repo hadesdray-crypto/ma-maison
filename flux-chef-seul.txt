@@ -1,0 +1,5 @@
+--------- beginning of main
+12-09 12:59:54.141  3381  3381 I EntitiFlux: chef : exclu de l'économie de batterie : false ; service de premier plan : false
+12-09 12:59:54.178  3381  3381 I EntitiFlux: encodeur H.264 c2.android.avc.encoder : matériel false, flux simultanés au plus 32
+12-09 12:59:54.178  3381  3381 I EntitiFlux: encodeur H.264 OMX.google.h264.encoder : matériel false, flux simultanés au plus 32
+12-09 12:59:54.254  3381  3606 I EntitiFlux: chef : prêt à envoyer le flux des tablettes (port 47960, verrou de réveil true)

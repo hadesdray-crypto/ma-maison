@@ -1,0 +1,119 @@
+--------- beginning of main
+12-09 12:59:49.382  3381  3381 I MaisonMur: reunion : puissance 575
+12-09 12:59:49.444  3381  3451 I MaisonMur: chef choisi : moi
+12-09 12:59:52.895  3381  3381 I MaisonMur: je deviens chef
+12-09 12:59:54.135  3381  3381 I MaisonMur: journal : Cette tablette est le chef du grand écran
+12-09 12:59:55.495  3381  3381 I MaisonMur: plan : 1 ecran(s)
+12-09 12:59:55.507  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 12:59:57.061  3381  3381 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 12:59:57.465  3381  3450 I MaisonMur: balayage du reseau 10.0.2.0/24
+12-09 12:59:57.492  3381  3452 I MaisonMur: journal : Veille : la liaison reste vivante écran éteint
+12-09 12:59:58.966  3381  3381 I MaisonMur: journal : Nouvelle tablette : Faux écran (intégrée au grand écran, à droite)
+12-09 12:59:59.250  3381  3381 I MaisonMur: plan : 2 ecran(s)
+12-09 13:00:03.715  3381  3381 I MaisonMur: journal : Effets de sdk_gphone64_x86_64 : niveau 1 (réglé tout seul d'après la fluidité)
+12-09 13:00:04.528  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:00:04.553  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:00:04.853  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:00:05.062  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:00:10.032  3381  3381 I MaisonMur: journal : Effets de sdk_gphone64_x86_64 : niveau 2 (réglé tout seul d'après la fluidité)
+12-09 13:00:10.616  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:00:10.781  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:11.286  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:15.490  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:15.815  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:15.991  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:16.271  3381  3381 I MaisonMur: journal : Effets de sdk_gphone64_x86_64 : niveau 3 (réglé tout seul d'après la fluidité)
+12-09 13:00:16.307  3381  3381 I MaisonMur: le chef passe devant pour montrer sa part du mur
+12-09 13:00:16.669  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:17.107  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:17.107  3381  3381 I MaisonMur: video ouverte (chef)
+12-09 13:00:17.700  3381  3381 I MaisonMur: appli : flux en pause (Entiti est devant)
+12-09 13:00:20.099  3381  3381 I MaisonMur: lecteur pos=384 attendue=935 ecart=-551 vitesse=1.0 etat=2 lecture=true
+12-09 13:00:20.321  3381  3381 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:00:21.548  3381  3381 I MaisonMur: video taille 640x360
+12-09 13:00:21.550  3381  3381 I MaisonMur: video : première image affichée
+12-09 13:00:22.747  3381  3381 I MaisonMur: video : image visible, pixels non noirs 1163
+12-09 13:00:23.859  3381  3381 I MaisonMur: video : première image affichée
+12-09 13:00:24.130  3381  3381 I MaisonMur: lecteur pos=2956 attendue=4966 ecart=-2010 vitesse=1.0 etat=3 lecture=true
+12-09 13:00:27.609  3381  3381 I MaisonMur: lecteur pos=5266 attendue=8445 ecart=-3179 vitesse=1.0 etat=2 lecture=true
+12-09 13:00:29.444  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:29.668  3381  3381 I MaisonMur: video : première image affichée
+12-09 13:00:30.339  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:30.614  3381  3381 I MaisonMur: lecteur pos=11221 attendue=11450 ecart=-229 vitesse=1.0 etat=2 lecture=true
+12-09 13:00:30.875  3381  3450 I MaisonMur: balayage du reseau 10.0.2.0/24
+12-09 13:00:31.534  3381  3381 I MaisonMur: video : première image affichée
+12-09 13:00:33.262  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:33.829  3381  3381 I MaisonMur: lecteur pos=12866 attendue=14665 ecart=-1799 vitesse=1.0 etat=2 lecture=true
+12-09 13:00:33.836  3381  3381 I MaisonMur: video : première image affichée
+12-09 13:00:34.340  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:36.271  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:36.386  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:36.842  3381  3381 I MaisonMur: lecteur pos=15324 attendue=17678 ecart=-2354 vitesse=1.0 etat=2 lecture=true
+12-09 13:00:37.794  3381  3381 I MaisonMur: video : première image affichée
+12-09 13:00:37.798  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:38.053  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:39.744  3381  3381 I MaisonMur: lecteur pos=18869 attendue=18869 ecart=0 vitesse=1.0 etat=2 lecture=false
+12-09 13:00:39.908  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#3
+12-09 13:00:40.094  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:40.556  3381  3381 I MaisonMur: le chef passe devant pour montrer sa part du mur
+12-09 13:00:40.597  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#4
+12-09 13:00:40.597  3381  3381 I MaisonMur: video ouverte (chef)
+12-09 13:00:40.651  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 1)
+12-09 13:00:40.681  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 1)
+12-09 13:00:41.512  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 2)
+12-09 13:00:43.088  3381  3381 I MaisonMur: lecteur pos=0 attendue=15 ecart=-15 vitesse=1.0 etat=1 lecture=false
+12-09 13:00:43.099  3381  3381 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:00:43.161  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 3)
+12-09 13:00:45.512  3381  3381 I MaisonMur: lecteur pos=265 attendue=2439 ecart=-2174 vitesse=1.0 etat=1 lecture=true
+12-09 13:00:45.579  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_IO_UNSPECIFIED (essai 4)
+12-09 13:00:47.456  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,video#4
+12-09 13:00:47.591  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:00:48.345  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+12-09 13:00:48.739  3381  3381 I MaisonMur: photo chargée 2 : 320x200 png
+12-09 13:00:49.887  3381  3381 I MaisonMur: photo chargée 0 : 320x200 png
+12-09 13:00:50.893  3381  3381 I MaisonMur: photo chargée 1 : 320x200 png
+12-09 13:00:55.580  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+12-09 13:00:55.581  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,photos#5
+12-09 13:00:56.147  3381  3381 I MaisonMur: le chef passe devant pour montrer sa part du mur
+12-09 13:00:56.206  3381  3381 I MaisonMur: photo chargée 2 : 320x200 png
+12-09 13:00:56.209  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,photos#5,musique#6
+12-09 13:00:56.409  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 1)
+12-09 13:00:57.773  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 2)
+12-09 13:00:59.665  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 3)
+12-09 13:00:59.836  3381  3381 I MaisonMur: lecteur pos=501 attendue=1156 ecart=-655 vitesse=1.0 etat=1 lecture=true
+12-09 13:01:01.110  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,photos#5,musique#6,flux#7
+12-09 13:01:01.904  3381  5240 I MaisonMur: flux image : première image reçue 1280x720
+12-09 13:01:02.502  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 4)
+12-09 13:01:03.559  3381  3381 I MaisonMur: lecteur pos=501 attendue=4879 ecart=-4378 vitesse=1.0 etat=1 lecture=true
+12-09 13:01:03.573  3381  3381 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:01:05.388  3381  3450 I MaisonMur: balayage du reseau 10.0.2.0/24
+12-09 13:01:06.528  3381  3381 I MaisonMur: photo chargée 0 : 320x200 png
+12-09 13:01:06.529  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 5)
+12-09 13:01:08.239  3381  3381 I MaisonMur: lecteur pos=501 attendue=9559 ecart=-9058 vitesse=1.0 etat=1 lecture=true
+12-09 13:01:11.230  3381  3381 I MaisonMur: lecteur erreur ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED (essai 6)
+12-09 13:01:12.346  3381  3381 I MaisonMur: lecteur pos=501 attendue=13666 ecart=-13165 vitesse=1.0 etat=1 lecture=true
+12-09 13:01:15.461  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,flux#7
+12-09 13:01:15.674  3381  3381 I MaisonMur: bureau : accueil#1,nav#2,flux#7
+12-09 13:01:15.676  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:15.807  3381  3381 I MaisonMur: bureau : accueil#1,nav#2
+12-09 13:01:16.095  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:01:16.378  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:01:16.505  3381  3381 I MaisonMur: bureau ferme
+12-09 13:01:16.836  3381  3381 I MaisonMur: mode separer
+12-09 13:01:21.457  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:01:21.549  3381  3381 I MaisonMur: mode rassembler
+12-09 13:01:24.843  3381  3381 I MaisonMur: bureau ferme
+12-09 13:01:24.916  3381  3381 I MaisonMur: mode separer
+12-09 13:01:25.204  3381  3381 I MaisonMur: bureau : accueil#1
+12-09 13:01:25.338  3381  3381 I MaisonMur: mode rassembler
+12-09 13:01:27.476  3381  3381 I MaisonMur: journal : Faux écran détachée du grand écran : essai
+12-09 13:01:27.494  3381  3381 I MaisonMur: plan : 2 ecran(s)
+12-09 13:01:27.612  3381  3381 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:01:27.843  3381  3381 I MaisonMur: journal : Faux écran glissée dans le grand écran, côté gauche
+12-09 13:01:27.893  3381  3381 I MaisonMur: plan : 2 ecran(s)
+12-09 13:01:31.141  3381  3381 I MaisonMur: journal : Réveil envoyé à toutes les tablettes
+12-09 13:01:32.152  3381  3381 I MaisonMur: plan : 2 ecran(s)
+12-09 13:01:38.272  3381  3381 I MaisonMur: journal : Tablette revenue : Faux écran (reprend sa place)
+12-09 13:01:38.273  3381  3381 I MaisonMur: plan : 2 ecran(s)
+12-09 13:01:39.318  3381  3450 I MaisonMur: balayage du reseau 10.0.2.0/24
+12-09 13:01:41.807  3381  3381 I MaisonMur: plan : 2 ecran(s)

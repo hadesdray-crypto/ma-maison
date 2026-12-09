@@ -1,0 +1,35 @@
+installee avant : code 11
+
+Exception occurred while executing 'grant':
+java.lang.IllegalArgumentException: Unknown permission: android.permission.POST_NOTIFICATIONS
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermissionInternal(PermissionManagerService.java:1478)
+	at com.android.server.pm.permission.PermissionManagerService.grantRuntimePermission(PermissionManagerService.java:1436)
+	at android.permission.PermissionManager.grantRuntimePermission(PermissionManager.java:380)
+	at com.android.server.pm.PackageManagerShellCommand.runGrantRevokePermission(PackageManagerShellCommand.java:2384)
+	at com.android.server.pm.PackageManagerShellCommand.onCommand(PackageManagerShellCommand.java:260)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at android.os.ShellCommand.exec(ShellCommand.java:38)
+	at com.android.server.pm.PackageManagerService.onShellCommand(PackageManagerService.java:24627)
+	at android.os.Binder.shellCommand(Binder.java:950)
+	at android.os.Binder.onTransact(Binder.java:834)
+	at android.content.pm.IPackageManager$Stub.onTransact(IPackageManager.java:4818)
+	at com.android.server.pm.PackageManagerService.onTransact(PackageManagerService.java:8506)
+	at android.os.Binder.execTransactInternal(Binder.java:1184)
+	at android.os.Binder.execTransact(Binder.java:1143)
+entiti-prefs.xml: 1 file pushed, 0 skipped. 5.5 MB/s (330 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.entiti/.MainActivity (has extras) }
+OK detection : nouvelle version reperee (code 13 > 11)
+OK choix de l'architecture : l'appli a pris le fichier apk_x86_64 (et non arm64, arm32 ou commun) : choix du fichier : apk_x86_64 (architectures de l'appareil : x86_64,arm64-v8a)
+OK somme incorrecte refusee
+entiti-prefs.xml: 1 file pushed, 0 skipped. 5.2 MB/s (330 bytes in 0.000s)
+Starting: Intent { cmp=fr.hadesdray.entiti/.MainActivity (has extras) }
+OK coupure du telechargement constatee
+OK reprise du telechargement (Range)
+OK taille et sha256 verifies
+OK installation proposee
+OK bouton plein ecran affiche (InstallerActivity au premier plan)
+bouton touche
+fenetre d'Android : bouton Installer touche
+installation par l'interface non aboutie (code 15) : repli adb install
+adb install : Performing Streamed Install Success 
+ECHEC installation : code 15

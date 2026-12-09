@@ -1,0 +1,13 @@
+Applications Graphics Acceleration Info:
+Uptime: 519050 Realtime: 519050
+
+** Graphics info for pid 8538 [fr.hadesdray.entiti] **
+Profile data in ms:
+
+View hierarchy:
+
+
+Total ViewRootImpl   : 0
+Total attached Views : 0
+Total RenderNode     : 0.00 kB (used) / 0.00 kB (capacity)
+
