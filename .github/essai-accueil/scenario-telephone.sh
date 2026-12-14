@@ -9,7 +9,7 @@ set -- nuit_prestige "$XML"; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 22
 py cap:v-accueil
 # --- Catégories et âges dans les dossiers ---
-py "tapx:Vidéos" dormir:14 cap:v-videos "tap:Films essai" dormir:6 cap:v-films
+py "tapx:Films et séries" dormir:14 cap:v-videos "tap:Films essai" dormir:6 cap:v-films
 py "long:▸  Saison 1" dormir:2 cap:v-appui-long "tap:Catégorie" dormir:2 cap:v-categories "tapx:Action" dormir:2 cap:v-films-2
 py "long:▸  Dessins animés" dormir:2 "tap:Âge conseillé" dormir:2 "tap:Moins de 12" dormir:2 cap:v-dessins-age
 py "tap:▸  Dessins animés" dormir:5 cap:v-dessins
@@ -31,7 +31,7 @@ adb push maison-vieux.xml /data/local/tmp/v116-prefs.xml >/dev/null
 adb shell "run-as fr.hadesdray.mamaison sh -c 'cp /data/local/tmp/v116-prefs.xml shared_prefs/maison.xml'"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 75
 adb shell dumpsys notification --noredact | grep -i "ouvre plus\|ouvrent plus\|Film 599" | head -6 > notif-verif.txt
-py "tapx:Vidéos" dormir:10 "tap:État des vidéos" dormir:4 cap:v-etat-2 bas cap:v-etat-2-bas
+py "tapx:Films et séries" dormir:10 "tap:État des vidéos" dormir:4 cap:v-etat-2 bas cap:v-etat-2-bas
 py retour dormir:2 retour dormir:2
 # --- Photos et musique rangées par dossier ---
 py "tapx:Photos" dormir:10 "tap:Images essai" dormir:5 cap:v-photos
