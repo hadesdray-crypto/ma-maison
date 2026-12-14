@@ -178,6 +178,7 @@ class AccueilVisuel(private val a: MainActivity) {
         // heure, date, météo
         val entete = LinearLayout(a)
         entete.orientation = LinearLayout.HORIZONTAL
+        entete.setPadding(r(30), r(70), r(36), 0)
         val gauche = LinearLayout(a)
         gauche.orientation = LinearLayout.VERTICAL
         heure = texte("00:00", 132f, th.texte, serif = true)
@@ -353,6 +354,7 @@ class AccueilVisuel(private val a: MainActivity) {
         c.addView(sep, ls)
         val bas = LinearLayout(a)
         bas.orientation = LinearLayout.HORIZONTAL
+        bas.setPadding(r(50), 0, r(50), 0)
         val actions = listOf(
             Triple("reglages", "Réglages", "reglages"), Triple("mises_a_jour", "Mises à jour", "majs"),
             Triple("recherche", "Recherche", "recherche"), Triple("menu", "Tout", "tout"), Triple("signaler", "Signaler", "signaler")
@@ -396,7 +398,7 @@ class AccueilVisuel(private val a: MainActivity) {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
         t.setPadding(r(26), r(28), r(22), r(26))
-        t.minimumHeight = r(250)
+        t.minimumHeight = r(190)
         cadre(t, "tuile_moyenne", im.margeTuile)
         val haut = LinearLayout(a)
         haut.orientation = LinearLayout.HORIZONTAL

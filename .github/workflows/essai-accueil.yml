@@ -84,6 +84,7 @@ jobs:
           script: |
             adb install -r ${{ matrix.apk }} > installation.txt 2>&1 || true
             adb shell pm grant fr.hadesdray.mamaison android.permission.RECORD_AUDIO || true
+            adb shell pm grant fr.hadesdray.mamaison android.permission.ACCESS_COARSE_LOCATION || true
             adb shell am start -n fr.hadesdray.mamaison/.MainActivity
             sleep 25
             sh ../.github/essai-accueil/scenario-${{ matrix.nom }}.sh > pilote.txt 2>&1 || true
