@@ -20,6 +20,11 @@ def png(nom, c):
 png("/tmp/pc/photos/Photo rouge.png", (200, 40, 40)); png("/tmp/pc/photos/Photo verte.png", (40, 180, 80)); png("/tmp/pc/photos/Photo bleue.png", (40, 80, 200))
 PY
 for n in 1 2 3 4 5; do : > "$P/musique/Chanson $n.mp3"; done
+# Essai 1.17.1 : rangement par catégorie, photos par date, musique IA / artistes
+mkdir -p "$P/films/Docu nature" "$P/photos/2023" "$P/photos/2024-03" "$P/musique/Musiques faites par l'IA" "$P/musique/Artistes"
+for n in 1 2 3; do : > "$P/films/Dessins animés/Dessin $n.mp4"; : > "$P/films/Docu nature/Docu $n.mp4"; done
+cp "$P/photos/Photo rouge.png" "$P/photos/2023/Photo A.png"; cp "$P/photos/Photo verte.png" "$P/photos/2024-03/Photo B.png"
+for n in 1 2; do : > "$P/musique/Musiques faites par l'IA/Titre IA $n.mp3"; : > "$P/musique/Artistes/Titre artiste $n.mp3"; done
 cat > "$2/reglages.json" <<J
 {"disques_connus":[{"lettre":"Z:","nom":"EMTEC · 1 To"}],
  "videos":[{"nom":"Films essai","chemin":"$P/films"},{"nom":"Vidéos essai","chemin":"$P/videos"},{"nom":"Films du disque externe","chemin":"Z:\\films"}],

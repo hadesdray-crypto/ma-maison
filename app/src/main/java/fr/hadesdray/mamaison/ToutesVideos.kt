@@ -62,7 +62,7 @@ object Supports {
 }
 
 /** Une vidéo trouvée, avec le support où elle se trouve. */
-class VideoTrouvee(val nom: String, val lien: String, val taille: Long, val cle: String, val defautSupport: String, val dossier: String) {
+class VideoTrouvee(val nom: String, val lien: String, val taille: Long, val cle: String, val defautSupport: String, val dossier: String, val parents: String = "") {
     val support: String get() = Supports.nom(cle, defautSupport)
 }
 
@@ -177,7 +177,7 @@ class ToutesVideos(private val ctx: Context, private val passerelle: Passerelle,
                         val x = fs.getJSONObject(i)
                         val chemin = x.optString("chemin")
                         if (vus.putIfAbsent(chemin.lowercase(), true) != null) continue
-                        sortie.add(VideoTrouvee(x.optString("nom"), "$base/fichier?chemin=" + Reseau.encode(chemin), x.optLong("taille"), cle, defaut, nomDossier))
+                        sortie.add(VideoTrouvee(x.optString("nom"), "$base/fichier?chemin=" + Reseau.encode(chemin), x.optLong("taille"), cle, defaut, nomDossier, ch))
                         n++
                     }
                 }
@@ -232,7 +232,7 @@ class ToutesVideos(private val ctx: Context, private val passerelle: Passerelle,
                 for (x in l) {
                     if (x.dossier) { if (prof < 6) file.add(Pair(x.chemin, prof + 1)); continue }
                     if (vus.putIfAbsent(x.chemin.lowercase(), true) != null) continue
-                    sortie.add(VideoTrouvee(x.nom, Relais.lienSmb(ctx, monIp, x.chemin), x.taille, cle, a.nom, nomDossier))
+                    sortie.add(VideoTrouvee(x.nom, Relais.lienSmb(ctx, monIp, x.chemin), x.taille, cle, a.nom, nomDossier, ch))
                     n++
                 }
             }

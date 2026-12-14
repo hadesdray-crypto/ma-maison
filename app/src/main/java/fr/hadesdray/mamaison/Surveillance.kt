@@ -40,6 +40,7 @@ class Surveillance : Service() {
             val p = prefs(c)
             if (Autos.lire(p).any { it.actif }) return true
             if (p.all.any { it.key.startsWith("alerte|") && it.value == true }) return true
+            if (VerifVideos.autoActive(c)) return true
             return p.getBoolean("veille_cadres", cadresPresents(c))
         }
 
@@ -72,7 +73,7 @@ class Surveillance : Service() {
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "veille") else Notification.Builder(this)
         val n = b.setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle("Ma Maison veille")
-            .setContentText("Automatismes, alertes et cadres de l'écran d'accueil.")
+            .setContentText("Automatismes, alertes, cadres de l'écran d'accueil et contrôle des vidéos.")
             .setContentIntent(ouvrir).setOngoing(true).build()
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
@@ -99,9 +100,18 @@ class Surveillance : Service() {
             try { verifierHeure() } catch (e: Throwable) { }
             if (tour % (if (rapide) 1 else 3) == 0) try { lireReseau() } catch (e: Throwable) { }
             if (tour % (if (rapide) 1 else 9) == 0) try { lireAppareils() } catch (e: Throwable) { }
+            if (tour % 6 == 0) try { verifierVideos() } catch (e: Throwable) { }
             tour++
             try { Thread.sleep(if (rapide) 3000L else 10000L) } catch (e: InterruptedException) { }
         }
+    }
+
+    // ---------- vérification des vidéos (une fois par jour) ----------
+
+    private fun verifierVideos() {
+        if (!VerifVideos.due(this) || VerifVideos.enCours) return
+        if (WifiMaison.surLaMaison(this) != true) return   // les disques de la maison ne se voient que depuis le Wi-Fi de la maison
+        thread(name = "verif-videos") { try { VerifVideos.verifier(this, true, { }, { !marche }) } catch (e: Throwable) { } }
     }
 
     // ---------- lecture de l'état ----------

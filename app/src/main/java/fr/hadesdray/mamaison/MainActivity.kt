@@ -1051,6 +1051,7 @@ class MainActivity : Activity() {
             c.removeAllViews()
             val pcs = (try { JSONObject(t).optJSONArray("pcs") } catch (e: Exception) { null }) ?: JSONArray()
             if (type == "videos") bouton(c, "Toutes les vidéos de tous les supports") { ouvrir("Toutes les vidéos", { toutesVideos() }) }
+            if (type == "videos") bouton(c, "État des vidéos (lesquelles s'ouvrent)") { ouvrir("État des vidéos", { etatVideos() }) }
             if (pcs.length() == 0) texte(c, "Aucun PC trouvé sur le réseau.")
             for (ip in 0 until pcs.length()) {
             val pcO = pcs.getJSONObject(ip)
@@ -1510,9 +1511,65 @@ class MainActivity : Activity() {
         Triple("18", "Moins de 18 ans : interdit", "#EB5757")
     )
 
-    private fun ageDe(nom: String): Triple<String, String, String>? {
-        val code = prefs.getString("age_$nom", null) ?: return null
+    /** Âge d'un film ou d'un dossier : son choix, sinon celui d'un dossier au-dessus. */
+    private fun ageDe(nom: String, parents: String = ""): Triple<String, String, String>? {
+        val code = Rangement.codeAge(this, nom, parents) ?: return null
         return ages.firstOrNull { it.first == code }
+    }
+
+    private fun choisirCategorie(nom: String, ensuite: () -> Unit) {
+        val choix = Rangement.CATEGORIES.toMutableList()
+        choix.add("Enlever mon choix (catégorie automatique)")
+        AlertDialog.Builder(this)
+            .setTitle("Catégorie de « $nom »")
+            .setItems(choix.toTypedArray()) { _, w ->
+                Rangement.definir(this, nom, if (w < Rangement.CATEGORIES.size) Rangement.CATEGORIES[w] else null)
+                ensuite()
+            }
+            .setNegativeButton("Annuler", null)
+            .afficher()
+    }
+
+    /** Ligne d'infos d'un film ou d'un dossier de films : catégorie, âge (pastille de couleur) et mention « peut faire peur ». */
+    private fun infosFilm(nom: String, parents: String, infos: MutableList<String>): Triple<String, String, String>? {
+        Rangement.categorie(this, nom, parents)?.let { infos.add(it) }
+        val age = ageDe(nom, parents)
+        if (age != null) {
+            infos.add("●  " + age.second)
+            if (Rangement.peutFairePeur(age.first)) infos.add(Rangement.MENTION_PEUR)
+        }
+        return age
+    }
+
+    /** Rangée de puces à toucher pour filtrer (défile de côté). */
+    private fun puces(c: LinearLayout, options: List<Pair<String, String>>, choisi: () -> String, choix: (String) -> Unit) {
+        val h = android.widget.HorizontalScrollView(this)
+        h.isHorizontalScrollBarEnabled = false
+        val rang = LinearLayout(this)
+        rang.orientation = LinearLayout.HORIZONTAL
+        fun peindre() {
+            for (i in options.indices) {
+                val b = rang.getChildAt(i) as TextView
+                val sel = options[i].first == choisi()
+                b.background = rond(if (sel) cAccent else cCarte, dp(18))
+                b.setTextColor(if (sel) th.texteBouton else cTexte)
+            }
+        }
+        for ((code, lib) in options) {
+            val b = TextView(this)
+            b.text = lib
+            b.textSize = taille(13f)
+            b.setPadding(dp(14), dp(8), dp(14), dp(8))
+            b.isClickable = true
+            b.isFocusable = true
+            b.setOnClickListener { choix(code); peindre() }
+            val lp = LinearLayout.LayoutParams(-2, -2)
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3))
+            rang.addView(b, lp)
+        }
+        h.addView(rang)
+        c.addView(h, LinearLayout.LayoutParams(-1, -2))
+        peindre()
     }
 
     private fun choisirAge(nom: String, ensuite: () -> Unit) {
@@ -1540,8 +1597,11 @@ class MainActivity : Activity() {
         val noms = Array(nf) { fichiers.getJSONObject(it).optString("nom") }
         val liens = Array(nf) { fabriqueLien(fichiers.getJSONObject(it).optString("chemin")) }
         val poids = LongArray(nf) { fichiers.getJSONObject(it).optLong("taille") / (1024 * 1024) }
-        val nomsDossiers = Array(nd) { dossiers.getJSONObject(it).optString("nom") }
-        val cheminsDossiers = Array(nd) { dossiers.getJSONObject(it).optString("chemin") }
+        // Photos : dossiers de la date la plus récente à la plus ancienne ; musique : « faites par l'IA » puis « Artistes »
+        val ordre = Rangement.ordreDossiers(type, (0 until nd).map { dossiers.getJSONObject(it).optString("nom") })
+        val nomsDossiers = Array(nd) { dossiers.getJSONObject(ordre[it]).optString("nom") }
+        val cheminsDossiers = Array(nd) { dossiers.getJSONObject(ordre[it]).optString("chemin") }
+        val parents = ecranActuel
 
         if (nf > 0) {
             val haut = LinearLayout(this)
@@ -1558,7 +1618,7 @@ class MainActivity : Activity() {
         }
 
         val peutTransferer = transfert != null && Passerelle.versionDe(baseCourante) >= 4
-        if (type == "videos") texte(c, "Appui long sur un film ou un dossier : indiquer l'âge conseillé (pastille de couleur)" + (if (peutTransferer) " ou le transférer sur un autre disque." else "."), 12f)
+        if (type == "videos") texte(c, "Appui long sur un film ou un dossier : choisir l'âge conseillé (pastille de couleur) ou la catégorie (Jeunesse, Animation, Action…)" + (if (peutTransferer) ", ou le transférer sur un autre disque." else ". Un dossier donne son âge et sa catégorie à tout son contenu."), 12f)
         else if (peutTransferer) texte(c, "Appui long sur un fichier ou un dossier : le transférer sur un autre disque.", 12f)
         if (transfert != null && Passerelle.versionDe(baseCourante) in 1..3) texte(c, "Pour transférer d'un disque à l'autre : mets à jour la passerelle du PC.", 12f)
 
@@ -1608,11 +1668,12 @@ class MainActivity : Activity() {
                 val a = carte.getChildAt(0) as TextView
                 val b = carte.getChildAt(1) as TextView
                 val nomLigne = if (i < nd) nomsDossiers[i] else noms[i - nd]
-                val age = if (type == "videos") ageDe(nomLigne) else null
                 val infos = ArrayList<String>()
-                if (age != null) infos.add("●  " + age.second)
+                val age = if (type == "videos") infosFilm(nomLigne, parents, infos) else null
                 if (i < nd) {
                     a.text = "▸  " + nomsDossiers[i]
+                    if (type == "photos") Rangement.dateDeDossier(nomsDossiers[i])?.let { infos.add(Rangement.libelleDate(it)) }
+                    if (type == "musique") Rangement.libelleMusique(Rangement.groupeMusique(nomsDossiers[i]))?.let { infos.add(it) }
                     infos.add("Dossier")
                 } else {
                     val f = i - nd
@@ -1638,6 +1699,7 @@ class MainActivity : Activity() {
             val choix = ArrayList<Pair<String, () -> Unit>>()
             if (peutTransferer) choix.add("Transférer sur un autre disque" to { transfert?.invoke(nomLigne, cheminLigne, i < nd); Unit })
             if (type == "videos") choix.add("Âge conseillé" to { choisirAge(nomLigne) { (liste.adapter as BaseAdapter).notifyDataSetChanged() } })
+            if (type == "videos") choix.add("Catégorie" to { choisirCategorie(nomLigne) { (liste.adapter as BaseAdapter).notifyDataSetChanged() } })
             if (choix.size == 1) choix[0].second()
             else AlertDialog.Builder(this).setTitle(nomLigne)
                 .setItems(choix.map { it.first }.toTypedArray()) { _, w -> choix[w].second() }
@@ -3538,6 +3600,8 @@ class MainActivity : Activity() {
     private var triVideos = 0
     private var rechercheVideos = ""
     private var supportChoisi = ""
+    private var filtreCategorie = ""
+    private var filtreAge = ""
     private val collecteur by lazy { ToutesVideos(this, passerelle, partages) }
 
     private fun texteTriVideos() = "Tri : " + listOf("Nom A à Z", "Nom Z à A", "Par support", "Plus lourdes d'abord")[triVideos] + " (toucher pour changer)"
@@ -3599,8 +3663,7 @@ class MainActivity : Activity() {
                 infos.add(v.support)
                 if (v.dossier.isNotEmpty()) infos.add(v.dossier)
                 if (v.taille >= 1024 * 1024) infos.add("${v.taille / (1024 * 1024)} Mo")
-                val age = ageDe(v.nom)
-                if (age != null) infos.add("●  " + age.second)
+                val age = infosFilm(v.nom, v.parents.ifEmpty { v.dossier }, infos)
                 val b = TextView(this@MainActivity)
                 b.text = infos.joinToString("   ·   ")
                 b.setTextColor(if (age != null) Color.parseColor(age.third) else cGris)
@@ -3615,6 +3678,8 @@ class MainActivity : Activity() {
             var l = tous
             if (supportChoisi.isNotEmpty()) l = l.filter { it.cle == supportChoisi }
             if (q.isNotEmpty()) l = l.filter { norm(it.nom).contains(q) || norm(it.support).contains(q) || norm(it.dossier).contains(q) }
+            if (filtreCategorie.isNotEmpty()) l = l.filter { (Rangement.categorie(this@MainActivity, it.nom, it.parents.ifEmpty { it.dossier }) ?: "Autre") == filtreCategorie }
+            if (filtreAge.isNotEmpty()) l = l.filter { (Rangement.codeAge(this@MainActivity, it.nom, it.parents.ifEmpty { it.dossier }) ?: "aucun") == filtreAge }
             affiches = triees(l)
             adaptateur.notifyDataSetChanged()
         }
@@ -3653,7 +3718,20 @@ class MainActivity : Activity() {
             if (i in affiches.indices) lire(Array(affiches.size) { affiches[it].lien }, Array(affiches.size) { affiches[it].nom }, i, false)
         }
         liste.setOnItemLongClickListener { _, _, i, _ ->
-            if (i in affiches.indices) choisirAge(affiches[i].nom) { adaptateur.notifyDataSetChanged() }
+            if (i in affiches.indices) {
+                val v = affiches[i]
+                val fin = { filtrer(); resume() }
+                val choix = ArrayList<Pair<String, () -> Unit>>()
+                choix.add("Âge conseillé du film" to { choisirAge(v.nom) { fin() } })
+                choix.add("Catégorie du film" to { choisirCategorie(v.nom) { fin() } })
+                if (v.dossier.isNotEmpty()) {
+                    choix.add("Âge de tout le dossier « ${v.dossier} »" to { choisirAge(v.dossier) { fin() } })
+                    choix.add("Catégorie de tout le dossier « ${v.dossier} »" to { choisirCategorie(v.dossier) { fin() } })
+                }
+                AlertDialog.Builder(this).setTitle(v.nom)
+                    .setItems(choix.map { it.first }.toTypedArray()) { _, w -> choix[w].second() }
+                    .setNegativeButton("Annuler", null).afficher()
+            }
             true
         }
 
@@ -3692,6 +3770,8 @@ class MainActivity : Activity() {
         val bAct = bouton(ligne2, "Actualiser") { cacheVideos = null; rafraichir() }
         moitie(bVoir); moitie(bAct)
         c.addView(ligne2, LinearLayout.LayoutParams(-1, -2))
+        puces(c, listOf("" to "Toutes catégories") + Rangement.CATEGORIES.map { it to it }, { filtreCategorie }) { filtreCategorie = it; filtrer(); resume() }
+        puces(c, listOf("" to "Tous âges", "tous" to "Tous publics", "10" to "-10", "12" to "-12", "16" to "-16", "18" to "-18", "aucun" to "Âge non indiqué"), { filtreAge }) { filtreAge = it; filtrer(); resume() }
         c.addView(liste, LinearLayout.LayoutParams(-1, 0, 1f))
 
         montrer(cacheVideos)
@@ -3700,6 +3780,72 @@ class MainActivity : Activity() {
         surCollecte = { r -> if (courant(ecran, prof)) montrer(r) }
         val vieux = cacheVideos == null || System.currentTimeMillis() - (cacheVideos?.date ?: 0) > 600_000
         if (vieux) { if (!collecteEnCours) lancerCollecte() else resume() }
+    }
+
+    // ---------- état des vidéos : lesquelles s'ouvrent, lesquelles non ----------
+
+    private var progresVerif = ""
+    private var verifEnCoursUi = false
+    private var surVerif: (() -> Unit)? = null
+    private var etatVerifFrais: VerifVideos.Etat? = null
+
+    private fun lancerVerif() {
+        if (verifEnCoursUi || VerifVideos.enCours) return
+        verifEnCoursUi = true
+        progresVerif = "Recherche des vidéos…"
+        thread {
+            val r = try { VerifVideos.verifier(this, false, { t -> progresVerif = t; ui.post { surVerif?.invoke() } }, { isFinishing }) } catch (e: Throwable) { null }
+            ui.post {
+                verifEnCoursUi = false
+                if (r != null) { etatVerifFrais = r; r.resultat?.let { cacheVideos = it } }
+                Surveillance.assurer(this)   // la vérification de chaque jour démarre après la première
+                if (!isFinishing) surVerif?.invoke()
+            }
+        }
+    }
+
+    private fun etatVideos() {
+        val c = page("État des vidéos", "Chaque vidéo est essayée (les premiers octets sont lus) pour vérifier qu'elle s'ouvre. Les nouveaux films ajoutés sur les disques sont trouvés tout seuls.")
+        val corps = LinearLayout(this)
+        corps.orientation = LinearLayout.VERTICAL
+        fun montrer() {
+            corps.removeAllViews()
+            val e = etatVerifFrais ?: VerifVideos.lire(this)
+            val enCours = verifEnCoursUi || VerifVideos.enCours
+            if (enCours) texte(corps, if (verifEnCoursUi) progresVerif else "Contrôle en cours…", 15f, cAccent)
+            bouton(corps, if (enCours) "Vérification en cours…" else "Vérifier maintenant") { if (!enCours) { lancerVerif(); montrer() } }
+            if (e == null) {
+                texte(corps, "Aucune vérification pour l'instant. Touche « Vérifier maintenant » (le PC doit être allumé, sur le Wi-Fi de la maison).", 15f, cTexte)
+            } else {
+                val quand = java.text.SimpleDateFormat("EEEE d MMMM 'à' HH'h'mm", java.util.Locale.FRANCE).format(java.util.Date(e.date))
+                texte(corps, "Dernière vérification : $quand", 13f)
+                entete(corps, "${e.ok} vidéo(s) s'ouvrent bien", if (e.mauvaises.isEmpty() && e.supports.any { it.connecte }) 1 else if (e.mauvaises.isEmpty()) null else 0,
+                    if (e.mauvaises.isEmpty()) "tout est bon" else "${e.mauvaises.size} inaccessible(s)")
+                if (e.nonControlees > 0) texte(corps, "${e.nonControlees} vidéo(s) n'ont pas pu être contrôlées (temps écoulé) : refais une vérification.", 13f)
+                if (!e.supports.any { it.connecte }) texte(corps, "Aucun disque ni serveur n'était connecté : allume le PC (même Wi-Fi) puis recommence.", 14f, cTexte)
+                texte(corps, "Disques et serveurs", 18f, cAccent)
+                for (s in e.supports) {
+                    ligne(corps, s.nom, if (s.connecte) "Connecté — ${s.ok} vidéo(s) sur ${s.nb} s'ouvrent bien" + (if (s.note.isNotEmpty()) " (${s.note})" else "")
+                        else "Non connecté" + (if (s.note.isNotEmpty()) " (${s.note})" else "") + " — ses vidéos ne sont pas comptées comme perdues") { }
+                }
+                if (e.mauvaises.isNotEmpty()) {
+                    texte(corps, "Vidéos qui ne s'ouvrent pas", 18f, cAccent)
+                    for (m in e.mauvaises.take(200)) ligne(corps, m.nom, m.support + (if (m.dossier.isNotEmpty()) "  ·  " + m.dossier else "")) { }
+                    if (e.mauvaises.size > 200) texte(corps, "… et ${e.mauvaises.size - 200} autre(s).", 13f)
+                }
+            }
+            texte(corps, "Contrôle automatique", 18f, cAccent)
+            corps.addView(Habillage.ligneCase(this, th, "Vérifier chaque jour", "Une fois par jour, Ma Maison contrôle les vidéos en arrière-plan quand tu es chez toi, et te prévient seulement si des vidéos ne s'ouvrent plus.", VerifVideos.autoActive(this), { taille(it) }) { v ->
+                VerifVideos.regler(this, v)
+                if (v) demanderNotifications()
+                Surveillance.assurer(this)
+            })
+        }
+        c.addView(corps)
+        montrer()
+        val ecran = ecranActuel
+        val prof = pile.size
+        surVerif = { if (courant(ecran, prof)) montrer() }
     }
 
     /** Liste des supports avec leur état ; toucher un support pour le renommer. */

@@ -1,14 +1,13 @@
 {
-  "code": 23,
-  "nom": "1.17.0",
+  "code": 24,
+  "nom": "1.17.1",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Petits cadres pour l'écran d'accueil du téléphone : voyants des PC avec le bouton « Allumer le PC fixe », et un cadre ambiance, aux couleurs du style choisi (Domotique > Cadres d'accueil).",
-    "Pièces : salon, chambre, bureau, cuisine, salle de bain, jardin, garage… Appui long sur un appareil pour choisir sa pièce ; une page par pièce avec les voyants.",
-    "Automatismes « si… alors… » sans rien écrire : appareil allumé ou éteint, PC connecté ou déconnecté, heure, je pars / j'arrive (Wi-Fi de la maison), puis allumer, éteindre, réveiller un PC, lancer une ambiance ou m'envoyer une notification.",
-    "Alertes : une notification quand un appareil, un PC ou un disque se coupe ou revient, réglable par appareil (Domotique > Alertes).",
-    "Une petite notification « Ma Maison veille » reste affichée quand il y a un automatisme, une alerte ou un cadre à garder à jour.",
-    "Visuels du style choisi : interrupteurs, cases à cocher, fenêtres de dialogue et icônes du lecteur vidéo.",
+    "État des vidéos (Vidéos > État des vidéos) : l'appli contrôle que chaque vidéo s'ouvre vraiment, sur les disques du PC, les partages Windows, les serveurs de médias et les téléphones. Elle montre combien de vidéos sont bonnes et lesquelles ne s'ouvrent pas, avec le disque concerné. Un disque éteint ou débranché est simplement noté « non connecté », sans une longue liste d'erreurs.",
+    "Contrôle automatique chaque jour quand tu es chez toi, avec un bouton « Vérifier maintenant ». Tu reçois une notification seulement si des vidéos ne s'ouvrent plus depuis la dernière vérification. Les nouveaux films ajoutés sur les disques apparaissent tout seuls.",
+    "Films rangés par catégorie : Jeunesse, Animation, Aventure, Action, Comédie, Science-fiction, Documentaire, Horreur, Drame, Autre. Appui long sur un film ou un dossier pour choisir ; un dossier donne sa catégorie et son âge à tout son contenu. La catégorie se remplit toute seule quand le nom du dossier la contient (« Dessins animés », « Docu »…).",
+    "Dans Toutes les vidéos : filtres par catégorie et par âge, pastille d'âge sur chaque film, et la mention « Peut faire peur aux enfants » pour les films déconseillés aux moins de 12, 16 ou 18 ans.",
+    "Photos rangées par année et par mois quand les noms de dossiers le permettent (les plus récentes d'abord) ; Musique avec « Musiques faites par l'IA » et « Artistes » en tête quand les dossiers portent ces noms.",
     "Aucun fichier à changer sur le PC."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
