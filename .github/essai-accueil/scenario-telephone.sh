@@ -41,7 +41,7 @@ py "tapx:Réglages" dormir:3 cap:d-reglages bas cap:d-reglages-bas
 # --- Lecteur : icônes du style ---
 set -- nuit_prestige "$XML"; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 20
-py "tapx:Vidéos" dormir:3 "tap:Vidéos essai" dormir:3 "tap:Essai japonais" dormir:12
+py "tapx:Vidéos" dormir:14 "tap:Vidéos essai" dormir:5 "tap:Essai japonais" dormir:14
 adb shell input tap 540 1000; sleep 2
 py cap:d-lecteur
 adb shell input tap 540 1000; sleep 1; py cap:d-lecteur-2
