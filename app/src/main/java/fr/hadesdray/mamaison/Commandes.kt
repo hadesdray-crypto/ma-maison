@@ -206,6 +206,7 @@ class Commandes(private val act: Activity, private val cadre: FrameLayout) {
         for ((t, ms) in listOf("−30 s" to -30_000L, "−10 s" to -10_000L, "+10 s" to 10_000L, "+30 s" to 30_000L)) {
             val b = petit(t) { sauter(ms) }
             b.contentDescription = if (ms < 0) "Reculer de ${-ms / 1000} secondes" else "Avancer de ${ms / 1000} secondes"
+            Habillage.iconeBouton(act, b, if (ms < 0) "recule" else "avance", 22)
             val lp = LinearLayout.LayoutParams(-2, -2)
             lp.rightMargin = dp(6)
             r1.addView(b, lp)
@@ -215,8 +216,10 @@ class Commandes(private val act: Activity, private val cadre: FrameLayout) {
         r2.orientation = LinearLayout.HORIZONTAL
         val bm = petit("Minuterie") { ouvrirMinuterie() }
         bm.contentDescription = "Minuterie de mise en veille"
+        Habillage.iconeBouton(act, bm, "horloge", 22)
         val bv = petit("Verrouiller") { verrouille(true) }
         bv.contentDescription = "Verrouiller l'écran tactile"
+        Habillage.iconeBouton(act, bv, "cadenas", 22)
         val lp2 = LinearLayout.LayoutParams(-2, -2)
         lp2.rightMargin = dp(6)
         lp2.topMargin = dp(6)
@@ -249,6 +252,7 @@ class Commandes(private val act: Activity, private val cadre: FrameLayout) {
         texteBanniere.textSize = 16f * ech
         banniere.addView(texteBanniere, LinearLayout.LayoutParams(-2, -2))
         val rec = petit("Recommencer") { pilote()?.aller(0); banniere.visibility = View.GONE }
+        Habillage.iconeBouton(act, rec, "boucle", 22)
         val lpr = LinearLayout.LayoutParams(-2, -2)
         lpr.leftMargin = dp(10)
         banniere.addView(rec, lpr)

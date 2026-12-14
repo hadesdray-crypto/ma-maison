@@ -151,7 +151,7 @@ class MiseAJour(private val activite: Activity) {
             .setView(defil)
             .setPositiveButton("Mettre à jour") { _, _ -> telecharger(adresseApk(r)) }
             .setNegativeButton("Plus tard", null)
-            .show()
+            .afficher()
     }
 
     /** Le fichier fait pour le processeur de cet appareil (64 ou 32 bits), sinon le fichier commun. */
@@ -184,7 +184,7 @@ class MiseAJour(private val activite: Activity) {
             .setTitle(titre)
             .setView(boite)
             .setCancelable(false)
-            .show()
+            .afficher()
         Thread {
             var fichier: File? = null
             try {

@@ -1,32 +1,53 @@
-# Essai 1.16.1 (téléphone) : IA par la passerelle, écran du PC avec souris et clavier, réveil et arrêt, voix, pages intérieures à images
+# Essai 1.17.0 (téléphone) : veille (automatismes, alertes), pièces, automatismes, alertes, cadres, visuels finis
 py() { python3 ../.github/essai-accueil/pilote.py "$@"; }
 prefs() { . ../.github/essai-accueil/prefs.sh; }
 adb logcat -c
-set -- nuit_prestige '    <string name="pc_code|10.0.2.2">123456</string>'; prefs "$@"
+AUTOS='[{"id":"a1","actif":true,"decl":{"t":"app_off","ref":"light.lampe_salon","nom":"Lampe salon"},"act":{"t":"allumer","ref":"switch.prise_bureau","nom":"Prise bureau"}},{"id":"a2","actif":true,"decl":{"t":"part"},"act":{"t":"notifier"}},{"id":"a3","actif":true,"decl":{"t":"arrive"},"act":{"t":"ambiance","ref":"scene.soiree","nom":"Soirée cinéma"}}]'
+AUTOS=$(printf '%s' "$AUTOS" | sed 's/"/\&quot;/g')
+XML="    <string name=\"moteur_adresse\">http://10.0.2.2:8123</string>
+    <string name=\"moteur_jeton\">essai</string>
+    <boolean name=\"veille_rapide\" value=\"true\" />
+    <string name=\"wifi_maison_prefixe\">10.0.2</string>
+    <string name=\"wifi_maison_nom\">AndroidWifi</string>
+    <boolean name=\"alerte|app:light.lampe_cuisine\" value=\"true\" />
+    <string name=\"piece|switch.prise_bureau\">bureau</string>
+    <string name=\"automatismes\">$AUTOS</string>"
+set -- nuit_prestige "$XML"; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 22
-py cap:b-accueil
-curl -s http://127.0.0.1:8790/ping > ping.txt
-# --- IA : question écrite (le micro n'existe pas sur l'appareil virtuel), réponse de l'IA locale du PC ---
-adb shell input tap 820 510; sleep 1
-py cap:b-ia-dialogue "saisir:Quelle est la capitale de la France" "tap:Envoyer" dormir:6 cap:b-ia-reponse
-# --- Éteindre : confirmation, puis la passerelle de l'essai simule l'arrêt ---
-py "tapx:Éteindre" dormir:2 cap:b-eteindre-confirmation "tap:Annuler" dormir:1
-# --- Écran du PC : image reçue, clic, clic droit, clavier ---
-py "tapx:Écran" dormir:8 cap:b-ecran-pc
+py cap:d-accueil
+adb shell dumpsys activity services fr.hadesdray.mamaison | grep -i "Surveillance" | head -3 > service.txt
+# --- La veille réagit : la lampe du salon s'éteint -> l'automatisme allume la prise du bureau ---
+curl -s "http://127.0.0.1:8123/_etat?id=light.lampe_salon&etat=off" >/dev/null; sleep 10
+curl -s http://127.0.0.1:8123/_journal > journal-ha.txt
+# --- Alerte : la lampe de la cuisine devient injoignable puis revient ---
+curl -s "http://127.0.0.1:8123/_etat?id=light.lampe_cuisine&etat=unavailable" >/dev/null; sleep 9
+adb shell dumpsys notification --noredact | grep -i "cuisine" | head -5 > alerte-coupee.txt
+curl -s "http://127.0.0.1:8123/_etat?id=light.lampe_cuisine&etat=on" >/dev/null; sleep 9
+adb shell dumpsys notification --noredact | grep -i "cuisine" | head -8 > alerte-retour.txt
+# --- Je pars / j'arrive : le Wi-Fi du téléphone se coupe puis revient ---
+adb shell svc wifi disable; sleep 14
+adb shell dumpsys notification --noredact | grep -i "pars de la maison" | head -3 > je-pars.txt
+adb shell svc wifi enable; sleep 14
+curl -s http://127.0.0.1:8123/_journal > journal-ha-2.txt
+# --- Pages ---
+py "tapx:Domotique" dormir:3 cap:d-domotique
+py "tapx:Pièces" dormir:4 cap:d-pieces "tapx:Bureau" dormir:4 cap:d-piece-bureau
+py "long:Prise bureau" dormir:2 cap:d-appui-long "tap:Fermer" dormir:1 retour dormir:2
+py "tapx:Salon" dormir:4 cap:d-piece-salon retour dormir:2 retour dormir:2
+py "tapx:Automatismes" dormir:3 cap:d-automatismes "tap:Nouvel" dormir:2 cap:d-assistant "tap:Je pars" dormir:2 cap:d-alors "tap:M'envoyer" dormir:3 cap:d-enregistre
+py retour dormir:2 "tapx:Alertes" dormir:5 cap:d-alertes retour dormir:2
+py "tapx:Lumières" dormir:5 cap:d-lumieres retour dormir:2 "tapx:Cadres" dormir:5 cap:d-cadres retour dormir:2 retour dormir:2
+py "tapx:Réglages" dormir:3 cap:d-reglages "tapx:Cadres" dormir:1 retour dormir:2
+# --- Lecteur : icônes du style ---
+py retour dormir:2 "tapx:Vidéos" dormir:3 "tap:Vidéos essai" dormir:3 "tap:Essai japonais" dormir:12
 adb shell input tap 540 1000; sleep 2
-adb shell input swipe 400 900 400 900 900; sleep 2
-py cap:b-ecran-code
-curl -s http://127.0.0.1:47914/derniere > commandes-pc.txt
-py retour dormir:2
-# --- Ordinateurs, voix, pages intérieures ---
-py "tapx:Tout" dormir:3 "tapx:Ordinateurs" dormir:6 cap:b-ordinateurs retour dormir:2 retour dormir:2
-py "tapx:Réglages" dormir:3 "tap:Choisir la voix" dormir:5 cap:b-voix retour dormir:2 cap:b-reglages
-py retour dormir:2
-set -- titane ""; prefs "$@"
+py cap:d-lecteur
+py retour dormir:2 retour dormir:2
+set -- titane "$XML"; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 20
-py cap:b-titane "tapx:Tout" dormir:3 cap:b-titane-tout retour dormir:2
-set -- vivant ""; prefs "$@"
+py "tapx:Domotique" dormir:3 "tapx:Pièces" dormir:4 cap:d-titane-pieces "tapx:Automatismes" dormir:1
+set -- vivant "$XML"; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 20
-py cap:b-vivant bas cap:b-vivant-bas
+py "tapx:Domotique" dormir:3 "tapx:Automatismes" dormir:3 cap:d-vivant-auto
 adb shell dumpsys gfxinfo fr.hadesdray.mamaison | head -30 > fluidite.txt
 adb logcat -d | grep -c FATAL > fatal.txt || true

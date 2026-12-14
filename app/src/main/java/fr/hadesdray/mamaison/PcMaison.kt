@@ -284,7 +284,7 @@ class EcranPcActivity : Activity() {
             .setPositiveButton("Valider") { _, _ -> prefs.edit().putString("pc_code|$hote", e.text.toString().trim()).apply(); codeDemande = false }
             .setNegativeButton("Annuler") { _, _ -> codeDemande = false }
             .setOnCancelListener { codeDemande = false }
-            .show()
+            .afficher()
     }
 
     private fun clavier() {
@@ -321,7 +321,7 @@ class EcranPcActivity : Activity() {
             .setView(sv)
             .setPositiveButton("Envoyer le texte") { _, _ -> if (champ.text.isNotEmpty()) envoyer(JSONObject().put("action", "texte").put("texte", champ.text.toString())) }
             .setNegativeButton("Fermer", null)
-            .show()
+            .afficher()
     }
 
     // ---------- gestes ----------

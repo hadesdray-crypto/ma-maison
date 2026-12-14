@@ -127,6 +127,32 @@
                 android:value="Partage des photos et vidéos de ce téléphone sur le Wi-Fi de la maison, à la demande de l'utilisateur" />
         </service>
 
+
+        <!-- Petits cadres de l'écran d'accueil du téléphone -->
+        <receiver android:name=".CadrePc" android:exported="true" android:label="Ma Maison : PC">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cadre_pc_info" />
+        </receiver>
+        <receiver android:name=".CadreAmbiance" android:exported="true" android:label="Ma Maison : ambiance">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cadre_ambiance_info" />
+        </receiver>
+        <receiver android:name=".CadreActions" android:exported="false" />
+        <service android:name=".CadreJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Veille de la maison : automatismes, alertes, cadres à jour -->
+        <service
+            android:name=".Surveillance"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Surveillance de la maison choisie par l'utilisateur : automatismes, alertes quand un appareil se coupe, cadres de l'écran d'accueil à jour" />
+        </service>
+        <receiver android:name=".DemarrageVeille" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fichiers"

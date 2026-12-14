@@ -61,6 +61,16 @@ class LecteurActivity : Activity() {
     // Coupures de connexion : on reprend au même endroit au lieu d'abandonner
     private var reprises = 0
 
+    /** Icônes du style choisi sur les commandes d'ExoPlayer (lecture, pause, précédent, suivant, retour et avance rapides). */
+    private fun iconesStyle(v: StyledPlayerView) {
+        val r = com.google.android.exoplayer2.ui.R.id.exo_play_pause
+        Habillage.iconeVue(this, v.findViewById<View>(r), if (lecteur?.playWhenReady == true) "pause" else "lecture")
+        Habillage.iconeVue(this, v.findViewById<View>(com.google.android.exoplayer2.ui.R.id.exo_prev), "precedent")
+        Habillage.iconeVue(this, v.findViewById<View>(com.google.android.exoplayer2.ui.R.id.exo_next), "suivant")
+        Habillage.iconeVue(this, v.findViewById<View>(com.google.android.exoplayer2.ui.R.id.exo_rew), "recule")
+        Habillage.iconeVue(this, v.findViewById<View>(com.google.android.exoplayer2.ui.R.id.exo_ffwd), "avance")
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Tv.attach(this)
@@ -103,6 +113,7 @@ class LecteurActivity : Activity() {
             bc.minimumHeight = (48 * d).toInt()
             bc.minHeight = (48 * d).toInt()
             bc.setPadding((20 * d).toInt(), (8 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
+            Habillage.iconeBouton(this, bc, "reglages")
             bc.setOnClickListener { rg.ouvrir() }
             val lpc = FrameLayout.LayoutParams(-2, -2)
             lpc.gravity = Gravity.TOP or Gravity.END
@@ -136,6 +147,7 @@ class LecteurActivity : Activity() {
             v.setControllerVisibilityListener(StyledPlayerView.ControllerVisibilityListener { vis ->
                 val cm2 = commandes
                 if (vlc == null && cm2?.verrou != true) { bc.visibility = vis; cm2?.bande?.visibility = vis }
+                if (vis == View.VISIBLE) v.post { iconesStyle(v) }
             })
         }
         setContentView(cadre)
@@ -164,6 +176,9 @@ class LecteurActivity : Activity() {
         v.player = p
         reglages?.pilote = exoPilote
         if (musique) v.controllerShowTimeoutMs = 0
+        p.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) { v.post { iconesStyle(v) } }
+        })
         for (i in liens.indices) {
             val nom = noms.getOrElse(i) { "" }
             p.addMediaItem(

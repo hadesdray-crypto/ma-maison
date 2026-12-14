@@ -1,14 +1,15 @@
 {
-  "code": 22,
-  "nom": "1.16.1",
+  "code": 23,
+  "nom": "1.17.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Parler à l'IA : ta question part à l'IA du PC fixe (Ollama) et la réponse est lue à voix haute avec la voix choisie ; les ordres de la maison passent toujours en premier.",
-    "Écran du PC en plein écran avec souris et clavier : toucher = clic, double toucher = double clic, appui long = clic droit, glisser = souris, deux doigts = molette, bouton clavier.",
-    "Allumer un PC à distance (paquet de réveil réseau) avec le voyant qui passe au vert, et l'éteindre avec confirmation.",
-    "Nouvelle page Ordinateurs, réglage de la voix de l'IA (Réglages > Voix de l'IA).",
-    "Les pages intérieures prennent les boutons, tuiles et icônes du style choisi (photos : icônes de rotation, zoom, suivant…).",
-    "Fichiers à mettre à jour sur le PC : passerelle.js et entiti_pc.py."
+    "Petits cadres pour l'écran d'accueil du téléphone : voyants des PC avec le bouton « Allumer le PC fixe », et un cadre ambiance, aux couleurs du style choisi (Domotique > Cadres d'accueil).",
+    "Pièces : salon, chambre, bureau, cuisine, salle de bain, jardin, garage… Appui long sur un appareil pour choisir sa pièce ; une page par pièce avec les voyants.",
+    "Automatismes « si… alors… » sans rien écrire : appareil allumé ou éteint, PC connecté ou déconnecté, heure, je pars / j'arrive (Wi-Fi de la maison), puis allumer, éteindre, réveiller un PC, lancer une ambiance ou m'envoyer une notification.",
+    "Alertes : une notification quand un appareil, un PC ou un disque se coupe ou revient, réglable par appareil (Domotique > Alertes).",
+    "Une petite notification « Ma Maison veille » reste affichée quand il y a un automatisme, une alerte ou un cadre à garder à jour.",
+    "Visuels du style choisi : interrupteurs, cases à cocher, fenêtres de dialogue et icônes du lecteur vidéo.",
+    "Aucun fichier à changer sur le PC."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"

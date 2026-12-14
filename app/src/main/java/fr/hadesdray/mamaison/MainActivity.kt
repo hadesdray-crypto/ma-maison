@@ -60,7 +60,7 @@ import kotlin.math.max
  */
 class MainActivity : Activity() {
 
-    private companion object {
+    internal companion object {
         const val GRANDE = 2
         const val MOYENNE = 1
         const val PETITE = 0
@@ -165,6 +165,7 @@ class MainActivity : Activity() {
         if (Relais.partageActif(this)) demarrerPartage()
         demanderAccesUneFois()
         ouvrir("Accueil", ::accueil, racine = true)
+        Surveillance.assurer(this)
         Tv.attach(this)   // télé : flèches de la télécommande, cadre blanc sur la tuile choisie
         miseAJour.verifier(false)
         if (intent?.getBooleanExtra("maj", false) == true) ui.postDelayed({ if (!isFinishing) miseAJour.proposerDisponible() }, 1500)
@@ -215,7 +216,7 @@ class MainActivity : Activity() {
             .setMessage("Tu veux fermer Ma Maison ?")
             .setNegativeButton("Rester", null)
             .setPositiveButton("Quitter") { _, _ -> finishAffinity() }
-            .show()
+            .afficher()
         dlgQuitter?.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.parseColor("#1565C0"))
     }
 
@@ -628,7 +629,7 @@ class MainActivity : Activity() {
 
     private fun pageDomotique() {
         val c = page("Domotique", "Tous les appareils de la maison")
-        val ids = setOf("lumieres", "prises", "volets", "cameras", "capteurs", "conso", "ambiances", "plannings", "tele", "dyson", "smartlife", "googlehome", "ajouter")
+        val ids = setOf("lumieres", "prises", "volets", "cameras", "capteurs", "conso", "ambiances", "plannings", "pieces", "automatismes", "alertes", "cadres", "tele", "dyson", "smartlife", "googlehome", "ajouter")
         mosaique(c, cases().filter { it.id in ids })
     }
 
@@ -714,7 +715,7 @@ class MainActivity : Activity() {
             .setView(cadre)
             .setPositiveButton("Envoyer") { _, _ -> if (e.text.isNotBlank()) suite(e.text.toString().trim()) }
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
     }
 
     private fun pageOrdinateurs() {
@@ -935,6 +936,10 @@ class MainActivity : Activity() {
             Case("conso", "Consommation", "Conso.", "Électricité, eau, gaz", MOYENNE, "maison") { ouvrir("Consommation", { consommation() }) },
             Case("ambiances", "Ambiances", "Ambiances", compte(setOf("scene", "script")), MOYENNE, "maison") { ouvrir("Ambiances", { appareilsDe("Ambiances", setOf("scene", "script"), "ambiance") }) }.avec { etatMaison() },
             Case("plannings", "Plannings", "Plannings", "Allumer, éteindre à heure fixe", MOYENNE, "maison") { ouvrir("Plannings", { plannings() }) },
+            Case("pieces", "Pièces", "Pièces", "Salon, chambre, cuisine…", MOYENNE, "maison") { ouvrir("Pièces", { pagePieces() }) }.avec { etatMaison() },
+            Case("automatismes", "Automatismes", "Auto.", "Si… alors… : la maison réagit seule", MOYENNE, "maison") { ouvrir("Automatismes", { pageAutomatismes() }) },
+            Case("alertes", "Alertes", "Alertes", "Appareil ou disque coupé", MOYENNE, "maison") { ouvrir("Alertes", { pageAlertes() }) },
+            Case("cadres", "Cadres d'accueil", "Cadres", "Petits cadres sur l'écran du téléphone", PETITE, "maison") { ouvrir("Cadres", { pageCadres() }) },
             Case("smartlife", "Smart Life", "Smart Life", if (smartLife.pret) "Relié — ouvrir l'appli Smart Life" else "Ouvrir l'appli Smart Life", PETITE, "accueil") { ouvrirAppli("com.tuya.smartlife", "Smart Life") },
             Case("googlehome", "Google Home", "Google Home", "Ouvrir l'appli Google Home", PETITE, "accueil") { ouvrirAppli("com.google.android.apps.chromecast.app", "Google Home") },
             Case("ajouter", "Ajouter un appareil", "Ajouter", if (smartLife.pret) "Brancher un nouvel appareil" else "Relier Smart Life à Ma Maison", PETITE, "accueil") { ouvrir("Ajouter", { ajouter() }) },
@@ -1008,7 +1013,7 @@ class MainActivity : Activity() {
             .setTitle(k.titre)
             .setItems(choix.map { it.first }.toTypedArray()) { _, i -> choix[i].second(); rafraichir() }
             .setNegativeButton("Fermer", null)
-            .show()
+            .afficher()
     }
 
     /** Échange la tuile avec sa voisine (même endroit, même taille). */
@@ -1234,7 +1239,7 @@ class MainActivity : Activity() {
         if (a.genre != "telephone" && choix.size > 1) {
             AlertDialog.Builder(this).setTitle(a.affiche)
                 .setItems(choix.map { it.first }.toTypedArray()) { _, w -> choix[w].second() }
-                .setNegativeButton("Annuler", null).show()
+                .setNegativeButton("Annuler", null).afficher()
             return
         }
         when {
@@ -1521,7 +1526,7 @@ class MainActivity : Activity() {
                 ensuite()
             }
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
     }
 
     /** Contenu d'un dossier : deux boutons fixes en haut, puis une liste qui ne fabrique que les lignes visibles. */
@@ -1636,7 +1641,7 @@ class MainActivity : Activity() {
             if (choix.size == 1) choix[0].second()
             else AlertDialog.Builder(this).setTitle(nomLigne)
                 .setItems(choix.map { it.first }.toTypedArray()) { _, w -> choix[w].second() }
-                .setNegativeButton("Annuler", null).show()
+                .setNegativeButton("Annuler", null).afficher()
             true
         }
         // On retrouve la liste là où on l'avait laissée
@@ -1657,7 +1662,7 @@ class MainActivity : Activity() {
     /** Étape 1 : choisir le disque de destination parmi les disques connectés (sauf celui de l'original). */
     private fun transferer(type: String, nom: String, chemin: String, estDossier: Boolean, baseTxt: String) {
         val attenteFenetre = AlertDialog.Builder(this).setTitle("Transférer « $nom »").setMessage("Recherche des disques connectés…")
-            .setNegativeButton("Annuler", null).show()
+            .setNegativeButton("Annuler", null).afficher()
         thread {
             val p: String? = baseTxt
             val t = Reseau.lire("$baseTxt/racines?type=$type", 25000)
@@ -1682,7 +1687,7 @@ class MainActivity : Activity() {
                     .setItems(noms.toTypedArray()) { _, w ->
                         choisirDestination(p, type, nom, chemin, estDossier, disques[w].optString("chemin"), noms[w])
                     }
-                    .setNegativeButton("Annuler", null).show()
+                    .setNegativeButton("Annuler", null).afficher()
             }
         }
     }
@@ -1726,7 +1731,7 @@ class MainActivity : Activity() {
         fenetre = AlertDialog.Builder(this).setTitle("Où mettre « $nom » sur $nomDisque ?").setView(vue)
             .setPositiveButton("Transférer ici", null)
             .setNeutralButton("Dossier du dessus", null)
-            .setNegativeButton("Annuler", null).show()
+            .setNegativeButton("Annuler", null).afficher()
         fenetre.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val dest = courant
             fenetre.dismiss()
@@ -1754,7 +1759,7 @@ class MainActivity : Activity() {
         boite.addView(barre, LinearLayout.LayoutParams(-1, -2))
         val fenetre = AlertDialog.Builder(this).setTitle("Transfert de « $nom »").setView(boite).setCancelable(false)
             .setNegativeButton("Masquer") { _, _ -> message("Le transfert continue sur le PC. Rien ne sera effacé sans ta réponse.") }
-            .show()
+            .afficher()
         fun mo(o: Long) = (o / (1024 * 1024)).toString()
         thread {
             val dep = Reseau.lireAvecCode("$p/transfert?source=" + Reseau.encode(source) + "&dest=" + Reseau.encode(dest), 15000)
@@ -1765,7 +1770,7 @@ class MainActivity : Activity() {
                     try { fenetre.dismiss() } catch (e: Exception) { }
                     if (!isFinishing) AlertDialog.Builder(this).setTitle("Transfert impossible")
                         .setMessage(if (dep.first == 0) "Le PC de la maison ne répond pas. Rien n'a été copié ni effacé." else (raison.ifEmpty { "La passerelle a refusé." } + "\nRien n'a été copié ni effacé."))
-                        .setPositiveButton("D'accord", null).show()
+                        .setPositiveButton("D'accord", null).afficher()
                 }
                 return@thread
             }
@@ -1780,7 +1785,7 @@ class MainActivity : Activity() {
                             try { fenetre.dismiss() } catch (e: Exception) { }
                             if (!isFinishing) AlertDialog.Builder(this).setTitle("Le PC ne répond plus")
                                 .setMessage("Le suivi du transfert est perdu. Rien n'a été effacé. Vérifie le disque de destination avant de réessayer.")
-                                .setPositiveButton("D'accord", null).show()
+                                .setPositiveButton("D'accord", null).afficher()
                         }
                         return@thread
                     }
@@ -1815,12 +1820,12 @@ class MainActivity : Activity() {
                             .setCancelable(false)
                             .setPositiveButton("Oui") { _, _ -> effacerOriginal(p, id, nom) }
                             .setNegativeButton("Non") { _, _ -> message("L'original est gardé. La copie reste aussi sur le nouveau disque."); rafraichir() }
-                            .show()
+                            .afficher()
                     } else {
                         val raison = o.optString("erreur").ifEmpty { "Le transfert a échoué." }
                         AlertDialog.Builder(this).setTitle("Le transfert a échoué")
                             .setMessage(raison + "\n\nLa copie ratée a été retirée. L'original est intact.")
-                            .setPositiveButton("D'accord") { _, _ -> rafraichir() }.show()
+                            .setPositiveButton("D'accord") { _, _ -> rafraichir() }.afficher()
                     }
                 }
                 return@thread
@@ -1838,7 +1843,7 @@ class MainActivity : Activity() {
                 if (r.first == 200) message("L'original de « $nom » est effacé.")
                 else AlertDialog.Builder(this).setTitle("Effacement incomplet")
                     .setMessage(if (r.first == 0) "Le PC ne répond pas. L'original n'a pas été effacé." else raison.ifEmpty { "L'original n'a pas été effacé." })
-                    .setPositiveButton("D'accord", null).show()
+                    .setPositiveButton("D'accord", null).afficher()
                 rafraichir()
             }
         }
@@ -2085,16 +2090,8 @@ class MainActivity : Activity() {
                 texte(c, "Va dans « Ajouter un appareil » depuis l'accueil.")
                 return@chargerAppareils
             }
-            val tuiles = l.map { a ->
-                tuile(a.nom, libelleEtat(a), a.allume) {
-                    if (a.etat == "unavailable") { message("${a.nom} est injoignable (éteint ou hors Wi-Fi)."); return@tuile }
-                    enFond({ agir(a, null) }) { ok ->
-                        if (!ok) message(if (smartLife.estSmartLife(a) && smartLife.erreur.isNotEmpty()) smartLife.erreur else "L'appareil n'a pas répondu.")
-                        ui.postDelayed({ if (pile.isNotEmpty()) rafraichir() }, 700)
-                    }
-                }
-            }
-            grille(c, tuiles)
+            grille(c, l.map { tuileAppareil(it, true) })
+            texte(c, "Appui long sur un appareil : choisir sa pièce, régler l'alerte.", 12f)
             if (domaines.contains("light")) bouton(c, "Tout éteindre") {
                 enFond({ l.filter { it.allume }.forEach { agir(it, false) } }) { ui.postDelayed({ rafraichir() }, 900) }
             }
@@ -2196,7 +2193,7 @@ class MainActivity : Activity() {
                 rafraichir()
             }
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
     }
 
     // ---------- jeux rétro ----------
@@ -2498,7 +2495,7 @@ class MainActivity : Activity() {
         boite.addView(barre, LinearLayout.LayoutParams(-1, -2))
         var annule = false
         val fenetre = AlertDialog.Builder(this).setTitle("Préparation du jeu").setView(boite).setCancelable(false)
-            .setNegativeButton("Annuler") { _, _ -> annule = true }.show()
+            .setNegativeButton("Annuler") { _, _ -> annule = true }.afficher()
         thread {
             var chemin: String? = null
             var erreur = ""
@@ -2538,7 +2535,7 @@ class MainActivity : Activity() {
             .setPositiveButton("Ouvrir RetroArch") { _, _ -> packageManager.getLaunchIntentForPackage(paquet)?.let { startActivity(it) } }
             .setNegativeButton("Fermer", null)
         if (malgreTout != null) b.setNeutralButton("Lancer quand même") { _, _ -> malgreTout() }
-        b.show()
+        b.afficher()
     }
 
     private fun proposerRetroArch() {
@@ -2555,7 +2552,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            .setNegativeButton("Plus tard", null).show()
+            .setNegativeButton("Plus tard", null).afficher()
     }
 
     // ---- jouer sur le PC (Moonlight) ----
@@ -2567,19 +2564,19 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this).setTitle("Moonlight n'est pas installé")
                     .setMessage("Moonlight est l'appli gratuite qui affiche le PC sur cet appareil. Installe-la une fois, puis reviens.")
                     .setPositiveButton("Installer Moonlight") { _, _ -> ouvrirAppli("com.limelight", "Moonlight") }
-                    .setNegativeButton("Plus tard", null).show()
+                    .setNegativeButton("Plus tard", null).afficher()
             } else {
                 AlertDialog.Builder(this).setTitle("Jouer sur le PC")
                     .setMessage("Moonlight ne se laisse pas piloter par une autre appli : il va s'ouvrir.\n1. Touche le PC « ${j.pc} » (adresse ${j.ip}).\n2. Touche RetroBat (ou EmulationStation).\n3. Choisis ${j.nom} (${Consoles.avecId(j.console)?.nom ?: ""}).")
                     .setPositiveButton("Ouvrir Moonlight") { _, _ -> ouvrirJeu("Moonlight", "com.limelight", "") }
-                    .setNegativeButton("Fermer", null).show()
+                    .setNegativeButton("Fermer", null).afficher()
             }
         }
         if (connexion.testRecentBon()) { lancer(); return }
         AlertDialog.Builder(this).setTitle("Tester la connexion ?")
             .setMessage("Un test de 20 secondes dit si le Wi-Fi est assez bon pour jouer sur le PC, et quels réglages choisir.")
             .setPositiveButton("Tester") { _, _ -> ouvrir("Test de connexion", { ecranConnexion(lancer, true) }) }
-            .setNegativeButton("Jouer sans tester") { _, _ -> lancer() }.show()
+            .setNegativeButton("Jouer sans tester") { _, _ -> lancer() }.afficher()
     }
 
     // ---- dossier des jeux rétro ----
@@ -2957,10 +2954,10 @@ class MainActivity : Activity() {
                     .setPositiveButton(allumerLib) { _, _ -> enregistrerPlanning(cible, heure, cases, jours, true, allumerLib) }
                     .setNeutralButton(eteindreLib) { _, _ -> enregistrerPlanning(cible, heure, cases, jours, false, eteindreLib) }
                     .setNegativeButton("Annuler", null)
-                    .show()
+                    .afficher()
             }
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
     }
 
     private fun enregistrerPlanning(cible: Appareil, h: TimePicker, cases: List<CheckBox>, jours: List<Pair<String, String>>, allumer: Boolean, verbe: String) {
@@ -3027,7 +3024,7 @@ class MainActivity : Activity() {
         boutonRegion.setOnClickListener {
             AlertDialog.Builder(this).setTitle("Région du projet")
                 .setSingleChoiceItems(regions.toTypedArray(), choix) { d, w -> choix = w; boutonRegion.text = "Région : " + regions[w]; d.dismiss() }
-                .show()
+                .afficher()
         }
         val resultat = texte(c, "", 16f, cTexte)
         bouton(c, "Relier et tester") {
@@ -3136,7 +3133,7 @@ class MainActivity : Activity() {
                 .setMessage("Tes appareils Dyson ne seront plus pilotés depuis Ma Maison sur cet appareil. Ils restent dans l'appli MyDyson.")
                 .setPositiveButton("Délier") { _, _ -> dyson.delier(); rafraichir() }
                 .setNegativeButton("Annuler", null)
-                .show()
+                .afficher()
         }
     }
 
@@ -3422,7 +3419,7 @@ class MainActivity : Activity() {
         val l = (0..23).map { "$it h" }.toTypedArray()
         AlertDialog.Builder(this).setTitle(titre)
             .setItems(l) { _, i -> prefs.edit().putInt(cle, i).apply(); rafraichir() }
-            .setNegativeButton("Annuler", null).show()
+            .setNegativeButton("Annuler", null).afficher()
     }
 
     private fun choisirAccueil() {
@@ -3469,7 +3466,7 @@ class MainActivity : Activity() {
             val v = intArrayOf(1, 2, 5, 10, 15, 30)
             AlertDialog.Builder(this).setTitle("Veille après combien de temps ?")
                 .setItems(v.map { "$it min" }.toTypedArray()) { _, i -> prefs.edit().putInt("salon_veille_min", v[i]).remove("salon_veille_s").apply(); rafraichir() }
-                .setNegativeButton("Annuler", null).show()
+                .setNegativeButton("Annuler", null).afficher()
         }
         bouton(c, "Voir la veille maintenant") { dernierToucher = System.currentTimeMillis(); veille?.montrer(false) }
         val eteint = prefs.getBoolean("salon_eteint", true)
@@ -3718,7 +3715,7 @@ class MainActivity : Activity() {
                 saisir("Nom de « ${s.defaut} » (vide = nom d'origine)", if (Supports.personnalise(s.cle)) s.nom else "") { Supports.renommer(s.cle, it); ensuite() }
             }
             .setNegativeButton("Fermer", null)
-            .show()
+            .afficher()
     }
 
     // ---------- noms des supports ----------
@@ -3799,15 +3796,17 @@ class MainActivity : Activity() {
         texte(c, "Manettes et appareils Bluetooth", 18f, cAccent)
         bouton(c, "Chercher et connecter une manette ou un appareil") { ouvrir("Bluetooth", { ecranBluetooth() }) }
         texte(c, "Affichage", 18f, cAccent)
-        bouton(c, if (modeTablette) "Mode tablette : activé (toucher pour le désactiver)" else "Mode tablette : désactivé (toucher pour l'activer)") {
-            prefs.edit().putBoolean("tablette", !modeTablette).apply()
+        c.addView(Habillage.ligneCase(this, th, "Mode tablette", "Grands textes et colonnes pour une tablette", modeTablette, { taille(it) }) { v ->
+            prefs.edit().putBoolean("tablette", v).apply()
             reglages()
-        }
-        val allume = prefs.getBoolean("allume", false)
-        bouton(c, if (allume) "Écran toujours allumé en mode tablette : oui" else "Écran toujours allumé en mode tablette : non") {
-            prefs.edit().putBoolean("allume", !allume).apply()
-            reglages()
-        }
+        })
+        c.addView(Habillage.ligneCase(this, th, "Écran toujours allumé en mode tablette", null, prefs.getBoolean("allume", false), { taille(it) }) { v ->
+            prefs.edit().putBoolean("allume", v).apply()
+        })
+        texte(c, "Maison", 18f, cAccent)
+        bouton(c, "Alertes (appareil ou disque coupé)") { ouvrir("Alertes", { pageAlertes() }) }
+        bouton(c, "Automatismes (si… alors…)") { ouvrir("Automatismes", { pageAutomatismes() }) }
+        bouton(c, "Cadres de l'écran d'accueil") { ouvrir("Cadres", { pageCadres() }) }
         texte(c, "PC de la maison", 18f, cAccent)
         val etat = texte(c, "Recherche…", 15f, cTexte)
         enFond({ passerelle.trouver() }) { p -> etat.text = if (p != null) "Connecté : " + p.removePrefix("http://") else "Introuvable sur ce réseau." }
@@ -3883,6 +3882,316 @@ class MainActivity : Activity() {
             v
         }
         grille(c, tuiles)
+    }
+
+    // ---------- 1.17 : pièces, automatismes, alertes, cadres de l'écran d'accueil ----------
+
+    private val domainesSuivis = setOf("light", "switch", "cover", "lock", "fan", "media_player", "climate")
+    private val domainesInter = setOf("light", "switch", "fan", "climate")
+
+    private fun voyantAppareil(a: Appareil): Int = if (a.etat == "unavailable") 0 else if (a.allume) 1 else -1
+
+    private fun demanderNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+    }
+
+    /** Tuile d'un appareil : toucher = allumer / éteindre (avec l'interrupteur du style), appui long = pièce et alerte. */
+    private fun tuileAppareil(a: Appareil, avecPiece: Boolean): View {
+        val info = libelleEtat(a) + (if (avecPiece) " · " + Pieces.par(Pieces.de(prefs, a)).nom else "")
+        val t = tuile(a.nom, info, a.allume, MOYENNE, voyantAppareil(a)) {
+            if (a.etat == "unavailable") { message("${a.nom} est injoignable (éteint ou hors Wi-Fi)."); return@tuile }
+            enFond({ agir(a, null) }) { ok ->
+                if (!ok) message(if (smartLife.estSmartLife(a) && smartLife.erreur.isNotEmpty()) smartLife.erreur else "L'appareil n'a pas répondu.")
+                ui.postDelayed({ if (pile.isNotEmpty()) rafraichir() }, 700)
+            }
+        }
+        if (a.domaine in domainesInter) {
+            val s = Habillage.interrupteur(this, th, a.allume)
+            val lp = (s.layoutParams as? LinearLayout.LayoutParams) ?: LinearLayout.LayoutParams(-2, -2)
+            lp.topMargin = dp(8)
+            t.addView(s, lp)
+        }
+        t.isLongClickable = true
+        t.setOnLongClickListener { reglerAppareil(a); true }
+        return t
+    }
+
+    private fun reglerAppareil(a: Appareil) {
+        val cle = "app:" + a.id
+        val alerte = Surveillance.alerteActive(this, cle)
+        val noms = arrayOf(
+            "Pièce : " + Pieces.par(Pieces.de(prefs, a)).nom + " (changer)",
+            if (alerte) "Alerte active : toucher pour la couper" else "Alerte quand il se coupe ou revient : toucher pour l'activer"
+        )
+        AlertDialog.Builder(this).setTitle(a.nom).setItems(noms) { _, i ->
+            if (i == 0) choisirPiece(a) else basculerAlerte(cle)
+        }.setNegativeButton("Fermer", null).afficher()
+    }
+
+    private fun choisirPiece(a: Appareil) {
+        AlertDialog.Builder(this).setTitle("Dans quelle pièce ?").setItems(Pieces.toutes.map { it.nom }.toTypedArray()) { _, i ->
+            Pieces.choisir(prefs, a, Pieces.toutes[i].id)
+            message(a.nom + " : " + Pieces.toutes[i].nom)
+            rafraichir()
+        }.setNegativeButton("Annuler", null).afficher()
+    }
+
+    private fun basculerAlerte(cle: String) {
+        val v = !Surveillance.alerteActive(this, cle)
+        prefs.edit().putBoolean("alerte|$cle", v).apply()
+        if (v) demanderNotifications()
+        Surveillance.assurer(this)
+        message(if (v) "Alerte activée." else "Alerte coupée.")
+        rafraichir()
+    }
+
+    private fun pagePieces() {
+        val c = page("Pièces", "Touche une pièce pour voir ses appareils")
+        chargerAppareils(c) { tous ->
+            val suivis = tous.filter { it.domaine in domainesSuivis }
+            val tuiles = ArrayList<View>()
+            for (p in Pieces.toutes) {
+                val l = suivis.filter { Pieces.de(prefs, it) == p.id }
+                if (l.isEmpty() && p.id == "autre") continue
+                val etat = if (l.any { it.etat == "unavailable" }) 0 else if (l.any { it.allume }) 1 else -1
+                val info = if (l.isEmpty()) "Aucun appareil" else "${l.size} appareil(s), ${l.count { it.allume }} allumé(s)"
+                val t = tuile(p.nom, info, l.any { it.allume }, MOYENNE, etat) { ouvrir(p.nom, { pagePiece(p.id) }) }
+                if (th.images != null) Visuels.icone(this, th, p.icone)?.let { bm ->
+                    val ic = ImageView(this)
+                    ic.setImageBitmap(bm)
+                    ic.scaleType = ImageView.ScaleType.FIT_CENTER
+                    t.addView(ic, 0, LinearLayout.LayoutParams(dp(46), dp(46)))
+                }
+                tuiles.add(t)
+            }
+            grille(c, tuiles)
+            texte(c, "Pour ranger un appareil : appui long sur lui, puis « Pièce ».", 12f)
+        }
+    }
+
+    private fun pagePiece(id: String) {
+        val p = Pieces.par(id)
+        val c = page(p.nom, "Appui long sur un appareil : changer de pièce, régler l'alerte")
+        chargerAppareils(c) { tous ->
+            val l = tous.filter { it.domaine in domainesSuivis && Pieces.de(prefs, it) == id }
+            if (l.isEmpty()) texte(c, "Aucun appareil dans cette pièce. Dans une autre page, appui long sur un appareil, puis « Pièce ».", 16f, cTexte)
+            else grille(c, l.map { tuileAppareil(it, false) })
+            minuteur = Runnable { rafraichir() }.also { ui.postDelayed(it, 20000) }
+        }
+    }
+
+    private fun choisirDans(titre: String, noms: List<String>, suite: (Int) -> Unit) {
+        AlertDialog.Builder(this).setTitle(titre).setItems(noms.toTypedArray()) { _, i -> suite(i) }.setNegativeButton("Annuler", null).afficher()
+    }
+
+    private fun choisirAppareil(titre: String, domaines: Set<String>, suite: (Appareil) -> Unit) {
+        message("Chargement des appareils…")
+        enFond({ appareilsMaison() }) { l ->
+            val liste = l?.filter { it.domaine in domaines } ?: emptyList()
+            if (liste.isEmpty()) { message("Aucun appareil trouvé : relie d'abord Smart Life ou le moteur de la maison."); return@enFond }
+            choisirDans(titre, liste.map { it.nom + " (" + Pieces.par(Pieces.de(prefs, it)).nom + ")" }) { i -> suite(liste[i]) }
+        }
+    }
+
+    private fun choisirPc(suite: (String) -> Unit) {
+        choisirDans("Quel PC ?", listOf("PC fixe", "PC portable (ROG)")) { suite(if (it == 0) "fixe" else "rog") }
+    }
+
+    private fun choisirHeureJours(suite: (Int, Int, Int) -> Unit) {
+        val h = TimePicker(this)
+        h.setIs24HourView(true)
+        h.hour = 18
+        h.minute = 0
+        AlertDialog.Builder(this).setTitle("À quelle heure ?").setView(h).setPositiveButton("Suivant") { _, _ ->
+            val hh = h.hour
+            val mm = h.minute
+            val coches = BooleanArray(7) { true }
+            AlertDialog.Builder(this).setTitle("Quels jours ?")
+                .setMultiChoiceItems(Autos.JOURS.toTypedArray(), coches) { _, i, cochee -> coches[i] = cochee }
+                .setPositiveButton("Valider") { _, _ ->
+                    var m = 0
+                    for (i in 0 until 7) if (coches[i]) m = m or (1 shl i)
+                    suite(hh, mm, if (m == 0) 127 else m)
+                }
+                .setNegativeButton("Annuler", null).afficher()
+        }.setNegativeButton("Annuler", null).afficher()
+    }
+
+    private fun assistantAuto() {
+        val types = listOf("app_on", "app_off", "pc_on", "pc_off", "heure", "part", "arrive")
+        val noms = listOf("Un appareil s'allume", "Un appareil s'éteint", "Un PC se connecte", "Un PC se déconnecte", "À une heure précise", "Je pars de la maison", "J'arrive à la maison")
+        choisirDans("Si… (quand ?)", noms) { i ->
+            val t = types[i]
+            when (t) {
+                "app_on", "app_off" -> choisirAppareil("Quel appareil ?", domainesSuivis) { a -> suiteAction(JSONObject().put("t", t).put("ref", a.id).put("nom", a.nom)) }
+                "pc_on", "pc_off" -> choisirPc { s -> suiteAction(JSONObject().put("t", t).put("ref", s).put("nom", Autos.nomSlot(s))) }
+                "heure" -> choisirHeureJours { h, m, j -> suiteAction(JSONObject().put("t", "heure").put("h", h).put("m", m).put("jours", j)) }
+                else -> {
+                    if (!WifiMaison.reglee(this)) {
+                        if (WifiMaison.enregistrer(this)) message("Le Wi-Fi actuel est retenu comme Wi-Fi de la maison.")
+                        else { message("Connecte-toi d'abord au Wi-Fi de la maison, puis recommence."); return@choisirDans }
+                    }
+                    suiteAction(JSONObject().put("t", t))
+                }
+            }
+        }
+    }
+
+    private fun suiteAction(decl: JSONObject) {
+        val noms = listOf("Allumer un appareil", "Éteindre un appareil", "Réveiller un PC", "Lancer une ambiance", "M'envoyer une notification")
+        choisirDans("Alors… (que faire ?)", noms) { i ->
+            when (i) {
+                0, 1 -> choisirAppareil("Quel appareil ?", domainesSuivis) { a -> enregistrerAuto(decl, JSONObject().put("t", if (i == 0) "allumer" else "eteindre").put("ref", a.id).put("nom", a.nom)) }
+                2 -> choisirPc { s -> enregistrerAuto(decl, JSONObject().put("t", "reveiller").put("ref", s).put("nom", Autos.nomSlot(s))) }
+                3 -> choisirAppareil("Quelle ambiance ?", setOf("scene", "script")) { a -> enregistrerAuto(decl, JSONObject().put("t", "ambiance").put("ref", a.id).put("nom", a.nom)) }
+                else -> enregistrerAuto(decl, JSONObject().put("t", "notifier"))
+            }
+        }
+    }
+
+    private fun enregistrerAuto(decl: JSONObject, act: JSONObject) {
+        Autos.ecrire(prefs, Autos.lire(prefs) + Auto("a" + System.currentTimeMillis(), true, decl, act))
+        demanderNotifications()
+        Surveillance.assurer(this)
+        message("Automatisme enregistré.")
+        rafraichir()
+    }
+
+    private fun pageAutomatismes() {
+        val c = page("Automatismes", "Si… alors… : la maison réagit toute seule. Touche une ligne pour l'activer ou la couper, appui long pour la supprimer.")
+        val liste = Autos.lire(prefs)
+        if (liste.isEmpty()) texte(c, "Aucun automatisme pour l'instant. Exemple : si j'arrive à la maison, alors allumer le salon.", 15f, cTexte)
+        for (x in liste) {
+            val ligne = LinearLayout(this)
+            ligne.orientation = LinearLayout.HORIZONTAL
+            ligne.gravity = Gravity.CENTER_VERTICAL
+            ligne.setPadding(dp(14), dp(12), dp(14), dp(12))
+            ligne.background = rond(if (x.actif) cCarteActive else cCarte, dp(16))
+            val tv = TextView(this)
+            val dernier = prefs.getLong("auto_dernier|" + x.id, 0)
+            tv.text = Autos.titre(x) + (if (dernier > 0) "\nDernier déclenchement : " + SimpleDateFormat("d MMM HH:mm:ss", Locale.FRANCE).format(Date(dernier)) else "")
+            tv.setTextColor(if (x.actif) cTexte else cGris)
+            tv.textSize = taille(15f)
+            ligne.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            ligne.addView(Habillage.interrupteur(this, th, x.actif))
+            ligne.isClickable = true
+            ligne.setOnClickListener {
+                Autos.ecrire(prefs, Autos.lire(prefs).map { if (it.id == x.id) Auto(it.id, !it.actif, it.decl, it.act) else it })
+                Surveillance.assurer(this)
+                rafraichir()
+            }
+            ligne.setOnLongClickListener {
+                AlertDialog.Builder(this).setTitle("Supprimer cet automatisme ?").setMessage(Autos.titre(x))
+                    .setPositiveButton("Supprimer") { _, _ ->
+                        Autos.ecrire(prefs, Autos.lire(prefs).filter { it.id != x.id })
+                        Surveillance.assurer(this)
+                        rafraichir()
+                    }.setNegativeButton("Garder", null).afficher()
+                true
+            }
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(dp(4), dp(5), dp(4), dp(5))
+            c.addView(ligne, lp)
+        }
+        bouton(c, "Nouvel automatisme") { assistantAuto() }
+        texte(c, "Wi-Fi de la maison : " + WifiMaison.libelle(this) + " (sert à « je pars » et « j'arrive »).", 14f, cTexte)
+        bouton(c, "Ce Wi-Fi est celui de la maison") {
+            if (WifiMaison.enregistrer(this)) { message("Wi-Fi de la maison retenu."); rafraichir() }
+            else message("Connecte-toi d'abord au Wi-Fi de la maison.")
+        }
+        texte(c, "Les automatismes tournent en arrière-plan : une petite notification « Ma Maison veille » reste affichée.", 12f)
+    }
+
+    private fun disquesPc(): List<String> {
+        val base = passerelle.rapide().firstOrNull { it.connecte }?.base
+        if (base == null) return (prefs.getString("disques_connus", "") ?: "").split(",").filter { it.isNotEmpty() }
+        val t = Reseau.lire("$base/racines?type=videos", 20000) ?: return emptyList()
+        val noms = LinkedHashSet<String>()
+        try {
+            val arr = JSONObject(t).optJSONArray("racines")
+            if (arr != null) for (i in 0 until arr.length()) {
+                val nomDisque = arr.getJSONObject(i).optString("disque")
+                if (nomDisque.isNotEmpty()) noms.add(nomDisque)
+            }
+        } catch (e: Exception) { }
+        if (noms.isNotEmpty()) prefs.edit().putString("disques_connus", noms.joinToString(",")).apply()
+        return noms.toList()
+    }
+
+    private fun pageAlertes() {
+        val c = page("Alertes", "Une notification quand un appareil, un PC ou un disque se coupe ou revient. Coche ce que tu veux surveiller.")
+        fun ligneAlerte(parent: LinearLayout, titre: String, cle: String) {
+            parent.addView(Habillage.ligneCase(this, th, titre, null, Surveillance.alerteActive(this, cle), { taille(it) }) { v ->
+                prefs.edit().putBoolean("alerte|$cle", v).apply()
+                if (v) demanderNotifications()
+                Surveillance.assurer(this)
+            })
+        }
+        texte(c, "Ordinateurs", 18f, cAccent)
+        ligneAlerte(c, "PC fixe", "pc:fixe")
+        ligneAlerte(c, "PC portable", "pc:rog")
+        texte(c, "Disques", 18f, cAccent)
+        val zoneDisques = LinearLayout(this)
+        zoneDisques.orientation = LinearLayout.VERTICAL
+        c.addView(zoneDisques)
+        texte(c, "Appareils de la maison", 18f, cAccent)
+        val zoneApp = LinearLayout(this)
+        zoneApp.orientation = LinearLayout.VERTICAL
+        c.addView(zoneApp)
+        enFond({ disquesPc() }) { l ->
+            if (l.isEmpty()) texte(zoneDisques, "Aucun disque connu pour l'instant (PC éteint ?).")
+            for (d in l) ligneAlerte(zoneDisques, "Disque $d", "disque:$d")
+        }
+        chargerAppareils(zoneApp) { tous ->
+            val l = tous.filter { it.domaine in domainesSuivis }
+            if (l.isEmpty()) texte(zoneApp, "Aucun appareil à surveiller.")
+            for (a in l) ligneAlerte(zoneApp, a.nom, "app:" + a.id)
+        }
+    }
+
+    private fun apercuCadre(c: LinearLayout, ambiance: Boolean) {
+        val zone = FrameLayout(this)
+        val lp = LinearLayout.LayoutParams(-1, dp(if (ambiance) 84 else 150))
+        lp.setMargins(dp(4), dp(6), dp(4), dp(10))
+        c.addView(zone, lp)
+        thread {
+            val v = if (ambiance) Cadres.vueAmbiance(this) else Cadres.vuePc(this, passerelle.rapide())
+            ui.post { try { zone.addView(v.apply(this, zone)) } catch (e: Throwable) { } }
+        }
+    }
+
+    private fun poserCadre(cl: Class<*>) {
+        prefs.edit().putBoolean("veille_cadres", true).apply()
+        Surveillance.assurer(this)
+        if (Build.VERSION.SDK_INT >= 26) {
+            val am = android.appwidget.AppWidgetManager.getInstance(this)
+            if (am.isRequestPinAppWidgetSupported) { am.requestPinAppWidget(android.content.ComponentName(this, cl), null, null); return }
+        }
+        message("Appui long sur l'écran d'accueil du téléphone, puis « Widgets » et « Ma Maison ».")
+    }
+
+    private fun pageCadres() {
+        val c = page("Cadres de l'écran d'accueil", "Petits cadres à poser sur l'écran d'accueil du téléphone, aux couleurs du style choisi")
+        texte(c, "Cadre PC : voyants du PC fixe et du PC portable, et bouton « Allumer le PC fixe ».", 15f, cTexte)
+        apercuCadre(c, false)
+        bouton(c, "Poser le cadre PC sur l'écran d'accueil") { poserCadre(CadrePc::class.java) }
+        texte(c, "Cadre ambiance : un toucher lance l'ambiance choisie.", 15f, cTexte)
+        apercuCadre(c, true)
+        texte(c, "Ambiance du cadre : " + ((prefs.getString("cadre_ambiance_nom", "") ?: "").ifEmpty { "aucune" }), 14f)
+        bouton(c, "Choisir l'ambiance du cadre") {
+            choisirAppareil("Quelle ambiance ?", setOf("scene", "script")) { a ->
+                prefs.edit().putString("cadre_ambiance_id", a.id).putString("cadre_ambiance_nom", a.nom).apply()
+                thread { Cadres.majTous(this) }
+                rafraichir()
+            }
+        }
+        bouton(c, "Poser le cadre ambiance sur l'écran d'accueil") { poserCadre(CadreAmbiance::class.java) }
+        c.addView(Habillage.ligneCase(this, th, "Garder les cadres à jour", "Une petite notification « Ma Maison veille » reste affichée.", prefs.getBoolean("veille_cadres", Surveillance.cadresPresents(this)), { taille(it) }) { v ->
+            prefs.edit().putBoolean("veille_cadres", v).apply()
+            Surveillance.assurer(this)
+        })
+        texte(c, "Sinon : appui long sur l'écran d'accueil du téléphone, « Widgets », puis « Ma Maison ».", 13f)
     }
 
     // ---------- manettes et appareils Bluetooth ----------
@@ -4066,7 +4375,7 @@ class MainActivity : Activity() {
             .setView(cadre)
             .setPositiveButton("Valider") { _, _ -> ok(e.text.toString()) }
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
     }
 
     private fun signaler() {
@@ -4087,7 +4396,7 @@ class MainActivity : Activity() {
                 try { startActivity(i) } catch (x: Exception) { message("Aucune appli de courrier sur cet appareil.") }
             }
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
     }
 
     // ---------- la voix ----------

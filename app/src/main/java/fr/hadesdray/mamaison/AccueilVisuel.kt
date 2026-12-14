@@ -611,7 +611,7 @@ class AccueilVisuel(private val a: MainActivity) {
                     }
                 }
             }
-            .show()
+            .afficher()
     }
 
     /** Paquet magique, puis attente : le voyant passe au vert dès que le PC répond. */
@@ -788,6 +788,6 @@ class AccueilVisuel(private val a: MainActivity) {
             .setMessage("L'IA tourne sur le PC. Tu veux réveiller $nom ?")
             .setNegativeButton("Non", null)
             .setPositiveButton("Réveiller") { _, _ -> allumerPc(pc, nom, slot) }
-            .show()
+            .afficher()
     }
 }

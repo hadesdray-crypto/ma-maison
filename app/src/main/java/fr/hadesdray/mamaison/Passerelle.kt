@@ -148,6 +148,25 @@ class Passerelle(private val ctx: Context) {
         return liste
     }
 
+    /** Passerelles déjà connues seulement, sans balayage du réseau (pour la veille en arrière-plan). Hors du fil de l'écran. */
+    fun rapide(): List<Pc> {
+        val connues = retenues()
+        val manuelle = prefs.getString("passerelle_manuelle", null)
+        if (!manuelle.isNullOrBlank()) {
+            val b = if (manuelle.startsWith("http")) manuelle.trimEnd('/') else "http://$manuelle:$PORT"
+            if (!connues.containsKey(b)) connues[b] = ""
+        }
+        val pool = Executors.newFixedThreadPool(4)
+        val futurs = connues.keys.map { b -> b to pool.submit<Boolean> { repond(b, 2000) } }
+        val liste = ArrayList<Pc>()
+        for ((b, f) in futurs) {
+            val ok = try { f.get() } catch (e: Exception) { false }
+            liste.add(Pc(b, noms[b] ?: connues[b] ?: "", versionDe(b), ok))
+        }
+        pool.shutdown()
+        return liste
+    }
+
     /** À appeler hors du fil de l'écran. Première passerelle qui répond (comme avant). */
     fun trouver(): String? {
         adresse?.let { if (repond(it, 1500)) return it }

@@ -2,7 +2,7 @@ name: Fabrication et essai Ma Maison (accueil)
 
 on:
   push:
-    branches: [essai-accueil, essai-accueil-116, essai-accueil-1161, publier-transfert, essai-retour]
+    branches: [essai-accueil, essai-accueil-116, essai-accueil-1161, essai-accueil-117, publier-transfert, essai-retour]
 
 permissions:
   contents: write
@@ -63,6 +63,7 @@ jobs:
           sh .github/essai-accueil/faux_pc.sh "$PWD/sortie" "$PWD/passerelle"
           sh .github/essai-accueil/faux_smb.sh > sortie/faux-smb.log 2>&1 || true
           cat sortie/faux-smb.log
+          nohup python3 .github/essai-accueil/faux_ha.py > sortie/faux-ha.log 2>&1 &
           nohup python3 .github/essai-accueil/faux_ollama.py > sortie/faux-ollama.log 2>&1 &
           pip install -q pillow >/dev/null 2>&1 || true
           ENTITI_FAUX=1 ENTITI_CODE=123456 nohup python3 entiti-pc/entiti_pc.py > sortie/faux-entiti.log 2>&1 &

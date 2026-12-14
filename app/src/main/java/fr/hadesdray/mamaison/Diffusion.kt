@@ -105,7 +105,7 @@ class Diffusion(private val activite: Activity) {
             .setTitle("Recherche des enceintes et télés…")
             .setMessage("Sur le Wi-Fi de la maison.")
             .setNegativeButton("Annuler", null)
-            .show()
+            .afficher()
         ui.postDelayed({
             if (activite.isFinishing) return@postDelayed
             try { attente.dismiss() } catch (e: Exception) { }
@@ -128,7 +128,7 @@ class Diffusion(private val activite: Activity) {
                     } else lancer(cc, routeur, routes[w], liens, noms, depart, genre)
                 }
                 .setNegativeButton("Annuler", null)
-                .show()
+                .afficher()
         }, 4000)
     }
 
@@ -224,7 +224,7 @@ class Diffusion(private val activite: Activity) {
                 if (w != 5) ui.postDelayed({ telecommande(session, nom) }, 300)
             }
             .setNegativeButton("Fermer", null)
-            .show()
+            .afficher()
     }
 
     fun enCours(): Boolean = contexte()?.sessionManager?.currentCastSession?.isConnected == true
