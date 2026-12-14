@@ -1,0 +1,7 @@
+v116-prefs.xml: 1 file pushed, 0 skipped. 4.2 MB/s (414 bytes in 0.000s)
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+capture r-accueil ['Install unknown apps', 'Your device and personal data are more vulnerable to attack by apps from unknown sources. You agree that you are solely responsible for any damage to your device or loss of data that may result from using these apps.', 'Ma Maison', 'Not allowed']
+capture r-accueil-bas ['Install unknown apps', 'Your device and personal data are more vulnerable to attack by apps from unknown sources. You agree that you are solely responsible for any damage to your device or loss of data that may result from using these apps.', 'Ma Maison', 'Not allowed']
+v116-prefs.xml: 1 file pushed, 0 skipped. 2.1 MB/s (407 bytes in 0.000s)
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+capture r-vivant ['Install unknown apps', 'Your device and personal data are more vulnerable to attack by apps from unknown sources. You agree that you are solely responsible for any damage to your device or loss of data that may result from using these apps.', 'Ma Maison', 'Not allowed']
