@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.speech.RecognizerIntent
+import android.speech.tts.Voice
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
@@ -240,6 +241,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         essaimActif?.etat = Essaim.Etat.REPOS
+        try { voix.arreter() } catch (e: Throwable) { }
         try { ecoute.arreter() } catch (e: Throwable) { }
         ui.removeCallbacks(tictacSalon)
         relancer = minuteur != null
@@ -340,7 +342,14 @@ class MainActivity : Activity() {
         entete.setPadding(dp(12), dp(10), dp(8), dp(6))
         if (pile.size > 1) {
             val retour = TextView(this)
-            retour.text = "‹ Retour"
+            retour.text = if (th.images != null) "Retour" else "‹ Retour"
+            if (th.images != null) {
+                Visuels.iconeDrawable(this, th, "retour")?.let { d ->
+                    d.setBounds(0, 0, dp(34), dp(34))
+                    retour.setCompoundDrawables(d, null, null, null)
+                    retour.compoundDrawablePadding = dp(6)
+                }
+            }
             retour.setTextColor(cAccent)
             retour.textSize = taille(17f)
             retour.setPadding(dp(6), dp(8), dp(14), dp(8))
@@ -360,6 +369,7 @@ class MainActivity : Activity() {
         aide.gravity = Gravity.CENTER
         aide.background = rond(cCarte, dp(14))
         aide.contentDescription = "Signaler un problème sur cette page"
+        if (th.images != null) Visuels.icone(this, th, "signaler")?.let { aide.text = ""; aide.background = android.graphics.drawable.BitmapDrawable(resources, it) }
         aide.setOnClickListener { signaler() }
         entete.addView(aide, LinearLayout.LayoutParams(dp(28), dp(28)))
         racine.addView(entete)
@@ -433,6 +443,16 @@ class MainActivity : Activity() {
         b.setTextColor(th.texteBouton)
         b.background = rond(cAccent, dp(14))
         b.setPadding(dp(16), dp(12), dp(16), dp(12))
+        th.images?.let { im ->
+            val bm = Visuels.image(this, th, im.boutonPrincipal)
+            if (bm != null) {
+                val m = (bm.height * 0.42f).toInt()
+                b.background = Etire(bm, m, 0, m, 0, dp(52).toFloat() / bm.height)
+                b.setTextColor(Color.parseColor(im.texteBoutonPrincipal))
+                b.minimumHeight = dp(52)
+                b.setPadding(dp(26), dp(6), dp(26), dp(6))
+            }
+        }
         b.setOnClickListener { action() }
         effetAppui(b)
         val lp = LinearLayout.LayoutParams(-1, -2)
@@ -501,6 +521,15 @@ class MainActivity : Activity() {
             b.setPadding(0, dp(6), 0, 0)
             t.addView(b)
         } else t.contentDescription = "$titre. $info"
+        th.images?.let { im ->
+            val bm = Visuels.image(this, th, if (format == GRANDE) "e_tuile_grande" else if (format == PETITE) "e_bandeau" else "e_tuile_moyenne")
+            if (bm != null) {
+                val marge = if (format == PETITE) im.margeBandeau else im.margeTuile
+                t.background = Etire(bm, marge, dp(if (format == PETITE) 12 else 16).toFloat() / marge)
+                t.setPadding(dp(20), dp(18), dp(20), dp(18))
+                a.setTextColor(if (active) cAccent else cTexte)
+            }
+        }
         t.isClickable = true
         t.setOnClickListener { action() }
         effetAppui(t)
@@ -592,7 +621,7 @@ class MainActivity : Activity() {
             "reglages" -> ouvrir("Réglages", { reglages() })
             "recherche" -> ouvrir("Toutes les vidéos", { toutesVideos() })
             "tout" -> ouvrir("Toutes les fonctions", { accueilClassique(true) })
-            "ordinateurs" -> ouvrir("Réseau", { ecranReseau() })
+            "ordinateurs" -> ouvrir("Ordinateurs", { pageOrdinateurs() })
             "signaler" -> signaler()
         }
     }
@@ -659,6 +688,86 @@ class MainActivity : Activity() {
     }
 
     internal fun traiterPhrase(phrase: String) { executerPhrase(phrase) }
+
+    internal val voix by lazy { Voix(this) }
+
+    /** Une commande de la maison (allumer, ouvrir…) passe avant l'IA ; tout le reste est une question pour l'IA. */
+    internal fun estCommande(phrase: String): Boolean {
+        val p = sansAccents(phrase)
+        val mots = p.split(" ").filter { it.isNotEmpty() }
+        val verbes = setOf("allume", "allumer", "eteins", "eteindre", "eteint", "ouvre", "ouvrir", "ferme", "fermer", "coupe", "couper", "arrete", "active", "lance", "montre", "affiche")
+        if (mots.firstOrNull() in verbes) return true
+        if (p.startsWith("fais voir") || p.startsWith("fais moi voir")) return true
+        return mots.size <= 4 && (p.contains("video") || p.contains("photo") || p.contains("musique") || p.contains("planning"))
+    }
+
+    /** Question écrite (quand on ne peut pas parler). */
+    internal fun demanderQuestion(suite: (String) -> Unit) {
+        val e = EditText(this)
+        e.hint = "Ta question ou ta commande"
+        e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        val cadre = FrameLayout(this)
+        cadre.setPadding(dp(20), dp(8), dp(20), 0)
+        cadre.addView(e)
+        AlertDialog.Builder(this)
+            .setTitle("Parler à l'IA")
+            .setView(cadre)
+            .setPositiveButton("Envoyer") { _, _ -> if (e.text.isNotBlank()) suite(e.text.toString().trim()) }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    private fun pageOrdinateurs() {
+        val c = page("Ordinateurs", "PC de la maison : écran, réveil, extinction")
+        val att = attente(c, "Recherche des PC…")
+        enFond({ try { passerelle.toutes() } catch (e: Exception) { emptyList() } }) { l ->
+            c.removeView(att)
+            if (l.isEmpty()) texte(c, "Aucun PC trouvé sur le Wi-Fi. Le PC est-il allumé, avec la passerelle lancée ?", 16f, cTexte)
+            for (p in l) {
+                val nom = Passerelle.etiquette(p.nom).substringBefore(" (")
+                val slot = if (p.nom.uppercase(Locale.ROOT).startsWith("LAPTOP")) "rog" else "fixe"
+                texte(c, nom + " : " + (if (p.connecte) "connecté" else "éteint"), 19f, if (p.connecte) cVert else cGris)
+                if (p.connecte) {
+                    bouton(c, "Voir l'écran et commander") { accueilVisuel.ecranPc(p, nom) }
+                    bouton(c, "Éteindre ce PC") { accueilVisuel.eteindrePc(p, nom) }
+                } else bouton(c, "Allumer ce PC") { accueilVisuel.allumerPc(p, nom, slot) }
+            }
+            bouton(c, "Les autres appareils du Wi-Fi") { ouvrir("Réseau", { ecranReseau() }) }
+        }
+    }
+
+    // ---------- voix de l'IA ----------
+
+    private fun ecranVoix() {
+        val c = page("Voix de l'IA", "Touche une voix pour l'entendre et la choisir")
+        val att = attente(c, "Recherche des voix…")
+        voix.voixFrancaises { l ->
+            if (ecranActuel != "Voix de l'IA" || isFinishing) return@voixFrancaises
+            c.removeView(att)
+            if (l.isEmpty()) {
+                texte(c, "Aucune voix française n'est installée sur cet appareil. Dans les réglages d'Android, « Synthèse vocale », installe les données de la voix française.", 16f, cTexte)
+                return@voixFrancaises
+            }
+            fun essai() { voix.parler("Bonjour, je suis la voix de Ma Maison.", {}, {}) }
+            val choix: List<Voice?> = listOf<Voice?>(null) + l
+            val tuiles = choix.mapIndexed { i, v ->
+                val actif = (v?.name ?: "") == voix.nomChoisi()
+                val nom = if (v == null) "Voix par défaut" else "Voix $i"
+                val info = if (v == null) "Celle d'Android" else (if (v.isNetworkConnectionRequired) "avec connexion" else "sans connexion") + (if (actif) " · choisie" else "")
+                tuile(nom, if (v == null && actif) "Celle d'Android · choisie" else info, actif, MOYENNE) {
+                    voix.choisir(v)
+                    essai()
+                    rafraichir()
+                }
+            }
+            grille(c, tuiles)
+            texte(c, "Vitesse : " + String.format(Locale.FRANCE, "%.2f", voix.vitesse()) + " · Hauteur : " + String.format(Locale.FRANCE, "%.2f", voix.aigu()), 15f, cTexte)
+            bouton(c, "Plus lent") { voix.reglerVitesse(maxOf(0.5f, voix.vitesse() - 0.15f)); essai(); rafraichir() }
+            bouton(c, "Plus rapide") { voix.reglerVitesse(minOf(2f, voix.vitesse() + 0.15f)); essai(); rafraichir() }
+            bouton(c, "Plus grave") { voix.reglerAigu(maxOf(0.5f, voix.aigu() - 0.15f)); essai(); rafraichir() }
+            bouton(c, "Plus aigu") { voix.reglerAigu(minOf(2f, voix.aigu() + 0.15f)); essai(); rafraichir() }
+        }
+    }
 
     // ---------- accueil ----------
 
@@ -817,6 +926,7 @@ class MainActivity : Activity() {
             Case("youpub", "YouPub", "YouPub", "Vidéos, musique et télé sans pub", MOYENNE, "accueil") { ouvrirYouPub() },
             Case("cameras", "Caméras", "Caméras", compte(setOf("camera")), MOYENNE, "accueil") { ouvrir("Caméras", { cameras() }) }.avec { etatMaison() },
             Case("dyson", "Dyson", "Dyson", if (dyson.relie) "${dyson.machines.size} appareil(s) : ventilateur, aspirateur" else "Relier ton compte Dyson", MOYENNE, "accueil") { ouvrir("Dyson", { dysonAccueil() }) }.avec { if (dyson.relie) 1 else 0 },
+            Case("ordinateurs", "Ordinateurs", "PC", "Écran, réveil, extinction", MOYENNE, "accueil") { ouvrir("Ordinateurs", { pageOrdinateurs() }) }.avec { etatPc },
             Case("reseau", "Réseau", "Réseau", infoReseau(), MOYENNE, "accueil") { ouvrir("Réseau", { ecranReseau() }) }.avec { etatReseau() },
             Case("maison", "Maison", "Maison", "", MOYENNE, "accueil") { ouvrir("Maison", { groupeMaison() }) }.avec { etatMaison() },
             Case("prises", "Prises", "Prises", compte(setOf("switch"), true), MOYENNE, "maison") { ouvrir("Prises", { appareilsDe("Prises", setOf("switch"), "prise") }) }.avec { etatMaison() },
@@ -1790,7 +1900,7 @@ class MainActivity : Activity() {
             bas.addView(r, LinearLayout.LayoutParams(-1, -2))
             return r
         }
-        fun btn(r: LinearLayout, t: String, action: () -> Unit): Button {
+        fun btn(r: LinearLayout, t: String, icone: String?, action: () -> Unit): Button {
             val b = Button(this)
             b.text = t
             b.isAllCaps = false
@@ -1799,6 +1909,10 @@ class MainActivity : Activity() {
             b.setPadding(dp(2), dp(10), dp(2), dp(10))
             b.setTextColor(Color.WHITE)
             b.background = rond(Color.argb(170, 40, 44, 52), dp(12))
+            if (icone != null) Visuels.iconeDrawable(this, th, icone)?.let { d ->
+                d.setBounds(0, 0, dp(32), dp(32))
+                b.setCompoundDrawables(null, d, null, null)
+            }
             b.setOnClickListener { action() }
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
             lp.setMargins(dp(4), dp(4), dp(4), dp(4))
@@ -1808,13 +1922,13 @@ class MainActivity : Activity() {
         // La rotation choisie est retenue pour chaque photo (par son nom)
         fun cleRotation() = "rotation_" + noms[index]
         val r1 = rangee()
-        btn(r1, "Tourner à gauche") { prefs.edit().putInt(cleRotation(), image.tourner(-1)).apply() }
-        btn(r1, "Agrandir") { image.basculerZoom() }
-        btn(r1, "Tourner à droite") { prefs.edit().putInt(cleRotation(), image.tourner(1)).apply() }
+        btn(r1, "Tourner à gauche", "rot_gauche") { prefs.edit().putInt(cleRotation(), image.tourner(-1)).apply() }
+        btn(r1, "Agrandir", "plein_ecran") { image.basculerZoom() }
+        btn(r1, "Tourner à droite", "rot_droite") { prefs.edit().putInt(cleRotation(), image.tourner(1)).apply() }
         val r2 = rangee()
-        val prec = btn(r2, "‹ Précédente") { }
-        btn(r2, "Sur la télé") { diffusion.envoyer(liens, noms, index, "photos") }
-        val suiv = btn(r2, "Suivante ›") { }
+        val prec = btn(r2, "Précédente", "precedent") { }
+        btn(r2, "Sur la télé", "tele") { diffusion.envoyer(liens, noms, index, "photos") }
+        val suiv = btn(r2, "Suivante", "suivant") { }
         val lpb = FrameLayout.LayoutParams(-1, -2)
         lpb.gravity = Gravity.BOTTOM
         racine.addView(bas, lpb)
@@ -3676,6 +3790,9 @@ class MainActivity : Activity() {
         texte(c, "Apparence", 18f, cAccent)
         texte(c, "Thème actuel : " + th.nom, 15f, cTexte)
         bouton(c, "Changer le visuel de Ma Maison") { ouvrir("Apparence", { apparence() }) }
+        texte(c, "Voix de l'IA", 18f, cAccent)
+        texte(c, "La voix qui lit les réponses de l'IA : à choisir et à écouter.", 15f, cTexte)
+        bouton(c, "Choisir la voix") { ouvrir("Voix de l'IA", { ecranVoix() }) }
         texte(c, "Météo", 18f, cAccent)
         texte(c, "Ville : " + (prefs.getString("meteo_ville", "")?.ifEmpty { null } ?: "position du téléphone (ou à choisir)"), 15f, cTexte)
         bouton(c, "Choisir la ville de la météo") { choisirVilleMeteo { reglages() } }
@@ -3932,6 +4049,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        try { voix.liberer() } catch (e: Throwable) { }
         arreterRechercheBt()
         super.onDestroy()
     }

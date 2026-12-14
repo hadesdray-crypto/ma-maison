@@ -1,5 +1,7 @@
 package fr.hadesdray.mamaison
 
+import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -108,7 +110,10 @@ class AccueilVisuel(private val a: MainActivity) {
     private lateinit var filmsInfo: TextView
     private lateinit var filmsReprise: TextView
     private lateinit var domoInfo: TextView
-    private class TuilePc(val slot: String, val voyant: LinearLayout, val etat: TextView)
+    private class TuilePc(val slot: String, val voyant: LinearLayout, val etat: TextView, val boutons: LinearLayout)
+    private lateinit var reponseTxt: TextView
+    private val reveil = HashMap<String, Long>()
+    private var dernierPcs: List<Passerelle.Pc> = emptyList()
     private val tuilesPc = ArrayList<TuilePc>()
 
     class Vo(val id: String, val nom: String, val etat: Int, val action: () -> Unit)
@@ -251,6 +256,12 @@ class AccueilVisuel(private val a: MainActivity) {
         statutIa.setPadding(0, r(8), 0, 0)
         milieu.addView(statutIa)
         ia.addView(milieu, lp(0, -2, 1f))
+        val clavier = icone("clavier", 64)
+        clavier.contentDescription = "Écrire une question à l'IA"
+        clavier.isClickable = true
+        clavier.setOnClickListener { a.demanderQuestion { q -> traiter(q) } }
+        clavier.setPadding(r(4), r(4), r(4), r(4))
+        ia.addView(clavier)
         essaim = Essaim(a, th.accent)
         essaim.layoutParams = LinearLayout.LayoutParams(r(130), r(130))
         ia.addView(essaim)
@@ -258,12 +269,21 @@ class AccueilVisuel(private val a: MainActivity) {
         val lpi = lp(-1, -2)
         lpi.topMargin = r(34)
         c.addView(ia, lpi)
+        reponseTxt = texte("", 29f, th.texte)
+        reponseTxt.setPadding(r(40), r(26), r(40), r(26))
+        reponseTxt.setLineSpacing(0f, 1.15f)
+        cadre(reponseTxt, "bandeau", im.margeBandeau)
+        reponseTxt.visibility = View.GONE
+        ouvrableAvec(reponseTxt, "Réponse de l'IA : toucher pour fermer") { reponseTxt.visibility = View.GONE }
+        val lpr = lp(-1, -2)
+        lpr.topMargin = r(20)
+        c.addView(reponseTxt, lpr)
 
         // mise à jour disponible
         MiseAJour.disponible(a)?.let { maj ->
             val b = LinearLayout(a)
             b.orientation = LinearLayout.VERTICAL
-            b.setPadding(r(40), r(22), r(40), r(22))
+            b.setPadding(r(52), r(36), r(52), r(36))
             cadre(b, "bandeau", im.margeBandeau)
             b.addView(texte("Mise à jour " + maj.optString("nom") + " disponible", 32f, th.accent, serif = true))
             b.addView(texte("Touche ici pour voir ce qui change", 26f, th.gris))
@@ -354,7 +374,8 @@ class AccueilVisuel(private val a: MainActivity) {
         c.addView(sep, ls)
         val bas = LinearLayout(a)
         bas.orientation = LinearLayout.HORIZONTAL
-        bas.setPadding(r(50), 0, r(50), 0)
+        bas.setPadding(r(34), r(22), r(34), r(22))
+        cadre(bas, "bandeau", im.margeBandeau)
         val actions = listOf(
             Triple("reglages", "Réglages", "reglages"), Triple("mises_a_jour", "Mises à jour", "majs"),
             Triple("recherche", "Recherche", "recherche"), Triple("menu", "Tout", "tout"), Triple("signaler", "Signaler", "signaler")
@@ -370,15 +391,17 @@ class AccueilVisuel(private val a: MainActivity) {
             ouvrableAvec(col2, lib) { a.aller(id) }
             bas.addView(col2, lp(0, -2, 1f))
         }
-        c.addView(bas, lp(-1, -2))
+        val lpbas = lp(-1, -2)
+        lpbas.topMargin = r(14)
+        c.addView(bas, lpbas)
     }
 
     private fun tuileCarree(id: String, titre: String, info: String): LinearLayout {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
         t.gravity = Gravity.CENTER_HORIZONTAL
-        t.setPadding(r(24), r(30), r(24), r(26))
-        t.minimumHeight = r(280)
+        t.setPadding(r(24), r(34), r(24), r(46))
+        t.minimumHeight = r(300)
         cadre(t, "tuile_moyenne", im.margeTuile)
         t.addView(icone(id, 126))
         val n = texte(titre, 38f, th.texte, serif = true)
@@ -398,7 +421,7 @@ class AccueilVisuel(private val a: MainActivity) {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
         t.setPadding(r(26), r(28), r(22), r(26))
-        t.minimumHeight = r(190)
+        t.minimumHeight = r(300)
         cadre(t, "tuile_moyenne", im.margeTuile)
         val haut = LinearLayout(a)
         haut.orientation = LinearLayout.HORIZONTAL
@@ -422,7 +445,12 @@ class AccueilVisuel(private val a: MainActivity) {
         col.addView(e)
         haut.addView(col, lp(0, -2, 1f))
         t.addView(haut)
-        tuilesPc.add(TuilePc(slot, v, e))
+        val boutons = LinearLayout(a)
+        boutons.orientation = LinearLayout.HORIZONTAL
+        val lpbt = lp(-1, -2)
+        lpbt.topMargin = r(18)
+        t.addView(boutons, lpbt)
+        tuilesPc.add(TuilePc(slot, v, e, boutons))
         ouvrableAvec(t, if (slot == "fixe") "PC fixe" else "ROG") { a.aller("ordinateurs") }
         return t
     }
@@ -440,6 +468,7 @@ class AccueilVisuel(private val a: MainActivity) {
             meteoHaut.visibility = View.GONE
             meteoVentLigne.visibility = View.GONE
             meteoAucune.visibility = View.VISIBLE
+            meteoAucune.text = if (Meteo.position(a) == null) "Météo : toucher pour choisir ta ville" else "Météo…"
         } else {
             meteoHaut.visibility = View.VISIBLE
             meteoVentLigne.visibility = View.VISIBLE
@@ -502,6 +531,7 @@ class AccueilVisuel(private val a: MainActivity) {
     }
 
     private fun majPcs(pcs: List<Passerelle.Pc>) {
+        dernierPcs = pcs
         // chaque PC est rangé dans « PC fixe » ou « ROG » selon son nom (DESKTOP… / LAPTOP…), les autres complètent les places libres
         val parSlot = HashMap<String, Passerelle.Pc>()
         val restes = ArrayList<Passerelle.Pc>()
@@ -513,10 +543,102 @@ class AccueilVisuel(private val a: MainActivity) {
         for (s in listOf("fixe", "rog")) if (!parSlot.containsKey(s) && restes.isNotEmpty()) parSlot[s] = restes.removeAt(0)
         for (t in tuilesPc) {
             val p = parSlot[t.slot]
+            if (p != null && p.connecte) reveil.remove(t.slot)
+            val enReveil = p != null && !p.connecte && (reveil[t.slot] ?: 0L) > System.currentTimeMillis()
             val etat = if (p == null) -1 else if (p.connecte) 1 else -1
             t.voyant.removeAllViews()
             t.voyant.addView(voyant(etat))
-            t.etat.text = if (p == null) "pas encore vu" else if (p.connecte) "connecté" else "éteint"
+            t.etat.text = if (p == null) "pas encore vu" else if (p.connecte) "connecté" else if (enReveil) "réveil en cours…" else "éteint"
+            t.boutons.removeAllViews()
+            val nom = if (t.slot == "fixe") "PC fixe" else "ROG"
+            when {
+                p == null -> ajouterBouton(t.boutons, "Chercher", true) { chercherPcs() }
+                p.connecte -> {
+                    ajouterBouton(t.boutons, "Écran", true) { ecranPc(p, nom) }
+                    ajouterBouton(t.boutons, "Éteindre", false) { eteindrePc(p, nom) }
+                }
+                enReveil -> { }
+                else -> ajouterBouton(t.boutons, "Allumer", true) { allumerPc(p, nom, t.slot) }
+            }
+        }
+    }
+
+    private fun ajouterBouton(parent: LinearLayout, libelle: String, principal: Boolean, action: () -> Unit) {
+        val b = TextView(a)
+        b.text = libelle
+        b.gravity = Gravity.CENTER
+        b.includeFontPadding = false
+        b.setTextSize(TypedValue.COMPLEX_UNIT_PX, rf(29f))
+        b.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        b.setTextColor(Color.parseColor(if (principal) im.texteBoutonPrincipal else im.texteBoutonSecondaire))
+        val bm = Visuels.image(a, th, if (principal) im.boutonPrincipal else "e_bouton_bleu")
+        if (bm != null) {
+            val m = (bm.height * 0.42f).toInt()
+            b.background = Etire(bm, m, 0, m, 0, r(80).toFloat() / bm.height)
+        }
+        ouvrableAvec(b, libelle, action)
+        val l = lp(0, r(80), 1f)
+        l.leftMargin = r(4)
+        l.rightMargin = r(4)
+        parent.addView(b, l)
+    }
+
+    // ---------- PC : écran, réveil, extinction ----------
+
+    fun ecranPc(p: Passerelle.Pc, nom: String) {
+        a.startActivity(Intent(a, EcranPcActivity::class.java).putExtra("hote", PcDistant.hoteDe(p.base)).putExtra("nom", nom))
+    }
+
+    fun chercherPcs() {
+        a.message("Recherche des PC sur le Wi-Fi…")
+        thread {
+            val l = try { a.passerelle.toutes(true) } catch (e: Exception) { emptyList() }
+            a.ui.post { if (a.enAccueil()) majPcs(l) }
+        }
+    }
+
+    fun eteindrePc(p: Passerelle.Pc, nom: String) {
+        AlertDialog.Builder(a)
+            .setTitle("Éteindre $nom ?")
+            .setMessage("Le PC va s'éteindre tout de suite. Pour le rallumer, touche « Allumer ».")
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Éteindre") { _, _ ->
+                thread {
+                    val ok = PcDistant.eteindre(p.base)
+                    a.ui.post {
+                        a.message(if (ok) "$nom s'éteint." else "Le PC n'a pas répondu : il est peut-être déjà éteint, ou sa passerelle est trop ancienne.")
+                        a.ui.postDelayed({ if (a.enAccueil()) actualiserEtats(generation) }, 9000)
+                    }
+                }
+            }
+            .show()
+    }
+
+    /** Paquet magique, puis attente : le voyant passe au vert dès que le PC répond. */
+    fun allumerPc(p: Passerelle.Pc, nom: String, slot: String) {
+        val macs = Passerelle.macs[p.base] ?: ""
+        if (macs.isEmpty()) {
+            a.message("L'adresse réseau de $nom n'est pas encore connue : allume-le une fois avec la passerelle à jour (version 5), l'appli la retiendra.")
+            return
+        }
+        reveil[slot] = System.currentTimeMillis() + 150_000
+        if (dernierPcs.isNotEmpty()) majPcs(dernierPcs)
+        a.message("Signal de réveil envoyé à $nom : attends environ une minute.")
+        thread {
+            val ip = PcDistant.hoteDe(p.base)
+            PcDistant.reveiller(a, macs, ip)
+            val fin = System.currentTimeMillis() + 150_000
+            var vu = false
+            while (!vu && System.currentTimeMillis() < fin) {
+                try { Thread.sleep(4000) } catch (e: InterruptedException) { }
+                val t = Reseau.lire(p.base + "/ping", 1500)
+                vu = t != null && t.contains("passerelle-maison")
+                if (!vu) PcDistant.reveiller(a, macs, ip)
+            }
+            a.ui.post {
+                if (!vu) { reveil.remove(slot); a.message("$nom ne répond pas : vérifie que le réveil par le réseau est activé dans son BIOS et dans Windows.") }
+                if (a.enAccueil()) actualiserEtats(generation)
+            }
         }
     }
 
@@ -604,6 +726,68 @@ class AccueilVisuel(private val a: MainActivity) {
     // ---------- Parler à l'IA ----------
 
     private fun parler() {
-        a.ecouterEssaim(essaim, { statutIa.text = it }) { phrase -> a.traiterPhrase(phrase) }
+        if (essaim.etat == Essaim.Etat.REPONSE) {
+            a.voix.arreter()
+            essaim.etat = Essaim.Etat.REPOS
+            statutIa.text = "Question ou commande"
+            return
+        }
+        if (essaim.etat == Essaim.Etat.REFLEXION || essaim.etat == Essaim.Etat.RECHERCHE) return
+        a.ecouterEssaim(essaim, { statutIa.text = it }) { phrase -> traiter(phrase) }
+    }
+
+    /** Les commandes de la maison passent d'abord ; sinon la question part à l'IA locale du PC. */
+    private fun traiter(phrase: String) {
+        if (a.estCommande(phrase)) { a.traiterPhrase(phrase); return }
+        essaim.etat = Essaim.Etat.REFLEXION
+        statutIa.text = "Je réfléchis…"
+        thread {
+            val base = a.passerelle.trouver()
+            if (base == null) {
+                a.ui.post {
+                    essaim.etat = Essaim.Etat.REPOS
+                    statutIa.text = "Le PC est éteint ou introuvable"
+                    proposerReveil()
+                }
+                return@thread
+            }
+            val rep = IaPc.demander(base, phrase)
+            a.ui.post {
+                if (rep.erreur.isNotEmpty()) {
+                    essaim.etat = Essaim.Etat.REPOS
+                    statutIa.text = rep.erreur
+                    return@post
+                }
+                reponseTxt.text = rep.texte
+                reponseTxt.visibility = View.VISIBLE
+                if (rep.recherche) {
+                    essaim.etat = Essaim.Etat.RECHERCHE
+                    statutIa.text = "Je cherche…"
+                    a.ui.postDelayed({ lire(rep.texte) }, 1500)
+                } else lire(rep.texte)
+            }
+        }
+    }
+
+    private fun lire(texte: String) {
+        essaim.etat = Essaim.Etat.REPONSE
+        statutIa.text = "Je réponds… (touche pour couper)"
+        a.voix.parler(texte, { essaim.pulser() }, {
+            essaim.etat = Essaim.Etat.REPOS
+            statutIa.text = "Question ou commande"
+        })
+    }
+
+    /** Le PC est éteint : proposition de le réveiller. */
+    private fun proposerReveil() {
+        val pc = dernierPcs.firstOrNull { Passerelle.macs.containsKey(it.base) } ?: return
+        val nom = Passerelle.etiquette(pc.nom).substringBefore(" (")
+        val slot = if (pc.nom.uppercase(Locale.ROOT).startsWith("LAPTOP")) "rog" else "fixe"
+        AlertDialog.Builder(a)
+            .setTitle("Le PC est éteint")
+            .setMessage("L'IA tourne sur le PC. Tu veux réveiller $nom ?")
+            .setNegativeButton("Non", null)
+            .setPositiveButton("Réveiller") { _, _ -> allumerPc(pc, nom, slot) }
+            .show()
     }
 }

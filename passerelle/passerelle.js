@@ -9,7 +9,7 @@ const os = require('os');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 
-const VERSION = 4;
+const VERSION = 5;
 const PORT = 8790;
 const DOSSIER = __dirname;
 const FICHIER_REGLAGES = path.join(DOSSIER, 'reglages.json');
@@ -41,7 +41,13 @@ const REGLAGES_DEFAUT = {
     { nom: 'Mes musiques', chemin: path.join(os.homedir(), 'Music', 'musiques') },
     { nom: 'Chansons', chemin: 'D:\\Partage\\chansons' }
   ],
-  moteur: { adresse: '', jeton: '' }
+  moteur: { adresse: '', jeton: '' },
+  // IA locale du PC (Ollama) : modèle vide = le premier modèle installé
+  ia: {
+    modele: '',
+    systeme: 'Tu es l\'assistant vocal de la maison. Réponds toujours en français, en phrases courtes et simples, sans mise en forme (pas de listes, pas de symboles), car ta réponse est lue à voix haute.',
+    recherche_web: false
+  }
 };
 
 function reglages() {
@@ -427,6 +433,107 @@ function transfertEffacer(res, id) {
   json(res, 200, { etat: 'efface' });
 }
 
+// ---------- adresse matérielle (MAC) : sert à réveiller ce PC à distance ----------
+const VIRTUELLES = /virtual|vmware|vbox|hyper-v|vethernet|loopback|bluetooth|tailscale|zerotier|docker|wsl|tunnel|pseudo|vpn/i;
+function adressesMac() {
+  const r = [];
+  const ifs = os.networkInterfaces();
+  for (const nom of Object.keys(ifs)) {
+    if (VIRTUELLES.test(nom)) continue;
+    for (const a of ifs[nom]) {
+      if (a.internal || a.family !== 'IPv4' || !a.mac || a.mac === '00:00:00:00:00:00') continue;
+      if (!adresseLocale(a.address) || /^169\.254\./.test(a.address)) continue;
+      if (!r.includes(a.mac.toUpperCase())) r.push(a.mac.toUpperCase());
+    }
+  }
+  return r;
+}
+
+// ---------- extinction à distance (l'appli demande toujours une confirmation) ----------
+function eteindre(res) {
+  ecrireJournal('extinction demandée');
+  if (process.env.PASSERELLE_FAUX) return json(res, 200, { ok: true, simule: true });
+  const [cmd, args] = process.platform === 'win32' ? ['shutdown.exe', ['/s', '/t', '0']] : ['shutdown', ['-h', 'now']];
+  execFile(cmd, args, { windowsHide: true }, err => {
+    if (err) { ecrireJournal('extinction impossible : ' + err.message); return json(res, 500, { erreur: 'Windows a refusé d\'éteindre le PC' }); }
+    json(res, 200, { ok: true });
+  });
+}
+
+// ---------- IA locale (Ollama sur ce PC) : l'appli pose une question, la réponse est lue à voix haute sur le téléphone ----------
+function ollama(chemin, corps) {
+  return new Promise((ok, ko) => {
+    const donnees = corps ? Buffer.from(JSON.stringify(corps), 'utf8') : null;
+    const r = http.request({
+      host: process.env.OLLAMA_HOTE || '127.0.0.1', port: Number(process.env.OLLAMA_PORT || 11434), path: chemin,
+      method: donnees ? 'POST' : 'GET',
+      headers: donnees ? { 'Content-Type': 'application/json', 'Content-Length': donnees.length } : {}
+    }, rep => {
+      const morceaux = [];
+      rep.on('data', b => morceaux.push(b));
+      rep.on('end', () => {
+        try { ok(JSON.parse(Buffer.concat(morceaux).toString('utf8'))); } catch (e) { ko(new Error('Réponse illisible d\'Ollama')); }
+      });
+    });
+    r.setTimeout(180000, () => r.destroy(new Error('Ollama met trop de temps à répondre')));
+    r.on('error', ko);
+    if (donnees) r.write(donnees);
+    r.end();
+  });
+}
+
+// Recherche gratuite et sans clé (réponse courte de DuckDuckGo), seulement si ia.recherche_web est activé dans reglages.json
+function rechercheWeb(question) {
+  return new Promise(ok => {
+    const r = require('https').get({ host: 'api.duckduckgo.com', path: '/?format=json&no_html=1&skip_disambig=1&q=' + encodeURIComponent(question), headers: { 'User-Agent': 'passerelle-maison' } }, rep => {
+      const m = [];
+      rep.on('data', b => m.push(b));
+      rep.on('end', () => { try { const j = JSON.parse(Buffer.concat(m).toString('utf8')); ok((j.AbstractText || j.Answer || '').toString().trim()); } catch (e) { ok(''); } });
+    });
+    r.setTimeout(6000, () => { r.destroy(); ok(''); });
+    r.on('error', () => ok(''));
+  });
+}
+
+function lireCorps(req, max) {
+  return new Promise((ok, ko) => {
+    const m = [];
+    let n = 0;
+    req.on('data', b => { n += b.length; if (n > max) { ko(new Error('trop gros')); req.destroy(); } else m.push(b); });
+    req.on('end', () => ok(Buffer.concat(m).toString('utf8')));
+    req.on('error', ko);
+  });
+}
+
+async function ia(req, res) {
+  let question = '';
+  try { question = String((JSON.parse(await lireCorps(req, 65536)) || {}).question || '').trim(); } catch (e) { return json(res, 400, { erreur: 'Question illisible' }); }
+  if (!question) return json(res, 400, { erreur: 'Question vide' });
+  const cfg = Object.assign({}, REGLAGES_DEFAUT.ia, reglages().ia || {});
+  try {
+    let modele = cfg.modele;
+    if (!modele) {
+      const t = await ollama('/api/tags');
+      modele = t && t.models && t.models[0] && (t.models[0].name || t.models[0].model);
+      if (!modele) return json(res, 404, { erreur: 'Ollama est lancé mais aucun modèle n\'est installé sur le PC' });
+    }
+    let recherche = false;
+    let contexte = '';
+    if (cfg.recherche_web) {
+      const trouve = await rechercheWeb(question);
+      if (trouve) { recherche = true; contexte = '\nInformation trouvée sur internet (à utiliser si elle est utile) : ' + trouve; }
+    }
+    const rep = await ollama('/api/chat', { model: modele, stream: false, messages: [{ role: 'system', content: cfg.systeme + contexte }, { role: 'user', content: question }] });
+    const texte = rep && rep.message && rep.message.content ? String(rep.message.content).trim() : '';
+    if (!texte) return json(res, 502, { erreur: 'L\'IA n\'a rien répondu' });
+    ecrireJournal('ia (' + modele + ') : ' + question.slice(0, 80));
+    json(res, 200, { ok: true, reponse: texte, modele, recherche });
+  } catch (e) {
+    ecrireJournal('ia : ' + e.message);
+    json(res, 503, { erreur: 'L\'IA du PC ne répond pas (Ollama est-il lancé ?) : ' + e.message });
+  }
+}
+
 const serveur = http.createServer((req, res) => {
   if (!adresseLocale(req.socket.remoteAddress)) { res.writeHead(403); return res.end(); }
   let u;
@@ -435,7 +542,7 @@ const serveur = http.createServer((req, res) => {
   try {
     switch (u.pathname) {
       case '/ping':
-        return json(res, 200, { nom: 'passerelle-maison', version: VERSION, pc: os.hostname() });
+        return json(res, 200, { nom: 'passerelle-maison', version: VERSION, pc: os.hostname(), mac: adressesMac()[0] || '', macs: adressesMac() });
       case '/racines':
         return racines(res, q.get('type')).catch(e => {
           ecrireJournal('racines : ' + e.message);
@@ -451,6 +558,12 @@ const serveur = http.createServer((req, res) => {
         return transfertEtat(res, q.get('id'));
       case '/transfert/effacer':
         return transfertEffacer(res, q.get('id'));
+      case '/ia':
+        if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+        return ia(req, res);
+      case '/eteindre':
+        if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+        return eteindre(res);
       case '/moteur':
         return json(res, 200, reglages().moteur || {});
       default:
