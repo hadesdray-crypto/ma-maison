@@ -574,6 +574,7 @@ class AccueilVisuel(private val a: MainActivity) {
             val nom = if (t.slot == "fixe") "PC fixe" else "ROG"
             when {
                 p == null -> ajouterBouton(t.boutons, "Chercher", true) { chercherPcs() }
+                p.connecte && !p.passerelleOk -> ajouterBouton(t.boutons, "Détails", true) { a.aller("ordinateurs") }
                 p.connecte -> {
                     ajouterBouton(t.boutons, "Écran", true) { ecranPc(p, nom) }
                     ajouterBouton(t.boutons, "Éteindre", false) { eteindrePc(p, nom) }
