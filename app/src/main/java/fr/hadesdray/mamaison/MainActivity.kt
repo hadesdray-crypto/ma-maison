@@ -1558,7 +1558,7 @@ class MainActivity : Activity() {
                 val b = rang.getChildAt(i) as TextView
                 val sel = options[i].first == choisi()
                 b.background = rond(if (sel) cAccent else cCarte, dp(18))
-                b.setTextColor(if (sel) th.texteBouton else cTexte)
+                b.setTextColor(if (sel) (if (Color.luminance(cAccent) > 0.35f) Color.parseColor("#1A1A1A") else Color.WHITE) else cTexte)
             }
         }
         for ((code, lib) in options) {

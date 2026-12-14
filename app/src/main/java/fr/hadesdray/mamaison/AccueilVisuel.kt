@@ -204,7 +204,7 @@ class AccueilVisuel(private val a: MainActivity) {
         // heure, date, météo
         val entete = LinearLayout(a)
         entete.orientation = LinearLayout.HORIZONTAL
-        entete.setPadding(r(30), r(70) + r(im.margeEcran / 5), r(36) + r(im.margeEcran / 2), 0)
+        entete.setPadding(r(30), r(70) + r(im.margeEcran / 5), r(36) + r(maxOf(im.margeEcran / 2, 70)), 0)
         val gauche = LinearLayout(a)
         gauche.orientation = LinearLayout.VERTICAL
         heure = texte("00:00", 132f, th.texte, serif = true)

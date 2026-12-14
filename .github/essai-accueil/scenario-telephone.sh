@@ -25,7 +25,7 @@ adb shell "run-as fr.hadesdray.mamaison cat shared_prefs/maison.xml" > maison-ap
 grep -o 'name="verif_[a-z_]*"' maison-apres.xml > verif-prefs.txt || true
 # --- Contrôle automatique : une vidéo devient illisible, la vérification de chaque jour la signale ---
 adb shell am force-stop fr.hadesdray.mamaison
-chmod 000 "/tmp/pc/films/Film 599.mp4"
+chmod 000 "/tmp/pc/films/Film 001.mp4"
 sed 's/name="verif_derniere" value="[0-9]*"/name="verif_derniere" value="1000"/' maison-apres.xml > maison-vieux.xml
 adb push maison-vieux.xml /data/local/tmp/v116-prefs.xml >/dev/null
 adb shell "run-as fr.hadesdray.mamaison sh -c 'cp /data/local/tmp/v116-prefs.xml shared_prefs/maison.xml'"
