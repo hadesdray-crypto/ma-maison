@@ -263,7 +263,7 @@ class AccueilVisuel(private val a: MainActivity) {
         MiseAJour.disponible(a)?.let { maj ->
             val b = LinearLayout(a)
             b.orientation = LinearLayout.VERTICAL
-            b.setPadding(r(40), r(22), r(40), r(22))
+            b.setPadding(r(52), r(36), r(52), r(36))
             cadre(b, "bandeau", im.margeBandeau)
             b.addView(texte("Mise à jour " + maj.optString("nom") + " disponible", 32f, th.accent, serif = true))
             b.addView(texte("Touche ici pour voir ce qui change", 26f, th.gris))
@@ -354,7 +354,8 @@ class AccueilVisuel(private val a: MainActivity) {
         c.addView(sep, ls)
         val bas = LinearLayout(a)
         bas.orientation = LinearLayout.HORIZONTAL
-        bas.setPadding(r(50), 0, r(50), 0)
+        bas.setPadding(r(34), r(22), r(34), r(22))
+        cadre(bas, "bandeau", im.margeBandeau)
         val actions = listOf(
             Triple("reglages", "Réglages", "reglages"), Triple("mises_a_jour", "Mises à jour", "majs"),
             Triple("recherche", "Recherche", "recherche"), Triple("menu", "Tout", "tout"), Triple("signaler", "Signaler", "signaler")
@@ -370,15 +371,17 @@ class AccueilVisuel(private val a: MainActivity) {
             ouvrableAvec(col2, lib) { a.aller(id) }
             bas.addView(col2, lp(0, -2, 1f))
         }
-        c.addView(bas, lp(-1, -2))
+        val lpbas = lp(-1, -2)
+        lpbas.topMargin = r(14)
+        c.addView(bas, lpbas)
     }
 
     private fun tuileCarree(id: String, titre: String, info: String): LinearLayout {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
         t.gravity = Gravity.CENTER_HORIZONTAL
-        t.setPadding(r(24), r(30), r(24), r(26))
-        t.minimumHeight = r(280)
+        t.setPadding(r(24), r(34), r(24), r(46))
+        t.minimumHeight = r(300)
         cadre(t, "tuile_moyenne", im.margeTuile)
         t.addView(icone(id, 126))
         val n = texte(titre, 38f, th.texte, serif = true)
@@ -440,6 +443,7 @@ class AccueilVisuel(private val a: MainActivity) {
             meteoHaut.visibility = View.GONE
             meteoVentLigne.visibility = View.GONE
             meteoAucune.visibility = View.VISIBLE
+            meteoAucune.text = if (Meteo.position(a) == null) "Météo : toucher pour choisir ta ville" else "Météo…"
         } else {
             meteoHaut.visibility = View.VISIBLE
             meteoVentLigne.visibility = View.VISIBLE

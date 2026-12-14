@@ -1,9 +1,14 @@
 {
-  "code": 20,
-  "nom": "1.15.1",
+  "code": 21,
+  "nom": "1.16.0",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Flèche retour : à l'accueil, l'appli propose de quitter."
+    "Nouvel écran d'accueil : heure et date en grand, météo (température, ciel, vent avec sa direction, température de la maison), tuiles ornées.",
+    "Trois nouveaux styles avec images dans Réglages > Apparence : Nuit prestige (par défaut), Armure de titane et Vaisseau vivant. Le visuel « Nuit » d'origine reste disponible.",
+    "Un bandeau de voyants montre d'un coup d'œil ce qui est connecté (PC, disques, télé, Dyson, prises) ; ils se rafraîchissent tout seuls toutes les 30 secondes.",
+    "Encadré « Parler à l'IA » avec une petite entité animée (essaim de particules) qui réagit à ta voix.",
+    "Grande tuile Films et séries avec « Reprendre » la dernière vidéo.",
+    "Météo : la position du téléphone est demandée une seule fois ; sinon choisis ta ville dans Réglages."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"
