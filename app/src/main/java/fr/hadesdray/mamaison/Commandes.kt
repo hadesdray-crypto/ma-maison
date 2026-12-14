@@ -38,7 +38,29 @@ object Reprises {
     fun ecrire(c: Context, lien: String, pos: Long, duree: Long) {
         if (!lien.startsWith("http") || duree <= 0) return
         val k = cle(lien)
-        if (pos < 15_000 || pos > duree - 45_000) prefs(c).edit().remove(k).apply() else prefs(c).edit().putLong(k, pos).apply()
+        val e = prefs(c).edit()
+        val reprise = !(pos < 15_000 || pos > duree - 45_000)
+        if (reprise) e.putLong(k, pos) else e.remove(k)
+        // la vidéo qu'on regardait en dernier, pour le bouton « Reprendre » de l'accueil
+        if (prefs(c).getString("dernier_lien", "") == lien) e.putLong("dernier_pos", if (reprise) pos else 0L)
+        e.apply()
+    }
+
+    /** Note la vidéo qui vient d'être ouverte (nom affiché sur l'accueil). */
+    fun noter(c: Context, lien: String, nom: String) {
+        if (!lien.startsWith("http")) return
+        prefs(c).edit().putString("dernier_lien", lien).putString("dernier_nom", nom).putLong("dernier_pos", lire(c, lien)).apply()
+    }
+
+    class Derniere(val lien: String, val nom: String, val pos: Long)
+
+    /** Dernière vidéo commencée et pas finie (null s'il n'y en a pas). */
+    fun derniere(c: Context): Derniere? {
+        val p = prefs(c)
+        val lien = p.getString("dernier_lien", "") ?: ""
+        val pos = p.getLong("dernier_pos", 0L)
+        if (lien.isEmpty() || pos <= 0L || !actif(c)) return null
+        return Derniere(lien, p.getString("dernier_nom", "") ?: "", pos)
     }
 }
 

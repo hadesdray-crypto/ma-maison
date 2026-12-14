@@ -66,7 +66,7 @@ class MainActivity : Activity() {
     }
 
     // Couleurs : celles du thème choisi dans Réglages > Apparence (« Nuit », le visuel d'origine, par défaut)
-    private val th: Theme get() = Theme.choisi(prefs)
+    internal val th: Theme get() = Theme.choisi(prefs)
     private val cFond get() = th.fond
     private val cCarte get() = th.carte
     private val cCarteHaute get() = th.carteHaute
@@ -78,23 +78,23 @@ class MainActivity : Activity() {
     private val cVert get() = if (th.clair) Color.parseColor("#1E8E4E") else Color.parseColor("#6FCF97")
     private val cRouge get() = if (th.clair) Color.parseColor("#C62828") else Color.parseColor("#EB5757")
 
-    private val ui = Handler(Looper.getMainLooper())
+    internal val ui = Handler(Looper.getMainLooper())
     private val pile = ArrayList<() -> Unit>()
     private var ecranActuel = "Accueil"
-    private lateinit var passerelle: Passerelle
+    internal lateinit var passerelle: Passerelle
     private lateinit var moteur: Moteur
     private lateinit var smartLife: SmartLife
-    private lateinit var dyson: Dyson
+    internal lateinit var dyson: Dyson
     private lateinit var diffusion: Diffusion
     private lateinit var miseAJour: MiseAJour
-    private lateinit var reseau: ReseauMaison
+    internal lateinit var reseau: ReseauMaison
     private lateinit var partages: Partages
     private lateinit var retro: Retro
     private lateinit var connexion: Connexion
     @Volatile private var dernierScan: List<AppareilReseau>? = null
-    private val prefs by lazy { getSharedPreferences("maison", Context.MODE_PRIVATE) }
-    private var minuteur: Runnable? = null
-    private var appareilsCache: List<Appareil>? = null
+    internal val prefs by lazy { getSharedPreferences("maison", Context.MODE_PRIVATE) }
+    internal var minuteur: Runnable? = null
+    internal var appareilsCache: List<Appareil>? = null
 
     // Sens du changement de page : 1 = on avance, -1 = on revient, 0 = on reste sur place (pas d'animation)
     private var sens = 0
@@ -137,6 +137,8 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         hote = FrameLayout(this)
+        // Android 15 : l'appli passe sous les barres du système, on laisse la place aux barres
+        if (Build.VERSION.SDK_INT >= 35) hote.fitsSystemWindows = true
         super.setContentView(hote)
         appliquerBarres()
         passerelle = Passerelle(this)
@@ -224,7 +226,11 @@ class MainActivity : Activity() {
         }
     }
 
+    private var ticClassique: Runnable? = null
+
     private fun arreterMinuteur() {
+        ticClassique?.let { ui.removeCallbacks(it) }
+        ticClassique = null
         minuteur?.let { ui.removeCallbacks(it) }
         minuteur = null
     }
@@ -233,6 +239,8 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        essaimActif?.etat = Essaim.Etat.REPOS
+        try { ecoute.arreter() } catch (e: Throwable) { }
         ui.removeCallbacks(tictacSalon)
         relancer = minuteur != null
         arreterMinuteur()
@@ -309,8 +317,11 @@ class MainActivity : Activity() {
     private fun demanderAccesUneFois() {
         if (prefs.getBoolean("acces_demandes", false)) return
         prefs.edit().putBoolean("acces_demandes", true).apply()
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        // micro (voix) et position (météo) : demandés une seule fois, ensemble
+        if (Build.VERSION.SDK_INT >= 23) {
+            val manque = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_COARSE_LOCATION)
+                .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            if (manque.isNotEmpty()) requestPermissions(manque.toTypedArray(), 1)
         }
     }
 
@@ -386,7 +397,7 @@ class MainActivity : Activity() {
     }
 
     /** Petit retour visuel : l'élément s'enfonce légèrement sous le doigt. */
-    private fun effetAppui(v: View) {
+    internal fun effetAppui(v: View) {
         v.setOnTouchListener { vue, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> vue.animate().scaleX(0.96f).scaleY(0.96f).alpha(0.85f).setDuration(70).start()
@@ -552,7 +563,7 @@ class MainActivity : Activity() {
         return l
     }
 
-    private fun message(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+    internal fun message(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
     /** Fait le travail hors de l'écran, puis revient afficher si on est toujours sur la même page. */
     private fun <T> enFond(travail: () -> T, ensuite: (T) -> Unit) {
@@ -564,9 +575,103 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------- aides du nouvel accueil ----------
+
+    /** Ouvre une page depuis l'accueil à images. */
+    internal fun aller(id: String) {
+        when (id) {
+            "videos" -> ouvrir("Vidéos", { medias("videos", "Vidéos") })
+            "musique" -> ouvrir("Musique", { medias("musique", "Musique") })
+            "photos" -> ouvrir("Photos", { medias("photos", "Photos") })
+            "jeux" -> ouvrir("Jeux", { jeux() })
+            "tele" -> ouvrir("Télé", { teleEnceintes() })
+            "dyson" -> ouvrir("Dyson", { dysonAccueil() })
+            "prises" -> ouvrir("Prises", { appareilsDe("Prises", setOf("switch"), "prise") })
+            "domotique" -> ouvrir("Domotique", { pageDomotique() })
+            "majs" -> ouvrir("Mises à jour", { pageMiseAJour() })
+            "reglages" -> ouvrir("Réglages", { reglages() })
+            "recherche" -> ouvrir("Toutes les vidéos", { toutesVideos() })
+            "tout" -> ouvrir("Toutes les fonctions", { accueilClassique(true) })
+            "ordinateurs" -> ouvrir("Réseau", { ecranReseau() })
+            "signaler" -> signaler()
+        }
+    }
+
+    private fun pageDomotique() {
+        val c = page("Domotique", "Tous les appareils de la maison")
+        val ids = setOf("lumieres", "prises", "volets", "cameras", "capteurs", "conso", "ambiances", "plannings", "tele", "dyson", "smartlife", "googlehome", "ajouter")
+        mosaique(c, cases().filter { it.id in ids })
+    }
+
+    internal fun infoJeux(): String = if (manettesBranchees().isNotEmpty()) "Manette connectée" else "Streaming et rétro"
+
+    internal fun reprendre(lien: String, nom: String) { lire(arrayOf(lien), arrayOf(nom), 0, false) }
+
+    internal fun moteurOuSmartLifePret(): Boolean = moteur.pret || smartLife.pret
+
+    /** Température de la maison, si un capteur de température existe dans la domotique (ex. « 19 °C »). */
+    internal fun temperatureMaison(): String? {
+        val t = appareilsCache?.firstOrNull { it.genre == "temperature" && it.etat.toDoubleOrNull() != null } ?: return null
+        return t.etat + " " + (if (t.unite.isNotEmpty()) t.unite else "°C")
+    }
+
+    internal fun choisirVilleMeteo(apres: () -> Unit) {
+        saisir("Ville pour la météo", prefs.getString("meteo_ville", "") ?: "") { nom ->
+            if (nom.isBlank()) return@saisir
+            thread {
+                val v = Meteo.choisirVille(this, nom)
+                ui.post {
+                    message(if (v == null) "Ville introuvable (internet ?)." else "Météo de $v")
+                    if (!isFinishing) apres()
+                }
+            }
+        }
+    }
+
+    // L'écoute de la voix : l'essaim gonfle avec le volume réel du micro
+    private val ecoute by lazy { Ecoute(this) }
+    private var essaimActif: Essaim? = null
+
+    internal fun ecouterEssaim(es: Essaim, statut: (String) -> Unit, suite: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+            statut("Autorise le micro, puis touche de nouveau")
+            return
+        }
+        if (es.etat == Essaim.Etat.ECOUTE) {
+            ecoute.arreter()
+            es.etat = Essaim.Etat.REPOS
+            statut("Question ou commande")
+            return
+        }
+        if (!ecoute.disponible()) { message("La reconnaissance de la voix n'est pas disponible sur cet appareil."); ecouter(); return }
+        es.etat = Essaim.Etat.ECOUTE
+        essaimActif = es
+        statut("Je t'écoute…")
+        ecoute.demarrer({ v -> es.volume = v }, { t ->
+            es.etat = Essaim.Etat.REPOS
+            statut("« $t »")
+            suite(t)
+        }, { e ->
+            es.etat = Essaim.Etat.REPOS
+            statut(when (e) { 7, 6 -> "Je n'ai rien entendu : touche et parle"; 9 -> "Micro non autorisé"; else -> "La voix n'a pas marché : réessaie" })
+        })
+    }
+
+    internal fun traiterPhrase(phrase: String) { executerPhrase(phrase) }
+
     // ---------- accueil ----------
 
+    private val accueilVisuel by lazy { AccueilVisuel(this) }
+
+    internal fun enAccueil(): Boolean = !isFinishing && ecranActuel == "Accueil" && pile.size == 1
+
+    /** Accueil : le nouveau (thèmes à images) ou le classique (thèmes sans images). */
     private fun accueil() {
+        if (th.images != null) accueilVisuel.afficher() else accueilClassique(false)
+    }
+
+    private fun accueilClassique(sousPage: Boolean) {
         val c = page("Ma Maison")
         if (modeTablette) {
             val h = TextView(this)
@@ -609,39 +714,56 @@ class MainActivity : Activity() {
         if (Tv.isTv(this)) premiere?.let { v -> v.post { v.requestFocus() } }
         texte(c, "Appui long sur une tuile : changer sa taille ou sa place.", 12f)
 
-        enFond({
-            val p = passerelle.trouver()
-            if (!moteur.pret) moteur.recupererDepuisPasserelle(p)
-            Pair(p, appareilsMaison())
-        }) { (p, l) ->
-            val parties = ArrayList<String>()
-            parties.add(if (p != null) "PC de la maison : connecté" else "PC de la maison : introuvable (allumé ? même Wi-Fi ?)")
-            parties.add(
-                when {
-                    !moteur.pret && !smartLife.pret -> "Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)"
-                    l == null -> "Appareils de la maison : pas de réponse" + (if (smartLife.erreur.isNotEmpty()) " — " + smartLife.erreur else "")
-                    else -> "Appareils de la maison : ${l.size} reliés"
+        fun actualiser() {
+            enFond({
+                val p = passerelle.trouver()
+                if (!moteur.pret) moteur.recupererDepuisPasserelle(p)
+                Pair(p, appareilsMaison())
+            }) { (p, l) ->
+                val parties = ArrayList<String>()
+                parties.add(if (p != null) "PC de la maison : connecté" else "PC de la maison : introuvable (allumé ? même Wi-Fi ?)")
+                parties.add(
+                    when {
+                        !moteur.pret && !smartLife.pret -> "Appareils de la maison : pas encore reliés (va dans « Ajouter un appareil »)"
+                        l == null -> "Appareils de la maison : pas de réponse" + (if (smartLife.erreur.isNotEmpty()) " — " + smartLife.erreur else "")
+                        else -> "Appareils de la maison : ${l.size} reliés"
+                    }
+                )
+                val pcs = reseau.connus().filter { it.genre == "pc" }
+                if (pcs.isNotEmpty()) parties.add("Ordinateurs : vérification…")
+                val temp = l?.firstOrNull { it.genre == "temperature" && it.etat.toDoubleOrNull() != null }
+                if (temp != null) parties.add("Température : ${temp.etat} ${temp.unite}")
+                resume.text = parties.joinToString("\n")
+                resume.setTextColor(if (p != null) cVert else cGris)
+                etatPc = if (p != null) 1 else 0
+                etatAppareils = if (l != null) 1 else 0
+                majVoyants()
+                // Chaque ordinateur déjà vu sur le Wi-Fi : allumé ou éteint
+                if (pcs.isNotEmpty()) enFond({ pcs.map { it.nom to reseau.repond(it) } }) { etats ->
+                    val ligne = "Ordinateurs : " + etats.joinToString(" · ") { (n, ok) -> "$n " + (if (ok) "allumé" else "éteint") }
+                    resume.text = resume.text.toString().replace("Ordinateurs : vérification…", ligne)
                 }
-            )
-            val pcs = reseau.connus().filter { it.genre == "pc" }
-            if (pcs.isNotEmpty()) parties.add("Ordinateurs : vérification…")
-            val temp = l?.firstOrNull { it.genre == "temperature" && it.etat.toDoubleOrNull() != null }
-            if (temp != null) parties.add("Température : ${temp.etat} ${temp.unite}")
-            resume.text = parties.joinToString("\n")
-            resume.setTextColor(if (p != null) cVert else cGris)
-            etatPc = if (p != null) 1 else 0
-            etatAppareils = if (l != null) 1 else 0
-            majVoyants()
-            // Chaque ordinateur déjà vu sur le Wi-Fi : allumé ou éteint
-            if (pcs.isNotEmpty()) enFond({ pcs.map { it.nom to reseau.repond(it) } }) { etats ->
-                val ligne = "Ordinateurs : " + etats.joinToString(" · ") { (n, ok) -> "$n " + (if (ok) "allumé" else "éteint") }
-                resume.text = resume.text.toString().replace("Ordinateurs : vérification…", ligne)
+                if (l != null && appareilsCache == null) {
+                    appareilsCache = l
+                    rafraichir()
+                } else if (l != null) appareilsCache = l
             }
-            if (l != null && appareilsCache == null) {
-                appareilsCache = l
-                accueil()
-            } else if (l != null) appareilsCache = l
+
         }
+        actualiser()
+        // Les voyants se rafraîchissent tout seuls, sans recharger la page (toutes les 30 secondes, page visible)
+        ticClassique?.let { ui.removeCallbacks(it) }
+        val ecran = ecranActuel
+        val prof = pile.size
+        val tic = object : Runnable {
+            override fun run() {
+                if (ecranActuel != ecran || pile.size != prof || isFinishing) return
+                actualiser()
+                ui.postDelayed(this, 30000)
+            }
+        }
+        ticClassique = tic
+        ui.postDelayed(tic, 30000)
     }
 
     private fun infoReseau(): String {
@@ -1759,7 +1881,7 @@ class MainActivity : Activity() {
     }
 
     /** Tous les appareils connus : moteur du PC (s'il existe) + Smart Life. Hors du fil de l'écran. */
-    private fun appareilsMaison(): List<Appareil>? {
+    internal fun appareilsMaison(): List<Appareil>? {
         if (!moteur.pret) moteur.recupererDepuisPasserelle(passerelle.trouver())
         val l = ArrayList<Appareil>()
         var unOk = false
@@ -3107,6 +3229,7 @@ class MainActivity : Activity() {
     }
 
     private fun infoMeteo(): String {
+        Meteo.retenue(this)?.let { return it.libelle + " " + it.temperature + " °C · " + it.vent }
         val l = appareilsCache ?: return ""
         val meteo = l.firstOrNull { it.domaine == "weather" }
         if (meteo != null) return meteo.nom + " : " + meteo.etat + (if (meteo.unite.isNotEmpty()) " " + meteo.unite else "")
@@ -3553,6 +3676,9 @@ class MainActivity : Activity() {
         texte(c, "Apparence", 18f, cAccent)
         texte(c, "Thème actuel : " + th.nom, 15f, cTexte)
         bouton(c, "Changer le visuel de Ma Maison") { ouvrir("Apparence", { apparence() }) }
+        texte(c, "Météo", 18f, cAccent)
+        texte(c, "Ville : " + (prefs.getString("meteo_ville", "")?.ifEmpty { null } ?: "position du téléphone (ou à choisir)"), 15f, cTexte)
+        bouton(c, "Choisir la ville de la météo") { choisirVilleMeteo { reglages() } }
         texte(c, "Manettes et appareils Bluetooth", 18f, cAccent)
         bouton(c, "Chercher et connecter une manette ou un appareil") { ouvrir("Bluetooth", { ecranBluetooth() }) }
         texte(c, "Affichage", 18f, cAccent)
@@ -3600,7 +3726,7 @@ class MainActivity : Activity() {
 
     /** Choix du thème : appliqué tout de suite à toute l'appli, et retenu. */
     private fun apparence() {
-        val c = page("Apparence", "Touche un thème : toute l'appli change tout de suite. « Nuit » est le visuel d'origine.")
+        val c = page("Apparence", "Touche un style : toute l'appli change tout de suite. Les trois premiers ont des images ; « Nuit » est le visuel d'origine.")
         val tuiles = Theme.tous.map { t ->
             val actif = t.id == th.id
             val v = LinearLayout(this)
@@ -3802,6 +3928,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, resultats: IntArray) {
         super.onRequestPermissionsResult(code, permissions, resultats)
         if (code == 88) rafraichir()
+        if (code == 1 && enAccueil()) rafraichir()
     }
 
     override fun onDestroy() {
@@ -3809,7 +3936,7 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun saisir(titre: String, valeur: String, ok: (String) -> Unit) {
+    internal fun saisir(titre: String, valeur: String, ok: (String) -> Unit) {
         val e = EditText(this)
         e.setText(valeur)
         e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI

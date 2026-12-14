@@ -295,6 +295,7 @@ class LecteurActivity : Activity() {
     private fun debutVideo(i: Int) {
         if (musique || i == indexReglages || i !in liens.indices) return
         indexReglages = i
+        Reprises.noter(this, liens[i], noms.getOrElse(i) { "" })
         reglages?.nouvelleVideo(liens[i], noms.getOrElse(i) { "" })
     }
 

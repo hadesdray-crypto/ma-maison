@@ -25,6 +25,8 @@ class Passerelle(private val ctx: Context) {
         /** Version de chaque passerelle vue, par adresse. */
         val versions = java.util.concurrent.ConcurrentHashMap<String, Int>()
         private val noms = java.util.concurrent.ConcurrentHashMap<String, String>()
+        /** Adresses matérielles (MAC) de chaque PC, par adresse de passerelle. */
+        val macs = java.util.concurrent.ConcurrentHashMap<String, String>()
         @Volatile private var dernierBalayage = 0L
 
         fun versionDe(base: String): Int = versions[base] ?: 0
@@ -44,6 +46,13 @@ class Passerelle(private val ctx: Context) {
 
     private val prefs = ctx.getSharedPreferences("maison", Context.MODE_PRIVATE)
 
+    init {
+        if (macs.isEmpty()) try {
+            val o = JSONObject(prefs.getString("macs_pc", "{}") ?: "{}")
+            for (k in o.keys()) macs[k] = o.getString(k)
+        } catch (e: Exception) { }
+    }
+
     /** Répond-elle ? Retient son nom de PC et sa version. */
     private fun repond(base: String, delai: Int): Boolean {
         val t = Reseau.lire("$base/ping", delai) ?: return false
@@ -55,6 +64,15 @@ class Passerelle(private val ctx: Context) {
                 versions[base] = v
                 val pc = o.optString("pc", "")
                 if (pc.isNotEmpty()) noms[base] = pc
+                // adresses matérielles de la carte réseau du PC : gardées pour pouvoir le réveiller quand il est éteint
+                val ms = o.optJSONArray("macs")
+                if (ms != null && ms.length() > 0) {
+                    val l = (0 until ms.length()).map { ms.optString(it) }.filter { it.isNotEmpty() }
+                    if (l.isNotEmpty() && macs[base] != l.joinToString(",")) {
+                        macs[base] = l.joinToString(",")
+                        prefs.edit().putString("macs_pc", JSONObject(macs as Map<*, *>).toString()).apply()
+                    }
+                }
                 if (base == adresse || adresse == null) version = v
             }
             bonne

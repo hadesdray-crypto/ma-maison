@@ -46,32 +46,9 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      # Pendant la mise au point : téléphone seulement. Tablette, télé et ancien appareil quand le message du commit contient [complet].
       matrix:
-        include:
-          - nom: telephone
-            api: 31
-            cible: google_apis
-            arch: x86_64
-            profil: pixel_6
-            apk: essai-x86_64.apk
-          - nom: tablette
-            api: 31
-            cible: google_apis
-            arch: x86_64
-            profil: pixel_c
-            apk: essai-x86_64.apk
-          - nom: ancien
-            api: 25
-            cible: google_apis
-            arch: x86_64
-            profil: Nexus 7
-            apk: essai-x86_64.apk
-          - nom: tele
-            api: 31
-            cible: android-tv
-            arch: x86
-            profil: tv_1080p
-            apk: essai-x86.apk
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[{"nom":"telephone","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_6","apk":"essai-x86_64.apk"},{"nom":"tablette","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_c","apk":"essai-x86_64.apk"},{"nom":"ancien","api":25,"cible":"google_apis","arch":"x86_64","profil":"Nexus 7","apk":"essai-x86_64.apk"},{"nom":"tele","api":31,"cible":"android-tv","arch":"x86","profil":"tv_1080p","apk":"essai-x86.apk"}]' || '[{"nom":"telephone","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_6","apk":"essai-x86_64.apk"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
