@@ -37,11 +37,14 @@ py "tapx:Salon" dormir:4 cap:d-piece-salon retour dormir:2 retour dormir:2
 py "tapx:Automatismes" dormir:3 cap:d-automatismes "tap:Nouvel" dormir:2 cap:d-assistant "tap:Je pars" dormir:2 cap:d-alors "tap:M'envoyer" dormir:3 cap:d-enregistre
 py retour dormir:2 "tapx:Alertes" dormir:5 cap:d-alertes retour dormir:2
 py "tapx:Lumières" dormir:5 cap:d-lumieres retour dormir:2 "tapx:Cadres" dormir:5 cap:d-cadres retour dormir:2 retour dormir:2
-py "tapx:Réglages" dormir:3 cap:d-reglages "tapx:Cadres" dormir:1 retour dormir:2
+py "tapx:Réglages" dormir:3 cap:d-reglages bas cap:d-reglages-bas
 # --- Lecteur : icônes du style ---
-py retour dormir:2 "tapx:Vidéos" dormir:3 "tap:Vidéos essai" dormir:3 "tap:Essai japonais" dormir:12
+set -- nuit_prestige "$XML"; prefs "$@"
+adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 20
+py "tapx:Vidéos" dormir:3 "tap:Vidéos essai" dormir:3 "tap:Essai japonais" dormir:12
 adb shell input tap 540 1000; sleep 2
 py cap:d-lecteur
+adb shell input tap 540 1000; sleep 1; py cap:d-lecteur-2
 py retour dormir:2 retour dormir:2
 set -- titane "$XML"; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 20
