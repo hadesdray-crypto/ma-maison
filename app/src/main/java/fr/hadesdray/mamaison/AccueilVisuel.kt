@@ -122,6 +122,12 @@ class AccueilVisuel(private val a: MainActivity) {
         val dyson: Int, val prises: Int?, val domo: String, val tempMaison: String?
     )
     private var dernierDisques: List<String> = emptyList()
+    /** Réduction automatique des tuiles quand l'accueil est trop haut pour l'écran (1 = taille normale). */
+    private var facteur = 1f
+    private var cleFacteur = ""
+    private var essaisAjust = 0
+    /** Épaisseur du cadre des tuiles, en pixels d'écran : le contenu ne doit jamais passer dessus. */
+    private fun epaisseur() = (im.margeTuile * u).toInt() + r(6)
 
     // ---------- page ----------
 
@@ -135,7 +141,9 @@ class AccueilVisuel(private val a: MainActivity) {
         val hPx = dm.heightPixels
         val large = wPx > hPx * 1.2f
         val colonne = if (large) wPx / 2 else wPx
-        u = colonne / 1080f
+        val cle = "$wPx x $hPx ${th.id} ${a.resources.configuration.fontScale}"
+        if (cle != cleFacteur) { cleFacteur = cle; facteur = 1f; essaisAjust = 0 }
+        u = colonne / 1080f * facteur
         tuilesPc.clear()
 
         val racine = FrameLayout(a)
@@ -148,7 +156,7 @@ class AccueilVisuel(private val a: MainActivity) {
         fun colonneVide(g: Int, d: Int): LinearLayout {
             val c = LinearLayout(a)
             c.orientation = LinearLayout.VERTICAL
-            c.setPadding(g, r(50), d, r(150))
+            c.setPadding(g, r(50), d, r(40))
             return c
         }
 
@@ -177,18 +185,31 @@ class AccueilVisuel(private val a: MainActivity) {
         majVoyants(emptyList())
         majFilms(null)
         demarrerTic(gen)
+        // Tout l'accueil doit tenir au-dessus des barres du système : sinon les tuiles sont un peu réduites (jamais coupées)
+        defil.post {
+            if (gen != generation || defil.width <= 0 || defil.height <= 0) return@post
+            val contenu = defil.getChildAt(0) ?: return@post
+            contenu.measure(View.MeasureSpec.makeMeasureSpec(defil.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val besoin = contenu.measuredHeight
+            val dispo = defil.height
+            if (besoin > dispo + r(4) && facteur > 0.66f && essaisAjust < 3) {
+                essaisAjust++
+                facteur = maxOf(0.66f, facteur * dispo / besoin * 0.985f)
+                afficher()
+            }
+        }
     }
 
     private fun construireGauche(c: LinearLayout) {
         // heure, date, météo
         val entete = LinearLayout(a)
         entete.orientation = LinearLayout.HORIZONTAL
-        entete.setPadding(r(30), r(70), r(36), 0)
+        entete.setPadding(r(30), r(70) + r(im.margeEcran / 5), r(36) + r(im.margeEcran / 2), 0)
         val gauche = LinearLayout(a)
         gauche.orientation = LinearLayout.VERTICAL
         heure = texte("00:00", 132f, th.texte, serif = true)
         gauche.addView(heure)
-        date = texte("", 36f, th.gris)
+        date = texte("", 42f, th.texte)
         date.setPadding(r(6), r(10), 0, 0)
         gauche.addView(date)
         entete.addView(gauche, lp(0, -2, 1.05f))
@@ -321,7 +342,7 @@ class AccueilVisuel(private val a: MainActivity) {
         val films = LinearLayout(a)
         films.orientation = LinearLayout.HORIZONTAL
         films.gravity = Gravity.CENTER_VERTICAL
-        films.setPadding(r(44), r(34), r(40), r(34))
+        films.setPadding(maxOf(r(44), epaisseur() + r(14)), maxOf(r(34), epaisseur()), maxOf(r(40), epaisseur() + r(10)), maxOf(r(34), epaisseur()))
         films.minimumHeight = r(280)
         cadre(films, "tuile_grande", im.margeTuile)
         val ic = icone("film", 190)
@@ -374,7 +395,7 @@ class AccueilVisuel(private val a: MainActivity) {
         c.addView(sep, ls)
         val bas = LinearLayout(a)
         bas.orientation = LinearLayout.HORIZONTAL
-        bas.setPadding(r(34), r(22), r(34), r(22))
+        bas.setPadding(maxOf(r(34), (im.margeBandeau * u).toInt() + r(8)), maxOf(r(22), (im.margeBandeau * u).toInt()), maxOf(r(34), (im.margeBandeau * u).toInt() + r(8)), maxOf(r(22), (im.margeBandeau * u).toInt()))
         cadre(bas, "bandeau", im.margeBandeau)
         val actions = listOf(
             Triple("reglages", "Réglages", "reglages"), Triple("mises_a_jour", "Mises à jour", "majs"),
@@ -400,7 +421,7 @@ class AccueilVisuel(private val a: MainActivity) {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
         t.gravity = Gravity.CENTER_HORIZONTAL
-        t.setPadding(r(24), r(34), r(24), r(46))
+        t.setPadding(maxOf(r(24), epaisseur()), maxOf(r(34), epaisseur()), maxOf(r(24), epaisseur()), maxOf(r(46), epaisseur() + r(8)))
         t.minimumHeight = r(300)
         cadre(t, "tuile_moyenne", im.margeTuile)
         t.addView(icone(id, 126))
@@ -420,7 +441,7 @@ class AccueilVisuel(private val a: MainActivity) {
     private fun tuilePc(slot: String): LinearLayout {
         val t = LinearLayout(a)
         t.orientation = LinearLayout.VERTICAL
-        t.setPadding(r(26), r(28), r(22), r(26))
+        t.setPadding(maxOf(r(26), epaisseur()), maxOf(r(28), epaisseur()), maxOf(r(22), epaisseur()), maxOf(r(26), epaisseur() + r(6)))
         t.minimumHeight = r(300)
         cadre(t, "tuile_moyenne", im.margeTuile)
         val haut = LinearLayout(a)
@@ -548,7 +569,7 @@ class AccueilVisuel(private val a: MainActivity) {
             val etat = if (p == null) -1 else if (p.connecte) 1 else -1
             t.voyant.removeAllViews()
             t.voyant.addView(voyant(etat))
-            t.etat.text = if (p == null) "pas encore vu" else if (p.connecte) "connecté" else if (enReveil) "réveil en cours…" else "éteint"
+            t.etat.text = if (p == null) "pas encore vu" else if (p.connecte && !p.passerelleOk) "allumé" else if (p.connecte) "connecté" else if (enReveil) "réveil en cours…" else "éteint"
             t.boutons.removeAllViews()
             val nom = if (t.slot == "fixe") "PC fixe" else "ROG"
             when {
@@ -672,7 +693,7 @@ class AccueilVisuel(private val a: MainActivity) {
         thread {
             val pcs = try { a.passerelle.toutes() } catch (e: Exception) { emptyList() }
             a.ui.post { if (gen == generation && a.enAccueil()) majPcs(pcs) }
-            val base = pcs.firstOrNull { it.connecte }?.base
+            val base = pcs.firstOrNull { it.connecte && it.passerelleOk }?.base
             // disques du PC (un voyant par disque)
             var disques: List<Pair<String, Boolean>>? = null
             if (base != null) {

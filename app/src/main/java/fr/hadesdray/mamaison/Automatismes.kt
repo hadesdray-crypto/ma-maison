@@ -24,7 +24,7 @@ class PiloteMaison(private val ctx: Context) {
     fun appareils(): List<Appareil>? {
         if (!moteur.pret && System.currentTimeMillis() - dernierEssaiMoteur > 300_000) {
             dernierEssaiMoteur = System.currentTimeMillis()
-            try { moteur.recupererDepuisPasserelle(passerelle.rapide().firstOrNull { it.connecte }?.base) } catch (e: Exception) { }
+            try { moteur.recupererDepuisPasserelle(passerelle.rapide().firstOrNull { it.connecte && it.passerelleOk }?.base) } catch (e: Exception) { }
         }
         val l = ArrayList<Appareil>()
         var unOk = false

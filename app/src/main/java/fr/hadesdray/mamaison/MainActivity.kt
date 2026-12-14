@@ -617,7 +617,7 @@ class MainActivity : Activity() {
             "tele" -> ouvrir("Télé", { teleEnceintes() })
             "dyson" -> ouvrir("Dyson", { dysonAccueil() })
             "prises" -> ouvrir("Prises", { appareilsDe("Prises", setOf("switch"), "prise") })
-            "domotique" -> ouvrir("Domotique", { pageDomotique() })
+            "domotique" -> if (moteurOuSmartLifePret()) ouvrir("Domotique", { pageDomotique() }) else ouvrir("Ajouter", { ajouter() })   // « À relier » : directement la mise en relation
             "majs" -> ouvrir("Mises à jour", { pageMiseAJour() })
             "reglages" -> ouvrir("Réglages", { reglages() })
             "recherche" -> ouvrir("Toutes les vidéos", { toutesVideos() })
@@ -727,8 +727,12 @@ class MainActivity : Activity() {
             for (p in l) {
                 val nom = Passerelle.etiquette(p.nom).substringBefore(" (")
                 val slot = if (p.nom.uppercase(Locale.ROOT).startsWith("LAPTOP")) "rog" else "fixe"
-                texte(c, nom + " : " + (if (p.connecte) "connecté" else "éteint"), 19f, if (p.connecte) cVert else cGris)
-                if (p.connecte) {
+                texte(c, nom + " : " + (if (p.connecte && !p.passerelleOk) "allumé (passerelle arrêtée)" else if (p.connecte) "connecté" else "éteint"), 19f, if (p.connecte) cVert else cGris)
+                if (p.connecte && !p.passerelleOk) texte(c, "Ce PC est allumé mais la passerelle Ma Maison n'y répond pas : lance-la sur le PC (ou mets-la à jour) pour voir l'écran, les disques et l'éteindre.", 14f, cTexte)
+                else if (p.connecte && p.version in 1..4) texte(c, "Mise à jour du PC à faire : sa passerelle est en version ${p.version}. Il faut la version 5 pour retenir l'adresse réseau et allumer le PC à distance, et la version 4 pour transférer d'un disque à l'autre. Copie le nouveau fichier passerelle.js sur le PC, puis relance-la.", 14f, cTexte)
+                if (p.connecte && !p.passerelleOk) {
+                    // rien à commander sans passerelle
+                } else if (p.connecte) {
                     bouton(c, "Voir l'écran et commander") { accueilVisuel.ecranPc(p, nom) }
                     bouton(c, "Éteindre ce PC") { accueilVisuel.eteindrePc(p, nom) }
                 } else bouton(c, "Allumer ce PC") { accueilVisuel.allumerPc(p, nom, slot) }
@@ -1059,8 +1063,10 @@ class MainActivity : Activity() {
             val pcOk = pcO.optBoolean("connecte")
             val nomPc = Passerelle.etiquette(pcO.optString("pc"))
             val tab = pcO.optJSONArray("racines") ?: JSONArray()
-            entete(c, nomPc, if (pcOk) 1 else 0, if (pcOk) "connecté" else "non connecté")
-            if (!pcOk) texte(c, "Ce PC ne répond pas : allume-le, puis touche « Vérifier de nouveau ».", 13f)
+            val sansPass = pcO.optBoolean("sansPasserelle")
+            entete(c, nomPc, if (pcOk || sansPass) 1 else 0, if (pcOk) "connecté" else if (sansPass) "allumé" else "non connecté")
+            if (!pcOk && pcO.optBoolean("sansPasserelle")) texte(c, "Ce PC est allumé, mais sa passerelle ne répond pas : lance « Passerelle Ma Maison » sur le PC (ou mets-la à jour), puis touche « Vérifier de nouveau ».", 13f)
+            else if (!pcOk) texte(c, "Ce PC ne répond pas : allume-le, puis touche « Vérifier de nouveau ».", 13f)
             else if (tab.length() == 0) texte(c, "Aucun dossier ni disque trouvé sur ce PC pour cette rubrique.")
             // Regroupement par disque, dans l'ordre d'arrivée
             val groupes = LinkedHashMap<String, ArrayList<JSONObject>>()
@@ -1120,7 +1126,7 @@ class MainActivity : Activity() {
             val res = arrayOfNulls<JSONObject>(liste.size)
             val fils = liste.mapIndexed { i, pc ->
                 thread {
-                    val o = JSONObject().put("base", pc.base).put("pc", pc.nom).put("connecte", false)
+                    val o = JSONObject().put("base", pc.base).put("pc", pc.nom).put("connecte", false).put("sansPasserelle", pc.connecte && !pc.passerelleOk)
                     val tx = if (pc.connecte) Reseau.lire("${pc.base}/racines?type=$type", 25000) else null
                     if (tx != null) {
                         try { o.put("racines", JSONObject(tx).optJSONArray("racines") ?: JSONArray()); o.put("connecte", true) } catch (e: Exception) { }
@@ -1131,7 +1137,7 @@ class MainActivity : Activity() {
             for (f in fils) f.join()
             val a = JSONArray()
             for (o in res) if (o != null) a.put(o)
-            Pair(liste.firstOrNull { it.connecte }?.base, if (liste.isEmpty()) null else JSONObject().put("pcs", a).toString())
+            Pair(liste.firstOrNull { it.connecte && it.passerelleOk }?.base, if (liste.isEmpty()) null else JSONObject().put("pcs", a).toString())
         }) { (p, t) ->
             if (t == null) {
                 c.removeAllViews()
@@ -4250,7 +4256,7 @@ class MainActivity : Activity() {
     }
 
     private fun disquesPc(): List<String> {
-        val base = passerelle.rapide().firstOrNull { it.connecte }?.base
+        val base = passerelle.rapide().firstOrNull { it.connecte && it.passerelleOk }?.base
         if (base == null) return (prefs.getString("disques_connus", "") ?: "").split(",").filter { it.isNotEmpty() }
         val t = Reseau.lire("$base/racines?type=videos", 20000) ?: return emptyList()
         val noms = LinkedHashSet<String>()

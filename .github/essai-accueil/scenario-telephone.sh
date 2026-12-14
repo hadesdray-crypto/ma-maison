@@ -36,5 +36,21 @@ py retour dormir:2 retour dormir:2
 # --- Photos et musique rangées par dossier ---
 py "tapx:Photos" dormir:10 "tap:Images essai" dormir:5 cap:v-photos
 py retour dormir:2 retour dormir:2 "tapx:Musique" dormir:10 "tap:Musique essai" dormir:5 cap:v-musique
+# --- Accueil : écran haut (1080x2340), boutons de navigation, 3 styles : date lisible, boutons dans les cadres, rangée basse visible ---
+adb shell wm size 1080x2340
+adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
+sleep 3
+for st in titane nuit_prestige vivant; do
+  set -- $st "$XML"; prefs "$@"
+  adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 28
+  py cap:a-$st
+done
+# --- PC allumé mais passerelle arrêtée : doit s'afficher « allumé » (le partage Windows répond) ---
+pkill -f passerelle.js || true
+set -- titane "$XML"; prefs "$@"
+adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 40
+py cap:a-sans-passerelle "tap:PC fixe" dormir:10 cap:a-ordinateurs
+py retour dormir:2 "tapx:Domotique" dormir:5 cap:a-domotique
+adb shell wm size reset
 adb shell dumpsys gfxinfo fr.hadesdray.mamaison | head -30 > fluidite.txt
 adb logcat -d | grep -c FATAL > fatal.txt || true

@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
  */
 class Passerelle(private val ctx: Context) {
 
-    class Pc(val base: String, val nom: String, val version: Int, val connecte: Boolean)
+    /** [connecte] : le PC répond (par la passerelle, ou par une autre voie : partage Windows, nom Windows…). [passerelleOk] : sa passerelle répond aussi. */
+    class Pc(val base: String, val nom: String, val version: Int, val connecte: Boolean, val passerelleOk: Boolean = connecte)
 
     companion object {
         const val PORT = 8790
@@ -28,6 +29,9 @@ class Passerelle(private val ctx: Context) {
         /** Adresses matérielles (MAC) de chaque PC, par adresse de passerelle. */
         val macs = java.util.concurrent.ConcurrentHashMap<String, String>()
         @Volatile private var dernierBalayage = 0L
+        @Volatile private var dernierReseau = 0L
+        /** Portes d'un PC Windows allumé : partage de fichiers, bureau à distance, découverte. */
+        private val PORTS_PC = intArrayOf(445, 139, 135, 3389, 5357, 7680)
 
         fun versionDe(base: String): Int = versions[base] ?: 0
 
@@ -79,6 +83,30 @@ class Passerelle(private val ctx: Context) {
         } catch (e: Exception) { false }
     }
 
+    private fun hoteDe(base: String) = base.removePrefix("http://").substringBefore(":")
+
+    private fun ouvert(hote: String, port: Int, delai: Int): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(hote, port), delai); true }
+    } catch (e: Exception) { false }
+
+    /** Le PC répond-il sur une autre porte que celle de la passerelle (partage Windows, bureau à distance…) ? Il est alors allumé. */
+    private fun repondAutrement(hote: String): Boolean {
+        if (hote.isEmpty()) return false
+        val pool = Executors.newFixedThreadPool(PORTS_PC.size)
+        val fin = java.util.concurrent.ExecutorCompletionService<Boolean>(pool)
+        try {
+            for (p in PORTS_PC) fin.submit { ouvert(hote, p, 900) }
+            for (i in PORTS_PC.indices) { if (fin.poll(2, TimeUnit.SECONDS)?.get() == true) return true }
+            return false
+        } catch (e: Exception) { return false } finally { pool.shutdownNow() }
+    }
+
+    private fun memeSlot(a: String, b: String): Boolean {
+        val x = a.uppercase(); val y = b.uppercase()
+        if (x.isEmpty() || y.isEmpty()) return false
+        return x == y || (x.startsWith("DESKTOP") && y.startsWith("DESKTOP")) || (x.startsWith("LAPTOP") && y.startsWith("LAPTOP"))
+    }
+
     private fun retenues(): LinkedHashMap<String, String> {
         val r = LinkedHashMap<String, String>()
         try {
@@ -116,7 +144,7 @@ class Passerelle(private val ctx: Context) {
         for ((b, f) in futurs) vivantes[b] = try { f.get() } catch (e: Exception) { false }
         pool0.shutdown()
         val maintenant = System.currentTimeMillis()
-        val besoinBalayage = forcer || vivantes.values.count { it } < 2 && maintenant - dernierBalayage > 90_000
+        val besoinBalayage = forcer || (vivantes.values.count { it } < 2 && maintenant - dernierBalayage > 45_000)
         if (besoinBalayage) {
             dernierBalayage = maintenant
             val prefixe = prefixeReseau()
@@ -134,17 +162,45 @@ class Passerelle(private val ctx: Context) {
                 for (b in trouvees) { vivantes[b] = true; if (!connues.containsKey(b)) connues[b] = "" }
             }
         }
+        // PC dont la passerelle ne répond pas : on essaie les autres voies (portes Windows, puis nom Windows et balayage du réseau comme la page Réseau)
+        val autres = HashMap<String, String>()   // ancienne adresse -> adresse où le PC répond
+        val mortes = vivantes.filter { !it.value }.keys.toList()
+        if (mortes.isNotEmpty()) {
+            for (b in mortes) if (repondAutrement(hoteDe(b))) autres[b] = b
+            val restes = mortes.filter { it !in autres }
+            if (restes.isNotEmpty()) {
+                val reseau = ReseauMaison(ctx)
+                if (forcer || maintenant - dernierReseau > 600_000) { dernierReseau = maintenant; try { reseau.chercher() } catch (e: Throwable) { } }
+                val hotesVivants = (vivantes.filter { it.value }.keys + autres.values).map { hoteDe(it) }.toSet()
+                val candidats = try { reseau.connus().filter { it.genre == "pc" && it.ip !in hotesVivants && reseau.repond(it) } } catch (e: Throwable) { emptyList() }
+                val pris = HashSet<String>()
+                for (b in restes) {
+                    val nom = noms[b] ?: connues[b] ?: ""
+                    val a = candidats.firstOrNull { it.ip !in pris && memeSlot(nom, it.nom) } ?: continue
+                    pris.add(a.ip)
+                    autres[b] = "http://${a.ip}:$PORT"
+                    if (nom.isEmpty()) noms[autres[b]!!] = a.nom
+                }
+            }
+        }
         val liste = ArrayList<Pc>()
         val aGarder = LinkedHashMap<String, String>()
-        for ((b, _) in vivantes) {
+        for ((b, ok) in vivantes) {
             val nom = noms[b] ?: connues[b] ?: ""
-            aGarder[b] = nom
-            liste.add(Pc(b, nom, versionDe(b), vivantes[b] == true))
+            if (ok) { aGarder[b] = nom; liste.add(Pc(b, nom, versionDe(b), true, true)); continue }
+            val ailleurs = autres[b]
+            if (ailleurs != null) {
+                // il répond sans passerelle : allumé (la passerelle n'est peut-être pas lancée, ou est une ancienne version)
+                // on retient quand même l'adresse retrouvée : le PC a pu changer d'adresse
+                aGarder[ailleurs] = nom
+                if (ailleurs != b) noms[ailleurs] = nom
+                liste.add(Pc(ailleurs, nom, versionDe(b), true, false))
+            } else { aGarder[b] = nom; liste.add(Pc(b, nom, versionDe(b), false, false)) }
         }
         ecrireRetenues(aGarder)
         // connectées d'abord (ordre stable), puis les éteintes
         liste.sortBy { if (it.connecte) 0 else 1 }
-        liste.firstOrNull { it.connecte }?.let { adresse = it.base; version = it.version; prefs.edit().putString("passerelle", it.base).apply() }
+        liste.firstOrNull { it.connecte && it.passerelleOk }?.let { adresse = it.base; version = it.version; prefs.edit().putString("passerelle", it.base).apply() }
         return liste
     }
 
@@ -161,7 +217,8 @@ class Passerelle(private val ctx: Context) {
         val liste = ArrayList<Pc>()
         for ((b, f) in futurs) {
             val ok = try { f.get() } catch (e: Exception) { false }
-            liste.add(Pc(b, noms[b] ?: connues[b] ?: "", versionDe(b), ok))
+            val autrement = !ok && repondAutrement(hoteDe(b))
+            liste.add(Pc(b, noms[b] ?: connues[b] ?: "", versionDe(b), ok || autrement, ok))
         }
         pool.shutdown()
         return liste

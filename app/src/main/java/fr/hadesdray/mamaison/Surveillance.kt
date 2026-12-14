@@ -143,7 +143,7 @@ class Surveillance : Service() {
         Cadres.majTous(this, pcs)
         val p = prefs(this)
         if (p.all.any { it.key.startsWith("alerte|disque:") && it.value == true }) {
-            val base = pcs.firstOrNull { it.connecte }?.base ?: return
+            val base = pcs.firstOrNull { it.connecte && it.passerelleOk }?.base ?: return
             val t = Reseau.lire("$base/racines?type=videos", 20000) ?: return
             val arr = JSONObject(t).optJSONArray("racines") ?: return
             val m = LinkedHashMap<String, Boolean>()
