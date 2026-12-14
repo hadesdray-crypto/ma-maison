@@ -15,7 +15,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /** Pilotage des appareils hors de l'écran (veille, cadres) : mêmes systèmes que l'appli (moteur du PC, Smart Life). */
-class Pilote(private val ctx: Context) {
+class PiloteMaison(private val ctx: Context) {
     val passerelle = Passerelle(ctx)
     val moteur = Moteur(ctx)
     val smartLife = SmartLife(ctx)
@@ -156,7 +156,7 @@ object Autos {
 }
 
 object Actions {
-    fun executer(c: Context, pilote: Pilote, act: JSONObject, connus: List<Appareil>?, titre: String) {
+    fun executer(c: Context, pilote: PiloteMaison, act: JSONObject, connus: List<Appareil>?, titre: String) {
         when (act.optString("t")) {
             "allumer", "eteindre", "ambiance" -> {
                 val id = act.optString("ref")

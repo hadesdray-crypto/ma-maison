@@ -205,7 +205,7 @@ class CadreActions : BroadcastReceiver() {
                     }
                     Cadres.A_AMBIANCE -> {
                         val id = p.getString("cadre_ambiance_id", "") ?: ""
-                        val pilote = Pilote(c)
+                        val pilote = PiloteMaison(c)
                         val a = pilote.appareils()?.firstOrNull { it.id == id }
                         dire(if (a != null && pilote.agir(a, null)) "Ambiance lancée : " + a.nom else "L'ambiance n'a pas répondu.")
                     }

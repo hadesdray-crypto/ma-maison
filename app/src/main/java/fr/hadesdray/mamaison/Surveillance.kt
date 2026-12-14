@@ -60,7 +60,7 @@ class Surveillance : Service() {
     private var absentsWifi = 0
     private val derniereMinute = HashMap<String, Int>()
     private val dernierDeclenchement = HashMap<String, Long>()
-    private lateinit var pilote: Pilote
+    private lateinit var pilote: PiloteMaison
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -80,7 +80,7 @@ class Surveillance : Service() {
         if (!besoin(this)) { stopSelf(); return START_NOT_STICKY }
         if (fil?.isAlive != true) {
             marche = true
-            pilote = Pilote(this)
+            pilote = PiloteMaison(this)
             fil = thread(name = "veille-maison") { boucle() }
         }
         return START_STICKY
