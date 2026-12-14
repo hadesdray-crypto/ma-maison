@@ -2,7 +2,7 @@ name: Fabrication et essai Ma Maison (accueil)
 
 on:
   push:
-    branches: [essai-accueil, essai-accueil-116, publier-transfert, essai-retour]
+    branches: [essai-accueil, essai-accueil-116, essai-accueil-1161, publier-transfert, essai-retour]
 
 permissions:
   contents: write

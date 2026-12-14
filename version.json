@@ -1,14 +1,14 @@
 {
-  "code": 21,
-  "nom": "1.16.0",
+  "code": 22,
+  "nom": "1.16.1",
   "apk": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison.apk",
   "changements": [
-    "Nouvel écran d'accueil : heure et date en grand, météo (température, ciel, vent avec sa direction, température de la maison), tuiles ornées.",
-    "Trois nouveaux styles avec images dans Réglages > Apparence : Nuit prestige (par défaut), Armure de titane et Vaisseau vivant. Le visuel « Nuit » d'origine reste disponible.",
-    "Un bandeau de voyants montre d'un coup d'œil ce qui est connecté (PC, disques, télé, Dyson, prises) ; ils se rafraîchissent tout seuls toutes les 30 secondes.",
-    "Encadré « Parler à l'IA » avec une petite entité animée (essaim de particules) qui réagit à ta voix.",
-    "Grande tuile Films et séries avec « Reprendre » la dernière vidéo.",
-    "Météo : la position du téléphone est demandée une seule fois ; sinon choisis ta ville dans Réglages."
+    "Parler à l'IA : ta question part à l'IA du PC fixe (Ollama) et la réponse est lue à voix haute avec la voix choisie ; les ordres de la maison passent toujours en premier.",
+    "Écran du PC en plein écran avec souris et clavier : toucher = clic, double toucher = double clic, appui long = clic droit, glisser = souris, deux doigts = molette, bouton clavier.",
+    "Allumer un PC à distance (paquet de réveil réseau) avec le voyant qui passe au vert, et l'éteindre avec confirmation.",
+    "Nouvelle page Ordinateurs, réglage de la voix de l'IA (Réglages > Voix de l'IA).",
+    "Les pages intérieures prennent les boutons, tuiles et icônes du style choisi (photos : icônes de rotation, zoom, suivant…).",
+    "Fichiers à mettre à jour sur le PC : passerelle.js et entiti_pc.py."
   ],
   "apk_arm64-v8a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm64.apk",
   "apk_armeabi-v7a": "https://raw.githubusercontent.com/hadesdray-crypto/ma-maison/main/ma-maison-arm32.apk"
