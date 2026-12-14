@@ -7,7 +7,7 @@ adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 22
 py cap:b-accueil
 curl -s http://127.0.0.1:8790/ping > ping.txt
 # --- IA : question écrite (le micro n'existe pas sur l'appareil virtuel), réponse de l'IA locale du PC ---
-adb shell input tap 540 450; sleep 1
+adb shell input tap 820 510; sleep 1
 py cap:b-ia-dialogue "saisir:Quelle est la capitale de la France" "tap:Envoyer" dormir:6 cap:b-ia-reponse
 # --- Éteindre : confirmation, puis la passerelle de l'essai simule l'arrêt ---
 py "tapx:Éteindre" dormir:2 cap:b-eteindre-confirmation "tap:Annuler" dormir:1
