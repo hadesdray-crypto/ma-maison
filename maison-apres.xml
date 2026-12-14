@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="veille_rapide" value="true" />
+    <long name="meteo_vue" value="1797254588199" />
+    <string name="meteo_lat">48.85</string>
+    <string name="meteo_ville">Paris</string>
+    <string name="verif_videos">{&quot;date&quot;:1797254810942,&quot;total&quot;:619,&quot;ok&quot;:619,&quot;nonControlees&quot;:0,&quot;mauvaises&quot;:[],&quot;supports&quot;:[{&quot;cle&quot;:&quot;pc:pc&quot;,&quot;defaut&quot;:&quot;Ce PC&quot;,&quot;connecte&quot;:true,&quot;nb&quot;:619,&quot;ok&quot;:619,&quot;note&quot;:&quot;&quot;},{&quot;cle&quot;:&quot;pc:Z:&quot;,&quot;defaut&quot;:&quot;Disque Z — EMTEC · 1 To&quot;,&quot;connecte&quot;:false,&quot;nb&quot;:0,&quot;ok&quot;:0,&quot;note&quot;:&quot;&quot;}]}</string>
+    <long name="maj_verifiee" value="1797254587425" />
+    <string name="cat_Saison 1">Action</string>
+    <string name="passerelle">http://10.0.2.2:8790</string>
+    <boolean name="youpub_tv_propose" value="true" />
+    <string name="wifi_maison_prefixe">10.0.2</string>
+    <string name="wifi_maison_nom">AndroidWifi</string>
+    <boolean name="acces_demandes" value="true" />
+    <string name="passerelles">[{&quot;base&quot;:&quot;http:\/\/10.0.2.2:8790&quot;,&quot;pc&quot;:&quot;ip-10-0-128-113&quot;}]</string>
+    <string name="passerelle_manuelle">10.0.2.2</string>
+    <string name="macs_pc">{&quot;http:\/\/10.0.2.2:8790&quot;:&quot;02:FF:E9:FB:7A:67&quot;}</string>
+    <string name="meteo_json">{&quot;latitude&quot;:48.853382,&quot;longitude&quot;:2.355208,&quot;generationtime_ms&quot;:0.0890493392944336,&quot;utc_offset_seconds&quot;:3600,&quot;timezone&quot;:&quot;Europe/Paris&quot;,&quot;timezone_abbreviation&quot;:&quot;GMT+1&quot;,&quot;elevation&quot;:46.0,&quot;current_units&quot;:{&quot;time&quot;:&quot;iso8601&quot;,&quot;interval&quot;:&quot;seconds&quot;,&quot;temperature_2m&quot;:&quot;°C&quot;,&quot;weather_code&quot;:&quot;wmo code&quot;,&quot;wind_speed_10m&quot;:&quot;km/h&quot;,&quot;wind_direction_10m&quot;:&quot;°&quot;,&quot;is_day&quot;:&quot;&quot;},&quot;current&quot;:{&quot;time&quot;:&quot;2026-12-14T14:15&quot;,&quot;interval&quot;:900,&quot;temperature_2m&quot;:11.4,&quot;weather_code&quot;:2,&quot;wind_speed_10m&quot;:8.9,&quot;wind_direction_10m&quot;:227,&quot;is_day&quot;:1}}</string>
+    <string name="supports_vus">{&quot;pc:pc&quot;:&quot;Ce PC&quot;,&quot;pc:Z:&quot;:&quot;Disque Z — EMTEC · 1 To&quot;}</string>
+    <string name="age_Dessins animés">12</string>
+    <string name="theme">nuit_prestige</string>
+    <long name="verif_derniere" value="1797254810942" />
+    <string name="meteo_lon">2.35</string>
+</map>
