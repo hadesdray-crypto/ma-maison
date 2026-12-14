@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="passerelle_manuelle">10.0.2.2</string>
+    <string name="theme">nuit_prestige</string>
+    <string name="meteo_lat">48.85</string>
+    <string name="meteo_lon">2.35</string>
+    <string name="meteo_ville">Paris</string>
+    <boolean name="acces_demandes" value="true" />
+    <boolean name="youpub_tv_propose" value="true" />
+    <string name="moteur_adresse">http://10.0.2.2:8123</string>
+    <string name="moteur_jeton">essai</string>
+</map>
