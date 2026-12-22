@@ -1,0 +1,244 @@
+
+Welcome to Gradle 8.10.2!
+
+Here are the highlights of this release:
+ - Support for Java 23
+ - Faster configuration cache
+ - Better configuration cache reports
+
+For more details see https://docs.gradle.org/8.10.2/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:compressDebugAssets
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugNativeLibs
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :entiti:preBuild UP-TO-DATE
+> Task :entiti:preDebugBuild UP-TO-DATE
+> Task :entiti:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :entiti:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :entiti:generateDebugResValues
+> Task :entiti:mapDebugSourceSetPaths
+> Task :entiti:generateDebugResources
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libc++_shared.so, libvlc.so, libvlcjni.so.
+
+> Task :entiti:checkDebugAarMetadata
+> Task :entiti:packageDebugResources
+> Task :entiti:createDebugCompatibleScreenManifests
+> Task :entiti:extractDeepLinksDebug
+> Task :entiti:parseDebugLocalResources
+> Task :entiti:mergeDebugResources
+> Task :entiti:processDebugMainManifest
+> Task :entiti:processDebugManifest
+> Task :entiti:javaPreCompileDebug
+> Task :entiti:mergeDebugShaders
+> Task :entiti:compileDebugShaders NO-SOURCE
+> Task :entiti:generateDebugAssets UP-TO-DATE
+> Task :entiti:mergeDebugAssets
+> Task :entiti:processDebugManifestForPackage
+> Task :entiti:compressDebugAssets
+> Task :entiti:processDebugResources
+> Task :entiti:desugarDebugFileDependencies
+> Task :entiti:checkDebugDuplicateClasses
+> Task :entiti:mergeDebugJniLibFolders
+> Task :app:compileDebugKotlin
+> Task :entiti:compileDebugKotlin
+> Task :entiti:mergeExtDexDebug
+> Task :entiti:mergeLibDexDebug
+> Task :entiti:mergeDebugNativeLibs NO-SOURCE
+> Task :entiti:stripDebugDebugSymbols NO-SOURCE
+> Task :entiti:validateSigningDebug
+> Task :entiti:writeDebugAppMetadata
+> Task :entiti:writeDebugSigningConfigVersions
+
+> Task :entiti:compileDebugKotlin
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/AppliLecteur.kt:47:84 'static field INFO_OUTPUT_BUFFERS_CHANGED: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MainActivity.kt:68:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MainActivity.kt:69:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MainActivity.kt:133:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Please add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/Mur.kt:718:23 Condition is always 'true'.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:7:8 'class DefaultLoadControl : Any, LoadControl' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:8:8 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:9:8 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:10:8 'class PlaybackParameters : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:11:8 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:12:8 'class VideoSize : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:19:20 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:36:51 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:44:22 'class DefaultLoadControl : Any, LoadControl' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:45:23 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:50:48 'class VideoSize : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:57:43 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:62:29 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:63:35 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:68:78 'class RtspMediaSource : BaseMediaSource' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:68:151 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:69:37 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:88:74 'constructor(p0: Float): PlaybackParameters' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:98:32 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:102:36 'constructor(p0: Float): PlaybackParameters' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurLecteur.kt:104:36 'constructor(p0: Float): PlaybackParameters' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurReseau.kt:69:24 'val dhcpInfo: DhcpInfo!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurVue.kt:399:28 'fun clipRect(p0: RectF, p1: Region.Op): Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurVue.kt:400:29 'fun clipRect(p0: RectF, p1: Region.Op): Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurVue.kt:406:71 'fun clipRect(p0: RectF, p1: Region.Op): Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurVue.kt:408:73 'fun clipRect(p0: RectF, p1: Region.Op): Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/MurVue.kt:654:29 'fun clipRect(p0: RectF, p1: Region.Op): Boolean' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/ReglagesActivity.kt:53:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/ReglagesActivity.kt:54:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/Reunion.kt:360:15 'fun resolveService(p0: NsdServiceInfo!, p1: NsdManager.ResolveListener!): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/entiti/src/main/java/fr/hadesdray/entiti/Reunion.kt:363:31 'var host: InetAddress!' is deprecated. Deprecated in Java.
+
+> Task :entiti:compileDebugJavaWithJavac NO-SOURCE
+> Task :entiti:dexBuilderDebug
+> Task :entiti:mergeDebugGlobalSynthetics
+> Task :entiti:processDebugJavaRes
+> Task :entiti:mergeProjectDexDebug
+> Task :entiti:mergeDebugJavaResource
+> Task :entiti:packageDebug
+> Task :entiti:createDebugApkListingFileRedirect
+> Task :entiti:assembleDebug
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/AiguillageAccueil.kt:68:13 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/AiguillageAccueil.kt:77:9 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/Automatismes.kt:56:24 'val ipAddress: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/Connexion.kt:90:46 'static field TYPE_ETHERNET: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/Connexion.kt:91:48 'static field TYPE_WIFI: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:18:8 'class AspectRatioFrameLayout : FrameLayout' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:19:8 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:20:8 'class DefaultLoadControl : Any, LoadControl' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:21:8 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:22:8 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:23:8 'class MediaMetadata : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:24:8 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:25:8 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:26:8 'class Tracks : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:27:8 'class CueGroup : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:28:8 'class TrackSelectionOverride : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:29:8 'class StyledPlayerView : FrameLayout, AdViewProvider' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:38:26 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:40:22 'class StyledPlayerView : FrameLayout, AdViewProvider' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:65:32 'class StyledPlayerView : FrameLayout, AdViewProvider' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:85:17 'constructor(p0: Context): StyledPlayerView' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:147:47 'class StyledPlayerView : FrameLayout, AdViewProvider' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:155:26 'var systemUiVisibility: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:155:52 'static field SYSTEM_UI_FLAG_LAYOUT_STABLE: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:171:23 'class DefaultLoadControl : Any, LoadControl' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:174:17 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:180:43 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:185:17 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:186:39 'class MediaMetadata : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:190:54 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:202:50 'class Tracks : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:205:49 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:205:96 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:206:51 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:206:98 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:212:43 'class CueGroup : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:222:29 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:228:47 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:231:21 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:232:21 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:233:21 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:234:21 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:275:32 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:277:36 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:280:37 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:281:50 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:330:29 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:339:58 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:344:31 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:358:37 'constructor(p0: TrackGroup, p1: Int): TrackSelectionOverride' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:361:63 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:367:40 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:370:40 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:371:38 'constructor(p0: TrackGroup, p1: Int): TrackSelectionOverride' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:377:72 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:388:18 'class AspectRatioFrameLayout : FrameLayout' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:389:18 'class AspectRatioFrameLayout : FrameLayout' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/LecteurActivity.kt:390:21 'class AspectRatioFrameLayout : FrameLayout' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:306:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:307:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:312:31 'static field SYSTEM_UI_FLAG_LIGHT_STATUS_BAR: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:313:64 'static field SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:357:41 'fun onBackPressed(): Unit' is deprecated. Flèche retour d'Android.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:2843:87 'fun onBackPressed(): Unit' is deprecated. Flèche retour d'Android.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:3424:77 'fun onBackPressed(): Unit' is deprecated. Flèche retour d'Android.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:3441:17 'fun onBackPressed(): Unit' is deprecated. Flèche retour d'Android.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:3457:17 'fun onBackPressed(): Unit' is deprecated. Flèche retour d'Android.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MainActivity.kt:3484:76 'fun onBackPressed(): Unit' is deprecated. Flèche retour d'Android.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:18:8 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:19:8 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:20:8 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:21:8 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:22:8 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:23:8 'class AudioAttributes : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:61:26 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:73:43 'class MediaItem : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:93:67 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:95:36 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:100:29 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:102:17 'interface ExoPlayer : Any, Player' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:104:33 'class AudioAttributes : Any, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:104:68 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:104:98 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:106:26 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:121:43 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:122:59 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:122:92 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:122:128 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:125:47 'class PlaybackException : Exception, Bundleable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:146:54 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:146:95 'interface Player : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/MusiqueService.kt:151:75 'class C : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/PcMaison.kt:128:16 'var statusBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/PcMaison.kt:129:16 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/SmartLife.kt:183:28 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/SmartLife.kt:185:68 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+w: file:///home/runner/work/ma-maison/ma-maison/app/src/main/java/fr/hadesdray/mamaison/SmartLife.kt:186:69 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'kotlin.Any?'.
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797937211841.json
+
+BUILD SUCCESSFUL in 3m 17s
+68 actionable tasks: 68 executed

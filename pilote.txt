@@ -1,0 +1,32 @@
+INTROUVABLE : Wait
+toucher Wait False
+v116-prefs.xml: 1 file pushed, 0 skipped. 4.0 MB/s (414 bytes in 0.000s)
+toucher exact Musique True
+capture m-noms ['Retour', 'Musique', 'Mes chansons : 7, gardées sur cet appareil', 'Tout écouter', 'Écouter au hasard', 'Prends-toi une claque - acoustique et reggae', '1 chanson', 'Rap', '2 chansons', 'Prends-toi une claque - mélanges et essais', '1 chanson', 'Père Noël robot', '1 chanson', 'La bourse à Rothschild (Je suis chill)', '1 chanson', 'Musiques sans paroles', '1 chanson', 'Ajouter et chercher', 'Ajouter des chansons (fichier .zip ou audio)', 'Récupérer mes chansons depuis le PC']
+capture m-noms-bas ['Retour', 'Musique', 'Mes chansons : 7, gardées sur cet appareil', 'Écouter au hasard', 'Prends-toi une claque - acoustique et reggae', '1 chanson', 'Rap', '2 chansons', 'Prends-toi une claque - mélanges et essais', '1 chanson', 'Père Noël robot', '1 chanson', 'La bourse à Rothschild (Je suis chill)', '1 chanson', 'Musiques sans paroles', '1 chanson', 'Ajouter et chercher', 'Ajouter des chansons (fichier .zip ou audio)', 'Récupérer mes chansons depuis le PC', 'Musiques des PC, des disques et du réseau']
+toucher exact Rap True
+toucher exact Titre un True
+== chanson 1
+      state=PlaybackState {state=PLAYING(3), position=0, buffered position=0, speed=1.0, updated=162945, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre un, Rap, null
+== écran éteint : doit être passé à Titre deux
+      state=PlaybackState {state=PLAYING(3), position=14, buffered position=0, speed=1.0, updated=188187, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre deux, Rap, null
+== bouton précédent
+      state=PlaybackState {state=PLAYING(3), position=0, buffered position=0, speed=1.0, updated=191768, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre deux, Rap, null
+== bouton pause
+      state=PlaybackState {state=PAUSED(2), position=1913, buffered position=0, speed=1.0, updated=193786, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre deux, Rap, null
+== bouton lecture
+      state=PlaybackState {state=PLAYING(3), position=1922, buffered position=0, speed=1.0, updated=195819, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre deux, Rap, null
+== bouton suivant
+      state=PlaybackState {state=PLAYING(3), position=1922, buffered position=0, speed=1.0, updated=195819, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre deux, Rap, null
+== fin de la liste
+      state=PlaybackState {state=PAUSED(2), position=25052, buffered position=0, speed=1.0, updated=218911, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre deux, Rap, null
+== relance après la fin
+      state=PlaybackState {state=PLAYING(3), position=0, buffered position=0, speed=1.0, updated=229913, actions=823, custom actions=[], active item id=-1, error=null}
+      metadata: size=3, description=Titre un, Rap, null
