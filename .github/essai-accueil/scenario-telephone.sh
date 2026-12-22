@@ -3,6 +3,9 @@ py() { python3 ../.github/essai-accueil/pilote.py "$@"; }
 prefs() { . ../.github/essai-accueil/prefs.sh; }
 etat() { echo "== $1"; adb shell dumpsys media_session | grep -E "state=PlaybackState|description=" | head -2; }
 adb logcat -c
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+py "tap1:Wait" dormir:20
 adb shell pm grant fr.hadesdray.mamaison android.permission.POST_NOTIFICATIONS || true
 set -- nuit_prestige ""; prefs "$@"
 adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 25
