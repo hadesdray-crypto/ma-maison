@@ -29,6 +29,7 @@ for n in 1 2; do : > "$P/musique/Musiques faites par l'IA/Titre IA $n.mp3"; : > 
 son() { mkdir -p "$(dirname "$2")"; ffmpeg -nostdin -loglevel error -y -f lavfi -i "sine=frequency=$1:duration=25" -c:a libmp3lame -b:a 96k "$2" || true; }
 son 300 "$P/musique/0 - Mes chansons/01 - Rap/01 - Titre un.mp3"; son 400 "$P/musique/0 - Mes chansons/01 - Rap/02 - Titre deux.mp3"
 son 500 "$P/musique/0 - Mes chansons/02 - Père Noël robot/01 - Électro-swing (essai).mp3"
+for g in "01 - Prends-toi une claque - acoustique et reggae" "02 - Prends-toi une claque - mélanges et essais" "05 - La bourse à Rothschild (Je suis chill)" "14 - Musiques sans paroles"; do son 350 "$P/musique/0 - Mes chansons/$g/01 - Rap et rock en alternance (essai raté).mp3"; done
 son 600 "/tmp/zip/Mes chansons/03 - Léonie/01 - La préhistoire.mp3"; son 700 "/tmp/zip/Mes chansons/03 - Léonie/02 - Au cirque.mp3"
 (cd /tmp/zip && zip -0 -q -r "$1/chansons-essai.zip" "Mes chansons")
 cat > "$2/reglages.json" <<J
