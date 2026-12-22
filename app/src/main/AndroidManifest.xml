@@ -16,6 +16,8 @@
     <!-- Partager ce téléphone (seulement si on l'active) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Mes chansons : la musique continue écran éteint -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -127,6 +129,11 @@
                 android:value="Partage des photos et vidéos de ce téléphone sur le Wi-Fi de la maison, à la demande de l'utilisateur" />
         </service>
 
+
+        <service
+            android:name=".MusiqueService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Petits cadres de l'écran d'accueil du téléphone -->
         <receiver android:name=".CadrePc" android:exported="true" android:label="Ma Maison : PC">

@@ -1,56 +1,43 @@
-# Essai 1.17.1 (téléphone) : état des vidéos, vérification chaque jour, catégories et âges, photos et musique rangées
+# Essai 1.18.0 (téléphone) : Mes chansons — récupération depuis le PC, fichier .zip, lecture, écran éteint, commandes
 py() { python3 ../.github/essai-accueil/pilote.py "$@"; }
 prefs() { . ../.github/essai-accueil/prefs.sh; }
+etat() { echo "== $1"; adb shell dumpsys media_session | grep -E "MesChansons|state=PlaybackState|description=" | head -4; adb shell dumpsys activity services fr.hadesdray.mamaison/.MusiqueService | grep -E "isForeground|foregroundServiceType" ; }
 adb logcat -c
-XML="    <boolean name=\"veille_rapide\" value=\"true\" />
-    <string name=\"wifi_maison_prefixe\">10.0.2</string>
-    <string name=\"wifi_maison_nom\">AndroidWifi</string>"
-set -- nuit_prestige "$XML"; prefs "$@"
-adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 22
-py cap:v-accueil
-# --- Catégories et âges dans les dossiers ---
-py "tapx:Films et séries" dormir:14 cap:v-videos "tap:Films essai" dormir:6 cap:v-films
-py "long:▸  Saison 1" dormir:2 cap:v-appui-long "tap:Catégorie" dormir:2 cap:v-categories "tapx:Action" dormir:2 cap:v-films-2
-py "long:▸  Dessins animés" dormir:2 "tap:Âge conseillé" dormir:2 "tap:Moins de 12" dormir:2 cap:v-dessins-age
-py "tap:▸  Dessins animés" dormir:5 cap:v-dessins
-py retour dormir:2 retour dormir:2
-# --- Toutes les vidéos : filtres ---
-py "tap:Toutes les vidéos de tous" dormir:35 cap:v-toutes "tapx:Animation" dormir:2 cap:v-filtre-animation
-py "tapx:Toutes catégories" dormir:1 "tapx:-12" dormir:2 cap:v-filtre-12
-py "long:Dessin 1.mp4" dormir:2 cap:v-appui-long-toutes "tap:Annuler" dormir:1
-py retour dormir:2
-# --- État des vidéos : contrôle ---
-py "tap:État des vidéos" dormir:3 cap:v-etat-vide "tap:Vérifier maintenant" dormir:40 cap:v-etat bas cap:v-etat-bas
-adb shell "run-as fr.hadesdray.mamaison cat shared_prefs/maison.xml" > maison-apres.xml
-grep -o 'name="verif_[a-z_]*"' maison-apres.xml > verif-prefs.txt || true
-# --- Contrôle automatique : une vidéo devient illisible, la vérification de chaque jour la signale ---
-adb shell am force-stop fr.hadesdray.mamaison
-chmod 000 "/tmp/pc/films/Film 001.mp4"
-sed 's/name="verif_derniere" value="[0-9]*"/name="verif_derniere" value="1000"/' maison-apres.xml > maison-vieux.xml
-adb push maison-vieux.xml /data/local/tmp/v116-prefs.xml >/dev/null
-adb shell "run-as fr.hadesdray.mamaison sh -c 'cp /data/local/tmp/v116-prefs.xml shared_prefs/maison.xml'"
-adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 75
-adb shell dumpsys notification --noredact | grep -i "ouvre plus\|ouvrent plus\|Film 599" | head -6 > notif-verif.txt
-py "tapx:Films et séries" dormir:10 "tap:État des vidéos" dormir:4 cap:v-etat-2 bas cap:v-etat-2-bas
-py retour dormir:2 retour dormir:2
-# --- Photos et musique rangées par dossier ---
-py "tapx:Photos" dormir:10 "tap:Images essai" dormir:5 cap:v-photos
-py retour dormir:2 retour dormir:2 "tapx:Musique" dormir:10 "tap:Musique essai" dormir:5 cap:v-musique
-# --- Accueil : écran haut (1080x2340), boutons de navigation, 3 styles : date lisible, boutons dans les cadres, rangée basse visible ---
-adb shell wm size 1080x2340
-adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
-sleep 3
-for st in titane nuit_prestige vivant; do
-  set -- $st "$XML"; prefs "$@"
-  adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 28
-  py cap:a-$st
-done
-# --- PC allumé mais passerelle arrêtée : doit s'afficher « allumé » (le partage Windows répond) ---
+adb shell pm grant fr.hadesdray.mamaison android.permission.POST_NOTIFICATIONS || true
+adb push chansons-essai.zip "/sdcard/Download/chansons-essai.zip" >/dev/null
+# 1. Sans PC : page vide, puis fichier .zip
 pkill -f passerelle.js || true
-set -- titane "$XML"; prefs "$@"
-adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 40
-py cap:a-sans-passerelle "tap:PC fixe" dormir:10 cap:a-ordinateurs
-py retour dormir:2 "tapx:Domotique" dormir:5 cap:a-domotique
-adb shell wm size reset
-adb shell dumpsys gfxinfo fr.hadesdray.mamaison | head -30 > fluidite.txt
-adb logcat -d | grep -c FATAL > fatal.txt || true
+set -- nuit_prestige ""; prefs "$@"
+adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 25
+py cap:m-accueil "tapx:Musique" dormir:4 cap:m-vide
+py "tap:Ajouter des chansons" dormir:6 cap:m-choix "tap:chansons-essai.zip" dormir:8 cap:m-apres-zip
+# 2. Lecture
+py "tapx:Léonie" dormir:3 "tapx:La préhistoire" dormir:4 cap:m-lecture
+etat "lecture"
+py "tapx:Suivante" dormir:2 cap:m-suivante "tapx:Pause" dormir:2 cap:m-pause
+etat "pause"
+py "tapx:Lecture" dormir:1
+# 3. Appli en arrière-plan puis écran éteint : la musique continue et passe à la suivante
+adb shell input keyevent 3; sleep 3; etat "arrière-plan"
+adb shell cmd statusbar expand-notifications; sleep 3; adb shell screencap -p /sdcard/n.png; adb pull /sdcard/n.png m-notification.png >/dev/null; adb shell cmd statusbar collapse
+adb shell input keyevent 223; sleep 5; etat "écran éteint"
+adb shell input keyevent 88; sleep 3; etat "écran éteint, bouton précédent des écouteurs"
+sleep 28; etat "écran éteint, après la fin de la chanson"
+adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 2
+# 4. Avec le PC : les chansons rangées arrivent toutes seules, sans doublon
+(cd .. && PASSERELLE_FAUX=1 nohup node passerelle/passerelle.js > sortie/faux-pc2.log 2>&1 &)
+sleep 4
+adb shell am force-stop fr.hadesdray.mamaison
+adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 25
+py "tapx:Musique" dormir:12 cap:m-apres-pc "tap:Récupérer mes chansons" dormir:25 cap:m-deja-tout
+adb shell "find /sdcard/Android/data/fr.hadesdray.mamaison/files/chansons -type f" > chansons-sur-appareil.txt 2>&1
+py haut "tapx:Écouter au hasard" dormir:3 cap:m-hasard "tapx:Arrêter" dormir:2 cap:m-arret
+etat "arrêt"
+py "tap:Musiques des PC" dormir:12 cap:m-pc
+# 5. Autres styles
+for st in titane vivant; do
+  set -- $st ""; prefs "$@"
+  adb shell am start -n fr.hadesdray.mamaison/.MainActivity >/dev/null; sleep 25
+  py cap:m-accueil-$st "tapx:Musique" dormir:5 cap:m-musique-$st
+done
+adb logcat -d | grep -c "FATAL" > fatal.txt || true

@@ -611,7 +611,7 @@ class MainActivity : Activity() {
     internal fun aller(id: String) {
         when (id) {
             "videos" -> ouvrir("Vidéos", { medias("videos", "Vidéos") })
-            "musique" -> ouvrir("Musique", { medias("musique", "Musique") })
+            "musique" -> ouvrir("Musique", { musique() })
             "photos" -> ouvrir("Photos", { medias("photos", "Photos") })
             "jeux" -> ouvrir("Jeux", { jeux() })
             "tele" -> ouvrir("Télé", { teleEnceintes() })
@@ -699,7 +699,7 @@ class MainActivity : Activity() {
         val verbes = setOf("allume", "allumer", "eteins", "eteindre", "eteint", "ouvre", "ouvrir", "ferme", "fermer", "coupe", "couper", "arrete", "active", "lance", "montre", "affiche")
         if (mots.firstOrNull() in verbes) return true
         if (p.startsWith("fais voir") || p.startsWith("fais moi voir")) return true
-        return mots.size <= 4 && (p.contains("video") || p.contains("photo") || p.contains("musique") || p.contains("planning"))
+        return mots.size <= 4 && (p.contains("video") || p.contains("photo") || p.contains("musique") || p.contains("chanson") || p.contains("planning"))
     }
 
     /** Question écrite (quand on ne peut pas parler). */
@@ -924,7 +924,7 @@ class MainActivity : Activity() {
             Case("videos", "Vidéos", "Vidéos", "Films et vidéos du PC", GRANDE, "accueil") { ouvrir("Vidéos", { medias("videos", "Vidéos") }) }.avec { etatPc },
             Case("toutesvideos", "Toutes les vidéos", "Toutes", "Tous les supports réunis, avec recherche", MOYENNE, "accueil") { ouvrir("Toutes les vidéos", { toutesVideos() }) }.avec { etatPc },
             Case("jeux", "Jeux", "Jeux", "GeForce Now, Amazon, Xbox…", GRANDE, "accueil") { ouvrir("Jeux", { jeux() }) },
-            Case("musique", "Musique", "Musique", "Musiques du PC", GRANDE, "accueil") { ouvrir("Musique", { medias("musique", "Musique") }) }.avec { etatPc },
+            Case("musique", "Musique", "Musique", "Mes chansons et musiques du PC", GRANDE, "accueil") { ouvrir("Musique", { musique() }) },
             Case("photos", "Photos", "Photos", "Images du PC", GRANDE, "accueil") { ouvrir("Photos", { medias("photos", "Photos") }) }.avec { etatPc },
             Case("lumieres", "Lumières", "Lumières", compte(setOf("light"), true), MOYENNE, "accueil") { ouvrir("Lumières", { appareilsDe("Lumières", setOf("light"), "lumière") }) }.avec { etatMaison() },
             Case("tele", "Télé et enceintes", "Télé", if (diffusion.enCours()) "Envoi en cours — télécommande" else "Nest Mini, Freebox, télé", MOYENNE, "accueil") { ouvrir("Télé", { teleEnceintes() }) },
@@ -1146,6 +1146,181 @@ class MainActivity : Activity() {
             }
             dossiersConnus[cle] = Connu(p ?: "", t)
             if (t != affiche) montrer(t)
+        }
+    }
+
+    // ---------- Mes chansons (gardées sur cet appareil) ----------
+
+    private var chansonsVerifiees = false
+    private var ajoutEnCours = false
+
+    /** Page Musique : mes chansons par groupe d'abord, les musiques des PC et du réseau ensuite. */
+    private fun musique() {
+        val groupes = MesChansons.groupes(this)
+        // Télé sans chansons gardées : directement les musiques du PC, comme avant
+        if (groupes.isEmpty() && Tv.isTv(this)) { medias("musique", "Musique"); return }
+        val total = groupes.sumOf { it.chansons.size }
+        val c = page("Musique", if (total > 0) "Mes chansons : $total, gardées sur cet appareil" else null)
+        if (total > 0) {
+            val tout = groupes.flatMap { it.chansons }
+            barreLecture(c)
+            bouton(c, "Tout écouter") { jouer(tout, 0, false) }
+            bouton(c, "Écouter au hasard") { jouer(tout, (0 until tout.size).random(), true) }
+            grille(c, groupes.map { g ->
+                val n = g.chansons.size
+                tuile(g.titre, if (n > 1) "$n chansons" else "1 chanson") { ouvrir("Musique/" + g.titre, { groupeChansons(g.dossier.name) }) }
+            })
+        } else {
+            texte(c, "Tes chansons ne sont pas encore sur cet appareil.", 17f, cTexte)
+            texte(c, "Télécharge le fichier « Mes chansons.zip », puis touche le bouton ci-dessous et choisis-le. Elles se rangent toutes seules par groupe et s'écoutent sans connexion.")
+        }
+        entete(c, "Ajouter et chercher", null)
+        bouton(c, "Ajouter des chansons (fichier .zip ou audio)") { choisirChansons() }
+        bouton(c, "Récupérer mes chansons depuis le PC") { recupererChansons(true) }
+        bouton(c, "Musiques des PC, des disques et du réseau") { ouvrir("Musique/PC", { medias("musique", "Musiques du PC") }) }
+        // Une fois par ouverture de l'appli : les nouvelles chansons rangées sur le PC arrivent toutes seules
+        if (!chansonsVerifiees) { chansonsVerifiees = true; recupererChansons(false) }
+    }
+
+    private fun groupeChansons(dossier: String) {
+        val g = MesChansons.groupes(this).firstOrNull { it.dossier.name == dossier }
+        if (g == null) { texte(page("Musique"), "Ce groupe est vide."); return }
+        val c = page(g.titre, if (g.chansons.size > 1) "${g.chansons.size} chansons" else "1 chanson")
+        barreLecture(c)
+        if (g.chansons.size > 1) {
+            bouton(c, "Tout écouter") { jouer(g.chansons, 0, false) }
+            bouton(c, "Écouter au hasard") { jouer(g.chansons, g.chansons.indices.random(), true) }
+        }
+        g.chansons.forEachIndexed { i, f ->
+            val l = TextView(this)
+            l.text = MesChansons.titreChanson(f)
+            l.setTextColor(cTexte)
+            l.textSize = taille(17f)
+            l.background = rond(cCarte, dp(12))
+            l.setPadding(dp(14), dp(16), dp(14), dp(16))
+            l.isClickable = true
+            l.isFocusable = true
+            l.setOnClickListener { jouer(g.chansons, i, false) }
+            effetAppui(l)
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+            c.addView(l, lp)
+        }
+    }
+
+    private fun jouer(liste: List<java.io.File>, index: Int, hasard: Boolean) {
+        // Android 13 et plus : autorisation des notifications, pour avoir les commandes sur l'écran verrouillé
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("notif_musique_demandee", false) && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("notif_musique_demandee", true).apply()
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 44)
+        }
+        MusiqueService.lancer(this, liste, index, hasard)
+    }
+
+    /** Chanson en cours et commandes, en haut des pages de Mes chansons (cachée quand rien n'est lancé). */
+    private fun barreLecture(c: LinearLayout) {
+        val b = LinearLayout(this)
+        b.orientation = LinearLayout.VERTICAL
+        b.background = rond(cCarteActive, dp(14))
+        b.setPadding(dp(12), dp(10), dp(12), dp(8))
+        val t = TextView(this)
+        t.setTextColor(cTexte)
+        t.textSize = taille(17f)
+        t.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        t.gravity = Gravity.CENTER
+        b.addView(t, LinearLayout.LayoutParams(-1, -2))
+        val rang = LinearLayout(this)
+        rang.orientation = LinearLayout.HORIZONTAL
+        fun commande(nom: String, action: String): TextView {
+            val x = TextView(this)
+            x.text = nom
+            x.setTextColor(cAccent)
+            x.textSize = taille(15f)
+            x.gravity = Gravity.CENTER
+            x.minHeight = dp(48)
+            x.isClickable = true
+            x.isFocusable = true
+            x.setOnClickListener { MusiqueService.commander(this, action) }
+            effetAppui(x)
+            rang.addView(x, LinearLayout.LayoutParams(0, -2, 1f))
+            return x
+        }
+        commande("Précédente", MusiqueService.PRECEDENT)
+        val pause = commande("Pause", MusiqueService.PAUSE)
+        commande("Suivante", MusiqueService.SUIVANT)
+        commande("Arrêter", MusiqueService.ARRET)
+        b.addView(rang)
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins(dp(4), dp(4), dp(4), dp(8))
+        c.addView(b, lp)
+        fun peindre() {
+            b.visibility = if (MusiqueService.titre == null) View.GONE else View.VISIBLE
+            t.text = MusiqueService.titre ?: ""
+            pause.text = if (MusiqueService.joue) "Pause" else "Lecture"
+        }
+        peindre()
+        MusiqueService.surChangement = { ui.post { peindre() } }
+    }
+
+    private fun choisirChansons() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "*/*"
+        i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "audio/*"))
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        @Suppress("DEPRECATION")
+        try { startActivityForResult(i, 43) } catch (e: Exception) { message("Impossible d'ouvrir le choix de fichiers sur cet appareil.") }
+    }
+
+    private fun ajouterChansons(data: Intent) {
+        val clip = data.clipData
+        val uris = if (clip != null) (0 until clip.itemCount).map { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+        travailChansons("Rangement de tes chansons…") { avance ->
+            try {
+                val n = MesChansons.importer(applicationContext, uris, avance)
+                if (n == 0) "Aucune chanson trouvée dans ce fichier." else if (n == 1) "1 chanson rangée." else "$n chansons rangées."
+            } catch (e: Exception) {
+                "Le fichier n'a pas pu être lu en entier. Vérifie la place libre, puis choisis-le de nouveau."
+            }
+        }
+    }
+
+    /** demande = vrai : l'utilisateur a touché le bouton, on lui répond toujours. Sinon, on ne parle que s'il y a du nouveau. */
+    private fun recupererChansons(demande: Boolean) {
+        val travail: ((Int) -> Unit) -> Int = { avance ->
+            val bases = (if (demande) passerelle.toutes() else passerelle.rapide()).filter { it.connecte && it.passerelleOk }.map { it.base }
+            MesChansons.synchroniser(applicationContext, bases, avance)
+        }
+        if (demande) travailChansons("Recherche du PC…") { avance ->
+            when (val n = try { travail(avance) } catch (e: Exception) { -1 }) {
+                -1 -> "Le PC ne répond pas. Il doit être allumé, et ce téléphone sur le Wi-Fi de la maison."
+                -2 -> "Le PC répond, mais le dossier « Mes chansons » n'y est pas."
+                0 -> "Tu as déjà toutes les chansons rangées sur le PC."
+                else -> if (n == 1) "1 chanson ajoutée." else "$n chansons ajoutées."
+            }
+        }
+        else thread {
+            val n = try { travail { } } catch (e: Exception) { 0 }
+            if (n > 0) ui.post { if (!isFinishing) { message(if (n == 1) "1 nouvelle chanson arrivée du PC." else "$n nouvelles chansons arrivées du PC."); if (ecranActuel == "Musique") rafraichir() } }
+        }
+    }
+
+    /** Fenêtre d'avancement pendant l'ajout, puis résultat. Le travail continue si on change de page. */
+    private fun travailChansons(debut: String, travail: ((Int) -> Unit) -> String) {
+        if (ajoutEnCours) { message("Un ajout est déjà en cours."); return }
+        ajoutEnCours = true
+        val d = AlertDialog.Builder(this).setTitle("Mes chansons").setMessage(debut).setCancelable(false).afficher()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        thread {
+            val r = travail { n -> ui.post { if (d.isShowing) d.setMessage(if (n == 1) "1 chanson copiée…" else "$n chansons copiées…") } }
+            ui.post {
+                ajoutEnCours = false
+                if (isFinishing || isDestroyed) return@post
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                try { d.dismiss() } catch (e: Exception) { }
+                if (ecranActuel == "Musique") rafraichir()
+                message(r)
+            }
         }
     }
 
@@ -4574,6 +4749,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(code: Int, res: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(code, res, data)
+        if (code == 43 && res == RESULT_OK && data != null) { ajouterChansons(data); return }
         if (code != 42 || res != RESULT_OK) return
         val phrase = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
         executerPhrase(phrase)
@@ -4588,7 +4764,7 @@ class MainActivity : Activity() {
         when {
             p.contains("video") && !p.contains("camera") -> { ouvrir("Vidéos", { medias("videos", "Vidéos") }); return }
             p.contains("photo") -> { ouvrir("Photos", { medias("photos", "Photos") }); return }
-            p.contains("musique") -> { ouvrir("Musique", { medias("musique", "Musique") }); return }
+            p.contains("musique") || p.contains("chanson") -> { ouvrir("Musique", { musique() }); return }
             p.contains("planning") -> { ouvrir("Plannings", { plannings() }); return }
         }
         enFond({ appareilsMaison() }) { l ->

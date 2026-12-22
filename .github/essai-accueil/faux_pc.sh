@@ -25,6 +25,12 @@ mkdir -p "$P/films/Docu nature" "$P/photos/2023" "$P/photos/2024-03" "$P/musique
 for n in 1 2 3; do : > "$P/films/Dessins animés/Dessin $n.mp4"; : > "$P/films/Docu nature/Docu $n.mp4"; done
 cp "$P/photos/Photo rouge.png" "$P/photos/2023/Photo A.png"; cp "$P/photos/Photo verte.png" "$P/photos/2024-03/Photo B.png"
 for n in 1 2; do : > "$P/musique/Musiques faites par l'IA/Titre IA $n.mp3"; : > "$P/musique/Artistes/Titre artiste $n.mp3"; done
+# Essai 1.18.0 : dossier « Mes chansons » rangé sur le PC, et un .zip de chansons
+son() { mkdir -p "$(dirname "$2")"; ffmpeg -nostdin -loglevel error -y -f lavfi -i "sine=frequency=$1:duration=25" -c:a libmp3lame -b:a 96k "$2" || true; }
+son 300 "$P/musique/0 - Mes chansons/01 - Rap/01 - Titre un.mp3"; son 400 "$P/musique/0 - Mes chansons/01 - Rap/02 - Titre deux.mp3"
+son 500 "$P/musique/0 - Mes chansons/02 - Père Noël robot/01 - Électro-swing (essai).mp3"
+son 600 "/tmp/zip/Mes chansons/03 - Léonie/01 - La préhistoire.mp3"; son 700 "/tmp/zip/Mes chansons/03 - Léonie/02 - Au cirque.mp3"
+(cd /tmp/zip && zip -0 -q -r "$1/chansons-essai.zip" "Mes chansons")
 cat > "$2/reglages.json" <<J
 {"disques_connus":[{"lettre":"Z:","nom":"EMTEC · 1 To"}],
  "videos":[{"nom":"Films essai","chemin":"$P/films"},{"nom":"Vidéos essai","chemin":"$P/videos"},{"nom":"Films du disque externe","chemin":"Z:\\films"}],

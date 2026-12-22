@@ -2,7 +2,7 @@ name: Fabrication et essai Ma Maison (accueil)
 
 on:
   push:
-    branches: [essai-accueil, essai-accueil-116, essai-accueil-1161, essai-accueil-117, essai-accueil-1171, publier-transfert, essai-retour]
+    branches: [essai-accueil, essai-accueil-116, essai-accueil-1161, essai-accueil-117, essai-accueil-1171, essai-accueil-118, publier-transfert, essai-retour]
 
 permissions:
   contents: write
@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       # Pendant la mise au point : téléphone seulement. Tablette, télé et ancien appareil quand le message du commit contient [complet].
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[{"nom":"telephone","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_6","apk":"essai-x86_64.apk"},{"nom":"tablette","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_c","apk":"essai-x86_64.apk"},{"nom":"ancien","api":25,"cible":"google_apis","arch":"x86_64","profil":"Nexus 7","apk":"essai-x86_64.apk"},{"nom":"tele","api":31,"cible":"android-tv","arch":"x86","profil":"tv_1080p","apk":"essai-x86.apk"}]' || '[{"nom":"telephone","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_6","apk":"essai-x86_64.apk"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[{"nom":"telephone","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_6","apk":"essai-x86_64.apk"},{"nom":"tablette","api":31,"cible":"google_apis","arch":"x86_64","profil":"pixel_c","apk":"essai-x86_64.apk"},{"nom":"ancien","api":25,"cible":"google_apis","arch":"x86_64","profil":"Nexus 7","apk":"essai-x86_64.apk"},{"nom":"tele","api":31,"cible":"android-tv","arch":"x86","profil":"tv_1080p","apk":"essai-x86.apk"}]' || '[{"nom":"telephone","api":35,"cible":"google_apis","arch":"x86_64","profil":"pixel_6","apk":"essai-x86_64.apk"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -97,7 +97,7 @@ jobs:
       - name: Ranger les résultats
         if: always()
         run: |
-          cd sortie && rm -f *.apk essai.mp4 Essai*
+          cd sortie && rm -f *.apk essai.mp4 Essai* *.zip
           git init -q && git checkout -q -b resultat-accueil-${{ matrix.nom }}
           git config user.name essai && git config user.email essai@users.noreply.github.com
           git add -A && git commit -qm "Essai accueil ${{ matrix.nom }}" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultat-accueil-${{ matrix.nom }}

@@ -366,7 +366,7 @@ class AccueilVisuel(private val a: MainActivity) {
 
         // Jeux, Musique, Photos, Domotique
         val defs = listOf(
-            Triple("jeux", "Jeux", a.infoJeux()), Triple("musique", "Musique", "Musiques du PC"),
+            Triple("jeux", "Jeux", a.infoJeux()), Triple("musique", "Musique", "Mes chansons"),
             Triple("photos", "Photos", "Photos du PC"), Triple("domotique", "Domotique", "")
         )
         var i = 0
